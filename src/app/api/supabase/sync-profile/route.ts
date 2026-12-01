@@ -5,6 +5,7 @@ import { withPgClient } from "@/lib/supabase/pgFallback";
 import { attachMemberSessionCookie, getServerCaller } from "@/lib/memberSession";
 import { getDeterministicCoachId } from "@/lib/coachProvisioning";
 import { ensureSelfRegisteredCoachInDb } from "@/lib/server/coachDb";
+import { findProhibitedMedicalKeyword } from "@/lib/medicalCompliance";
 
 export const dynamic = "force-dynamic";
 
@@ -218,18 +219,7 @@ export async function POST(request: Request) {
     }
 
     if (typeof body.bioAr === "string" && body.bioAr.trim() && !caller.isAdmin) {
-      const bioLower = body.bioAr.toLowerCase();
-      const medicalBlocked = [
-        "علاج طبيعي",
-        "علاج طبي",
-        "تأهيل طبي",
-        "تشخيص",
-        "وصفة طبية",
-        "علاج الديسك",
-        "rehabilitation therapy",
-        "medical therapy",
-      ].some((kw) => bioLower.includes(kw.toLowerCase()));
-      if (medicalBlocked) {
+      if (findProhibitedMedicalKeyword(body.bioAr) !== null) {
         return NextResponse.json(
           {
             persisted: false,

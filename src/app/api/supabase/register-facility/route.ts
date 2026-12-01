@@ -4,6 +4,7 @@ import { withPgClient } from "@/lib/supabase/pgFallback";
 import { attachMemberSessionCookie, getServerCaller } from "@/lib/memberSession";
 import { resolveGovernorateFromCity } from "@/lib/facilityPricing";
 import { cleanPublicAddressAr } from "@/lib/maps";
+import { findProhibitedMedicalKeyword } from "@/lib/medicalCompliance";
 import type { AccountRole, Facility, FacilityLocation, MemberRoleClaim } from "@/types/captenly";
 
 export const dynamic = "force-dynamic";
@@ -119,17 +120,8 @@ export async function POST(request: Request) {
     const roleTitleAr = String(body.roleTitleAr || "").trim() || "إدارة المنشأة";
     const publicDescriptionAr = String(body.publicDescriptionAr || "").trim() || undefined;
 
-    const medicalCheckText = `${nameAr} ${publicDescriptionAr || ""} ${roleTitleAr}`.toLowerCase();
-    const PROHIBITED_TERMS = [
-      "علاج طبيعي",
-      "علاج طبي",
-      "تأهيل طبي",
-      "تشخيص",
-      "وصفة طبية",
-      "rehabilitation therapy",
-      "medical therapy",
-    ];
-    if (PROHIBITED_TERMS.some((kw) => medicalCheckText.includes(kw.toLowerCase()))) {
+    const medicalCheckText = `${nameAr} ${publicDescriptionAr || ""} ${roleTitleAr}`;
+    if (findProhibitedMedicalKeyword(medicalCheckText) !== null) {
       return NextResponse.json(
         {
           ok: false,
@@ -242,6 +234,7 @@ export async function POST(request: Request) {
       ...(existingFacPayload || {}),
       id: facilityId,
       slug,
+      ownerMemberCode: existingFacPayload?.ownerMemberCode || callerMemberCode,
       nameAr,
       nameEn: existingFacPayload?.nameEn || nameAr,
       facilityType: isAcademyInHostClubs ? "swimming_academy" : "club_pool",

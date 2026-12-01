@@ -509,7 +509,7 @@ test.describe("Phase 1 Security & Functional Remediation Verification", () => {
     });
 
     await page.goto("/dashboard/ledger", { waitUntil: "domcontentloaded" });
-    const openCardBtn = page.getByRole("button", { name: /طباعة \/ تحميل كارت الحقيبة/i }).first();
+    const openCardBtn = page.getByRole("button", { name: /حفظ \/ طباعة ذاتية لكارت الحقيبة/i }).first();
     await openCardBtn.waitFor({ state: "visible", timeout: 15_000 });
     await openCardBtn.click();
 

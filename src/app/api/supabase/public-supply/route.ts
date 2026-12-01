@@ -9,6 +9,8 @@ import {
   type ServerCallerContext,
 } from "@/lib/memberSession";
 import { findExistingCoachById } from "@/lib/server/coachDb";
+import { cleanPublicAddressAr } from "@/lib/maps";
+import { findProhibitedMedicalKeyword } from "@/lib/medicalCompliance";
 import type { Coach, Facility } from "@/types/captenly";
 
 export const dynamic = "force-dynamic";
@@ -97,6 +99,57 @@ function sanitizeFacilityAccessFields(
   return { staffMembers: undefined, ownerMemberCode: undefined };
 }
 
+function sanitizeFacilityPoolDeskConfig(
+  facilityId: string,
+  payload: Partial<Facility> & Record<string, unknown>,
+  caller?: ServerCallerContext
+): Facility["poolDeskConfig"] | undefined {
+  const rawCfg = payload.poolDeskConfig;
+  if (!rawCfg) return undefined;
+  if (!caller || !caller.authenticated) return undefined;
+
+  const callerCode = (caller.memberCode || "").trim().toUpperCase();
+  const rawOwnerCode =
+    typeof payload.ownerMemberCode === "string" ? payload.ownerMemberCode.trim().toUpperCase() : "";
+  const rawStaff = Array.isArray(payload.staffMembers) ? payload.staffMembers : [];
+  const isFacilityStaff = Boolean(
+    callerCode &&
+      rawStaff.some(
+        (st) =>
+          st.isActive !== false &&
+          (!st.invitationStatus || st.invitationStatus === "accepted") &&
+          st.linkedMemberCode?.trim().toUpperCase() === callerCode
+      )
+  );
+  const hasFullAccess =
+    caller.isAdmin ||
+    (caller.linkedFacilityId && caller.linkedFacilityId === facilityId) ||
+    Boolean(callerCode && rawOwnerCode && rawOwnerCode === callerCode) ||
+    isFacilityStaff;
+
+  if (hasFullAccess) {
+    return rawCfg;
+  }
+
+  if (caller.role === "coach") {
+    const ownLinks = Array.isArray(rawCfg.linkedEntities)
+      ? rawCfg.linkedEntities.filter((e) => {
+          const idMatch = Boolean(caller.linkedCoachId && e.linkedCoachId === caller.linkedCoachId);
+          const codeMatch = Boolean(callerCode && e.linkedMemberCode?.toUpperCase() === callerCode);
+          return idMatch || codeMatch;
+        })
+      : [];
+    return {
+      waterFeePerSessionEgp: rawCfg.waterFeePerSessionEgp ?? 0,
+      allowOpenManualDiscount: false,
+      promoCodes: [],
+      linkedEntities: ownLinks,
+    };
+  }
+
+  return undefined;
+}
+
 function mapFacilityRow(row: Record<string, unknown>, caller?: ServerCallerContext): Facility | null {
   const payload = (row.payload || {}) as Partial<Facility> & Record<string, unknown>;
   const sector = (payload.sportSector || row.sport_sector || "swimming") as Facility["sportSector"];
@@ -105,12 +158,26 @@ function mapFacilityRow(row: Record<string, unknown>, caller?: ServerCallerConte
   const safePayload = { ...payload } as Partial<Facility> & Record<string, unknown>;
   delete safePayload.staffMembers;
   delete safePayload.ownerMemberCode;
+  delete safePayload.poolDeskConfig;
   const scopedAccess = sanitizeFacilityAccessFields(facilityId, payload, caller);
+  const scopedPoolDesk = sanitizeFacilityPoolDeskConfig(facilityId, payload, caller);
+  const cleanCity = String(row.city || payload.city || "مصر");
+  const cleanDistrict = cleanPublicAddressAr(String(row.district || payload.district || "")) || "";
+  const cleanAddress = cleanPublicAddressAr(String(row.address_ar || payload.addressAr || "")) || cleanCity;
+  const cleanLocations = Array.isArray(payload.locations)
+    ? payload.locations.map((loc) => ({
+        ...loc,
+        district: cleanPublicAddressAr(loc.district) || loc.district,
+        addressAr: cleanPublicAddressAr(loc.addressAr) || loc.city || cleanCity,
+      }))
+    : undefined;
+
   return {
     ...safePayload,
     id: facilityId,
     ...(scopedAccess.staffMembers ? { staffMembers: scopedAccess.staffMembers } : {}),
     ...(scopedAccess.ownerMemberCode ? { ownerMemberCode: scopedAccess.ownerMemberCode } : {}),
+    ...(scopedPoolDesk ? { poolDeskConfig: scopedPoolDesk } : {}),
     slug: String(row.slug || payload.slug || row.id || ""),
     googlePlaceId: (row.google_place_id as string) || payload.googlePlaceId,
     nameAr: String(row.name_ar || payload.nameAr || "أكاديمية سباحة"),
@@ -118,9 +185,16 @@ function mapFacilityRow(row: Record<string, unknown>, caller?: ServerCallerConte
     facilityType: payload.facilityType || "swimming_academy",
     sportSector: sector,
     governorate: String(row.governorate || payload.governorate || "مصر"),
-    city: String(row.city || payload.city || "مصر"),
-    district: String(row.district || payload.district || ""),
-    addressAr: String(row.address_ar || payload.addressAr || ""),
+    city: cleanCity,
+    district: cleanDistrict,
+    addressAr: cleanAddress,
+    ...(cleanLocations ? { locations: cleanLocations } : {}),
+    ...(typeof payload.sourcePublicNoteAr === "string"
+      ? { sourcePublicNoteAr: cleanPublicAddressAr(payload.sourcePublicNoteAr) }
+      : {}),
+    ...(typeof payload.publicDescriptionAr === "string"
+      ? { publicDescriptionAr: cleanPublicAddressAr(payload.publicDescriptionAr) }
+      : {}),
     coordinates: {
       lat: Number(row.lat ?? payload.coordinates?.lat ?? 30.9706),
       lng: Number(row.lng ?? payload.coordinates?.lng ?? 31.1656),
@@ -316,18 +390,6 @@ export async function GET() {
   );
 }
 
-const PROHIBITED_MEDICAL_TERMS = [
-  "علاج طبيعي",
-  "علاج طبي",
-  "تأهيل طبي",
-  "تشخيص",
-  "وصفة طبية",
-  "علاج الديسك",
-  "علاج العمود الفقري",
-  "rehabilitation therapy",
-  "medical therapy",
-];
-
 function hasProhibitedMedicalClaims(coach: Coach): boolean {
   const hasMedicalPtBadge = Array.isArray(coach.badges)
     ? coach.badges.some((b) => b.code === "BADGE_06_MEDICAL_PT" && b.status === "active")
@@ -335,8 +397,8 @@ function hasProhibitedMedicalClaims(coach: Coach): boolean {
   if (hasMedicalPtBadge) return false;
   const hay = `${coach.bioAr || ""} ${coach.titleAr || ""} ${(coach.specialties || [])
     .map((s) => s.nameAr)
-    .join(" ")}`.toLowerCase();
-  return PROHIBITED_MEDICAL_TERMS.some((term) => hay.includes(term.toLowerCase()));
+    .join(" ")}`;
+  return findProhibitedMedicalKeyword(hay) !== null;
 }
 
 function hasFacilityMedicalRosterViolation(facility: Facility): boolean {
@@ -349,8 +411,8 @@ function hasFacilityMedicalRosterViolation(facility: Facility): boolean {
         .map((r) => `${r.roleTitleAr || ""} ${r.specialtyAr || ""} ${(r.certificatesAr || []).join(" ")}`)
         .join(" ")
     : "";
-  const hay = `${facility.publicDescriptionAr || ""} ${rosterText}`.toLowerCase();
-  return PROHIBITED_MEDICAL_TERMS.some((term) => hay.includes(term.toLowerCase()));
+  const hay = `${facility.publicDescriptionAr || ""} ${rosterText}`;
+  return findProhibitedMedicalKeyword(hay) !== null;
 }
 
 async function fetchExistingFacilityPayload(facilityId: string): Promise<Partial<Facility> | null> {

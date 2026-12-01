@@ -6,7 +6,10 @@ import { withPgClient } from "@/lib/supabase/pgFallback";
 import { checkCoachDelegatedQrAccess } from "@/lib/server/facilityLinksDb";
 import { getDeterministicCoachId } from "@/lib/coachProvisioning";
 import { enforceRateLimit, rateLimitExceededResponse } from "@/lib/server/rateLimit";
-import { dispatchWhatsAppNotification } from "@/lib/server/whatsappNotifications";
+import {
+  dispatchWhatsAppNotification,
+  getOneWeekRemainingThreshold,
+} from "@/lib/server/whatsappNotifications";
 import {
   getCallerAuthorizedFacilityIds,
   getCallerFacilityAccessRole,
@@ -258,6 +261,147 @@ async function incrementFacilityPromoUsage(
     );
     return true;
   });
+}
+
+async function resolveLedgerPartyRecipients(
+  ledger: SessionLedger,
+  admin: ReturnType<typeof getSupabaseAdminClient>
+): Promise<Array<{ memberCode: string; role: "swimmer" | "club" | "coach" }>> {
+  const recipients: Array<{ memberCode: string; role: "swimmer" | "club" | "coach" }> = [];
+  const seen = new Set<string>();
+  const push = (rawCode: unknown, role: "swimmer" | "club" | "coach") => {
+    if (typeof rawCode !== "string") return;
+    const code = rawCode.trim().toUpperCase();
+    if (!code || seen.has(code)) return;
+    seen.add(code);
+    recipients.push({ memberCode: code, role });
+  };
+
+  push(ledger.memberCode, "swimmer");
+
+  if (ledger.facilityId) {
+    try {
+      let ownerCode: string | undefined;
+      if (admin) {
+        const res = await admin
+          .from("captenly_facilities")
+          .select("payload")
+          .eq("id", ledger.facilityId)
+          .maybeSingle();
+        const p = (res?.data as { payload?: Partial<Facility> } | null)?.payload;
+        if (typeof p?.ownerMemberCode === "string") ownerCode = p.ownerMemberCode;
+      } else {
+        const pg = await withPgClient(async (client) => {
+          const { rows } = await client.query(
+            `select payload->>'ownerMemberCode' as owner_code from public.captenly_facilities where id = $1 limit 1`,
+            [ledger.facilityId]
+          );
+          return (rows[0] as { owner_code?: string } | undefined)?.owner_code;
+        });
+        if (pg.ok && pg.value) ownerCode = pg.value;
+      }
+      push(ownerCode, "club");
+    } catch {
+      // Best-effort lookup
+    }
+  }
+
+  if (ledger.coachId) {
+    try {
+      let coachCode: string | undefined;
+      if (admin) {
+        const res = await admin
+          .from("captenly_coaches")
+          .select("payload")
+          .eq("id", ledger.coachId)
+          .maybeSingle();
+        const p = (res?.data as { payload?: { SingleCoachId?: string } } | null)?.payload;
+        if (typeof p?.SingleCoachId === "string") coachCode = p.SingleCoachId;
+      } else {
+        const pg = await withPgClient(async (client) => {
+          const { rows } = await client.query(
+            `select payload->>'SingleCoachId' as coach_code from public.captenly_coaches where id = $1 limit 1`,
+            [ledger.coachId]
+          );
+          return (rows[0] as { coach_code?: string } | undefined)?.coach_code;
+        });
+        if (pg.ok && pg.value) coachCode = pg.value;
+      }
+      push(coachCode, "coach");
+    } catch {
+      // Best-effort lookup
+    }
+  }
+
+  return recipients;
+}
+
+async function notifyLedgerCheckinParties(params: {
+  ledger: SessionLedger;
+  completedSessions: number;
+  remaining: number;
+  admin: ReturnType<typeof getSupabaseAdminClient>;
+}) {
+  const { ledger, completedSessions, remaining, admin } = params;
+  const recipients = await resolveLedgerPartyRecipients(ledger, admin);
+  if (recipients.length === 0) return;
+
+  const oneWeekThreshold = getOneWeekRemainingThreshold(ledger.totalSessions);
+  const isNowExpired = completedSessions >= ledger.totalSessions || remaining <= 0;
+  const actionHref = `/dashboard/ledger?id=${encodeURIComponent(ledger.id)}`;
+
+  for (const rec of recipients) {
+    try {
+      await dispatchWhatsAppNotification({
+        eventType: "attendance_checkin",
+        recipientMemberCode: rec.memberCode,
+        facilityId: ledger.facilityId || null,
+        ledgerId: ledger.id,
+        athleteNameAr: ledger.athleteNameAr,
+        facilityNameAr: ledger.facilityNameAr,
+        completedSessions,
+        totalSessions: ledger.totalSessions,
+        remainingSessions: remaining,
+        dedupeScope: `${ledger.id}-s${completedSessions}-${rec.role}`,
+        skipInApp: false,
+        actionHref,
+      });
+
+      if (isNowExpired) {
+        await dispatchWhatsAppNotification({
+          eventType: "subscription_ended",
+          recipientMemberCode: rec.memberCode,
+          facilityId: ledger.facilityId || null,
+          ledgerId: ledger.id,
+          athleteNameAr: ledger.athleteNameAr,
+          facilityNameAr: ledger.facilityNameAr,
+          completedSessions,
+          totalSessions: ledger.totalSessions,
+          remainingSessions: 0,
+          dedupeScope: `${ledger.id}-ended-${rec.role}`,
+          skipInApp: false,
+          actionHref,
+        });
+      } else if (remaining > 0 && remaining <= oneWeekThreshold) {
+        await dispatchWhatsAppNotification({
+          eventType: "subscription_expiring",
+          recipientMemberCode: rec.memberCode,
+          facilityId: ledger.facilityId || null,
+          ledgerId: ledger.id,
+          athleteNameAr: ledger.athleteNameAr,
+          facilityNameAr: ledger.facilityNameAr,
+          completedSessions,
+          totalSessions: ledger.totalSessions,
+          remainingSessions: remaining,
+          dedupeScope: `${ledger.id}-rem-${remaining}-${rec.role}`,
+          skipInApp: false,
+          actionHref,
+        });
+      }
+    } catch {
+      // Never block check-in response on notification dispatch
+    }
+  }
 }
 
 async function queryLedgersWithPgFallback(
@@ -913,6 +1057,7 @@ async function handlePinCheckinPost(
   const prevCompleted = targetLedger.completedSessions;
   const nextNum = prevCompleted + 1;
   const remaining = Math.max(0, targetLedger.totalSessions - nextNum);
+  const oneWeekThreshold = getOneWeekRemainingThreshold(targetLedger.totalSessions);
   const isNowExpired = nextNum >= targetLedger.totalSessions;
   const now = new Date();
   const nowTimeAr = now.toLocaleTimeString("ar-EG", { hour: "numeric", minute: "2-digit" });
@@ -955,7 +1100,7 @@ async function handlePinCheckinPost(
     ...targetLedger,
     pinCode: chosen.storedPin,
     completedSessions: nextNum,
-    status: isNowExpired ? "completed" : remaining <= 2 ? "renewal_due" : "active",
+    status: isNowExpired ? "completed" : remaining <= oneWeekThreshold ? "renewal_due" : "active",
     isCodeExpired: isNowExpired,
     checkins: [...targetLedger.checkins, newCheckin],
   };
@@ -1005,44 +1150,16 @@ async function handlePinCheckinPost(
   const subCode = storedLedger.subscriptionCode || storedLedger.ledgerCode;
   const expiryOrRenewalMsg = isNowExpired
     ? ` — اكتملت الـ ${storedLedger.totalSessions} حصص وانتهت صلاحية كود الاشتراك (${subCode}) تلقائياً!`
-    : remaining <= 2
-      ? ` — تنبيه: متبقي ${remaining} حصة فقط في هذا الكود.`
+    : remaining <= oneWeekThreshold
+      ? ` — تنبيه: متبقي ${remaining} حصة فقط في هذا الكود (قرابة أسبوع).`
       : "";
 
-  if (storedLedger.memberCode) {
-    try {
-      await dispatchWhatsAppNotification({
-        eventType: "attendance_checkin",
-        recipientMemberCode: storedLedger.memberCode,
-        facilityId: storedLedger.facilityId || null,
-        ledgerId: storedLedger.id,
-        athleteNameAr: storedLedger.athleteNameAr,
-        facilityNameAr: storedLedger.facilityNameAr,
-        completedSessions: storedLedger.completedSessions,
-        totalSessions: storedLedger.totalSessions,
-        remainingSessions: remaining,
-        dedupeScope: `${storedLedger.id}-s${nextNum}`,
-        actionHref: `/dashboard/ledger?id=${encodeURIComponent(storedLedger.id)}`,
-      });
-      if (remaining > 0 && remaining <= 2) {
-        await dispatchWhatsAppNotification({
-          eventType: "subscription_expiring",
-          recipientMemberCode: storedLedger.memberCode,
-          facilityId: storedLedger.facilityId || null,
-          ledgerId: storedLedger.id,
-          athleteNameAr: storedLedger.athleteNameAr,
-          facilityNameAr: storedLedger.facilityNameAr,
-          completedSessions: storedLedger.completedSessions,
-          totalSessions: storedLedger.totalSessions,
-          remainingSessions: remaining,
-          dedupeScope: `${storedLedger.id}-rem-${remaining}`,
-          actionHref: `/dashboard/ledger?id=${encodeURIComponent(storedLedger.id)}`,
-        });
-      }
-    } catch {
-      // Never block check-in response on notification dispatch
-    }
-  }
+  await notifyLedgerCheckinParties({
+    ledger: storedLedger,
+    completedSessions: storedLedger.completedSessions,
+    remaining,
+    admin,
+  });
 
   return NextResponse.json({
     ok: true,
@@ -1238,7 +1355,7 @@ export async function GET(request: Request) {
         ledgers: [],
         hasMore: false,
         nextOffset: null,
-        profile: matchedProfile,
+        profile: null,
         reason: error.code || "db_error",
       });
     }
@@ -1685,41 +1802,13 @@ export async function POST(request: Request) {
           reason: casRes.reason || "db_error",
         });
       }
-      if (storedLedger.memberCode) {
-        const remaining = Math.max(0, storedLedger.totalSessions - storedLedger.completedSessions);
-        try {
-          await dispatchWhatsAppNotification({
-            eventType: "attendance_checkin",
-            recipientMemberCode: storedLedger.memberCode,
-            facilityId: storedLedger.facilityId || null,
-            ledgerId: storedLedger.id,
-            athleteNameAr: storedLedger.athleteNameAr,
-            facilityNameAr: storedLedger.facilityNameAr,
-            completedSessions: storedLedger.completedSessions,
-            totalSessions: storedLedger.totalSessions,
-            remainingSessions: remaining,
-            dedupeScope: `${storedLedger.id}-s${storedLedger.completedSessions}`,
-            actionHref: `/dashboard/ledger?id=${encodeURIComponent(storedLedger.id)}`,
-          });
-          if (remaining > 0 && remaining <= 2) {
-            await dispatchWhatsAppNotification({
-              eventType: "subscription_expiring",
-              recipientMemberCode: storedLedger.memberCode,
-              facilityId: storedLedger.facilityId || null,
-              ledgerId: storedLedger.id,
-              athleteNameAr: storedLedger.athleteNameAr,
-              facilityNameAr: storedLedger.facilityNameAr,
-              completedSessions: storedLedger.completedSessions,
-              totalSessions: storedLedger.totalSessions,
-              remainingSessions: remaining,
-              dedupeScope: `${storedLedger.id}-rem-${remaining}`,
-              actionHref: `/dashboard/ledger?id=${encodeURIComponent(storedLedger.id)}`,
-            });
-          }
-        } catch {
-          // Never block check-in response on notification dispatch
-        }
-      }
+      const remaining = Math.max(0, storedLedger.totalSessions - storedLedger.completedSessions);
+      await notifyLedgerCheckinParties({
+        ledger: storedLedger,
+        completedSessions: storedLedger.completedSessions,
+        remaining,
+        admin,
+      });
       return NextResponse.json({ ok: true, persisted: true, ledger: responseLedger });
     }
 

@@ -331,7 +331,7 @@ export default function FounderAdminPage() {
             <div className="text-electric-volt font-black">
               وضع التشغيل والرقابة الإدارية:
             </div>
-            <div className="font-inter font-extrabold text-white">
+            <div className="font-cairo tabular-nums font-extrabold text-white">
               {facilities.length} منشآت | {coaches.length} كباتن | {sessionLedgers.length} دفاتر نشطة
             </div>
           </div>
@@ -653,7 +653,7 @@ export default function FounderAdminPage() {
                 required
                 value={seedPrice}
                 onChange={(e) => setSeedPrice(Number(e.target.value))}
-                className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 font-inter font-bold"
+                className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 font-cairo tabular-nums font-bold"
               />
             </div>
 
@@ -666,7 +666,7 @@ export default function FounderAdminPage() {
                 required
                 value={seedWhatsapp}
                 onChange={(e) => setSeedWhatsapp(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 font-inter font-bold"
+                className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 font-cairo tabular-nums font-bold"
               />
             </div>
 

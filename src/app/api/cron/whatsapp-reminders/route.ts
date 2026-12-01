@@ -6,6 +6,8 @@ import { getServerCaller } from "@/lib/memberSession";
 import {
   dispatchWhatsAppNotification,
   getCairoDateString,
+  getOneWeekRemainingThreshold,
+  isAutomatedWhatsAppEnabled,
   retryDueWhatsAppDispatches,
 } from "@/lib/server/whatsappNotifications";
 import type { SessionLedger } from "@/types/captenly";
@@ -129,7 +131,8 @@ async function runCronRemindersHandler(request: Request) {
       if (!r.deduplicated) sessionRemindersTriggered += 1;
     }
 
-    if (remaining <= 2) {
+    const oneWeekThreshold = getOneWeekRemainingThreshold(total);
+    if (remaining <= oneWeekThreshold) {
       const r = await dispatchWhatsAppNotification({
         ...common,
         eventType: "subscription_expiring",
@@ -139,10 +142,14 @@ async function runCronRemindersHandler(request: Request) {
     }
   }
 
-  const retrySummary = await retryDueWhatsAppDispatches({ limit: 20 });
+  const automatedEnabled = isAutomatedWhatsAppEnabled();
+  const retrySummary = automatedEnabled
+    ? await retryDueWhatsAppDispatches({ limit: 20 })
+    : { attempted: 0, sent: 0, failed: 0 };
 
   return NextResponse.json({
     ok: true,
+    automatedWhatsAppDeferred: !automatedEnabled,
     cairoDate: isoDate,
     scanned,
     sessionRemindersTriggered,

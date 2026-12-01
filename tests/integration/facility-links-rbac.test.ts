@@ -275,6 +275,21 @@ describe("API integration: facility-links RBAC & canScanGroupQr enforcement", ()
     assert.equal(body.link.collectedMonthlyEgp, 1500);
   });
 
+  it("blocks unparameterized GET for non-admin callers (AUD-01)", async () => {
+    currentCaller = {
+      authenticated: true,
+      isAdmin: false,
+      memberCode: "CAP-M-9001",
+      role: "adult_athlete",
+    };
+
+    const res = await facilityLinksRoute.GET(
+      new Request("https://captenly.test/api/supabase/facility-links")
+    );
+    assert.equal(res.status, 403);
+    assert.equal((await res.json()).reason, "forbidden");
+  });
+
   it("enforces canScanGroupQr on session-ledgers POST for governed coaches", async () => {
     currentCaller = {
       authenticated: true,

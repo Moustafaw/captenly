@@ -120,6 +120,9 @@ export async function GET(request: Request) {
   const linkedFacilityId = sanitizeFilterToken(searchParams.get("linkedFacilityId") || "");
 
   if (!caller.isAdmin) {
+    if (!facilityId && !coachId && !memberCode && !linkedFacilityId) {
+      return NextResponse.json({ ok: false, links: [], reason: "forbidden" }, { status: 403 });
+    }
     if (facilityId && !(await hasFacilityStaffAccess(facilityId, caller))) {
       return NextResponse.json({ ok: false, links: [], reason: "forbidden" }, { status: 403 });
     }

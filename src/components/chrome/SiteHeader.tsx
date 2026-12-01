@@ -130,7 +130,7 @@ export function SiteHeader() {
           href: "/dashboard/facility",
           label: "لوحة المنشأة",
           title: `لوحة ${verifiedStaffAssignment.facilityNameAr} (${verifiedStaffAssignment.roleTitleAr})`,
-          match: (p: string) => p.startsWith("/dashboard/facility") || p.startsWith("/dashboard/ledger"),
+          match: (p: string) => p.startsWith("/dashboard/facility"),
         },
       ]
     : currentPersona.role === "coach"
@@ -138,7 +138,7 @@ export function SiteHeader() {
         {
           href: "/dashboard/coach",
           label: "لوحة الكابتن",
-          match: (p: string) => p.startsWith("/dashboard/coach") || p.startsWith("/dashboard/ledger"),
+          match: (p: string) => p.startsWith("/dashboard/coach"),
         },
       ]
     : currentPersona.role === "facility_manager"
@@ -146,14 +146,14 @@ export function SiteHeader() {
         {
           href: "/dashboard/facility",
           label: "لوحة المنشأة",
-          match: (p: string) => p.startsWith("/dashboard/facility") || p.startsWith("/dashboard/ledger"),
+          match: (p: string) => p.startsWith("/dashboard/facility"),
         },
       ]
     : [
         {
           href: "/dashboard/athlete",
           label: "مساحتي وحصصي",
-          match: (p: string) => p.startsWith("/dashboard/athlete") || p.startsWith("/dashboard/ledger"),
+          match: (p: string) => p.startsWith("/dashboard/athlete"),
         },
       ];
 
@@ -509,6 +509,13 @@ export function SiteHeader() {
 
                     <div className="h-px bg-[#0F172A]/8 my-1.5" />
                     <div className="flex flex-col gap-1 px-1">
+                      <Link
+                        href="/dashboard/athlete/settings"
+                        className="flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-[#EAF4F8] font-body-compact text-body-compact text-[#0F172A] hover:text-[#1D6E7D] transition-colors"
+                      >
+                        <Icon name="settings" className="text-[#1D6E7D] text-[17px]" />
+                        <span>إعدادات الحساب</span>
+                      </Link>
                       <button
                         type="button"
                         onClick={() => {

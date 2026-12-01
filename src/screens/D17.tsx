@@ -43,9 +43,10 @@ export default function Desktop17() {
     },
     {
       code: "06",
-      title: "الشارة 06: الالتزام المهني ومعايير السلامة",
-      authority: "ميثاق العمل الرياضي والإنقاذ المائي",
-      desc: "تخصيص ملفات التدريب للنطاق الرياضي وتأسيس السباحة والإنقاذ دون توصيفات طبية غير مرخصة.",
+      title: "الشارة 06: التخصص الطبي والعلاج الطبيعي (مؤجلة)",
+      authority: "مؤجلة لإطلاق لاحق (غير مفعّلة في السباحة)",
+      desc: "مخصصة مستقبلاً فقط لمن يحمل ترخيصاً رسمياً من وزارة الصحة وفق قانون 3 لسنة 1985؛ وتظل معلّقة وغير نشطة في إطلاق السباحة الحالي التزاماً بالحدود القانونية.",
+      deferred: true,
     },
   ];
 
@@ -55,13 +56,13 @@ export default function Desktop17() {
         <section className="rounded-[20px] bg-dark-slate text-surface-card p-8 md:p-10 shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="flex flex-col gap-3 max-w-2xl">
             <span className="text-electric-volt text-xs font-extrabold tracking-wide">
-              نظام الاعتماد والشارات الخضراء (6 شارات)
+              منظومة شارات التوثيق الرسمية (01–05 مفعّلة • 06 مؤجلة)
             </span>
             <h1 className="font-hero-headline text-[26px] md:text-[32px] leading-[1.38] text-surface-card">
-              كيف توثّق كابتنلي الكباتن والمنشآت قبل ظهور الشارة الخضراء؟
+              كيف تراجع كابتنلي مستندات الكباتن والمنشآت وتعرض شارات التوثيق؟
             </h1>
             <p className="font-body-default text-surface-container-high">
-              لا تُنشر أي ملفات كباتن دون مراجعة المستندات وتوثيق رقم الهاتف لضمان موثوقية التدريب والسلامة داخل المسابح.
+              لا تُنشر أي ملفات كباتن دون مراجعة المستندات وتوثيق رقم الهاتف. تعني الشارة حرفياً «راجعنا [المستند] بتاريخ [التاريخ]» ولا تُعد اعتماداً حكومياً أو من وزارة الشباب والرياضة.
             </p>
           </div>
           {(isFacilityManager || isCoach || !isAuthenticated) && (
@@ -76,7 +77,14 @@ export default function Desktop17() {
 
         <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-desktop">
           {badges.map((b) => (
-            <div key={b.code} className="bg-surface-card rounded-2xl p-6 shadow-sm flex flex-col gap-2">
+            <div
+              key={b.code}
+              className={`rounded-2xl p-6 shadow-sm flex flex-col gap-2 ${
+                "deferred" in b && b.deferred
+                  ? "bg-surface-snow border border-border-hairline opacity-85"
+                  : "bg-surface-card"
+              }`}
+            >
               <div className="flex items-center justify-between gap-2">
                 <span className="w-9 h-9 rounded-full bg-lime-tint text-deep-olive font-black flex items-center justify-center text-sm shrink-0">
                   {b.code}

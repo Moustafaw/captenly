@@ -4,28 +4,13 @@ import { withPgClient } from "@/lib/supabase/pgFallback";
 import { getServerCaller } from "@/lib/memberSession";
 import { findExistingCoachById } from "@/lib/server/coachDb";
 import { enforceRateLimit, getClientIp, rateLimitExceededResponse } from "@/lib/server/rateLimit";
+import { findProhibitedMedicalKeyword } from "@/lib/medicalCompliance";
 import type { Coach, Facility, MemberRoleClaim, RoleClaimStatus } from "@/types/captenly";
 
 export const dynamic = "force-dynamic";
 
-const MEDICAL_KEYWORDS = [
-  "علاج طبيعي",
-  "علاج طبي",
-  "تأهيل طبي",
-  "تشخيص",
-  "وصفة طبية",
-  "إصابات ملاعب طبي",
-  "استشفاء طبي",
-  "علاج الديسك",
-  "علاج العمود الفقري",
-  "rehabilitation therapy",
-  "medical therapy",
-];
-
 function containsProhibitedMedicalWording(text?: string): boolean {
-  if (!text) return false;
-  const lower = text.toLowerCase();
-  return MEDICAL_KEYWORDS.some((kw) => lower.includes(kw.toLowerCase()));
+  return findProhibitedMedicalKeyword(text) !== null;
 }
 
 function mapClaimRow(row: Record<string, unknown>): MemberRoleClaim {
@@ -181,18 +166,25 @@ export async function POST(request: Request) {
         ? (body.proposedPayload as Record<string, unknown>)
         : {};
 
-    if (claimType === "coach") {
-      const bio = typeof proposedPayload.bioAr === "string" ? proposedPayload.bioAr : "";
-      if (containsProhibitedMedicalWording(bio)) {
-        return NextResponse.json(
-          {
-            ok: false,
-            error: "law_3_1985_prohibited_medical_claims",
-            messageAr: "مخالف لقانون 3 لسنة 1985: يُمنع إدراج مصطلحات العلاج الطبي أو التأهيل الطبي بدون ترخيص علاج طبيعي موثق.",
-          },
-          { status: 400 }
-        );
-      }
+    const proposedMedicalText = [
+      typeof proposedPayload.bioAr === "string" ? proposedPayload.bioAr : "",
+      typeof proposedPayload.titleAr === "string" ? proposedPayload.titleAr : "",
+      typeof proposedPayload.nameAr === "string" ? proposedPayload.nameAr : "",
+      typeof proposedPayload.publicDescriptionAr === "string" ? proposedPayload.publicDescriptionAr : "",
+      targetFacilityNameAr || "",
+      proofNotesAr || "",
+      Array.isArray(proposedPayload.specialtiesAr) ? proposedPayload.specialtiesAr.join(" ") : "",
+    ].join(" ");
+    if (containsProhibitedMedicalWording(proposedMedicalText)) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "law_3_1985_prohibited_medical_claims",
+          messageAr:
+            "مخالف لقانون 3 لسنة 1985: يُمنع إدراج مصطلحات العلاج الطبي أو التأهيل الطبي بدون ترخيص علاج طبيعي موثق.",
+        },
+        { status: 400 }
+      );
     }
 
     const id =
@@ -541,6 +533,7 @@ async function applyApprovedClaimSideEffects(claim: MemberRoleClaim): Promise<{
     ...(prevPayload as Facility),
     id: facilityId,
     slug: String(existingFacRow?.slug || prevPayload.slug || slugifyAscii("academy", "academy")),
+    ownerMemberCode: prevPayload.ownerMemberCode || claim.applicantMemberCode,
     nameAr: facilityNameAr,
     nameEn: String(p.nameEn || prevPayload.nameEn || facilityNameAr),
     facilityType: (p.facilityType as Facility["facilityType"]) || prevPayload.facilityType || "swimming_academy",

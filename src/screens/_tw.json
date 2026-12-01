@@ -65,7 +65,7 @@
   },
   "fontFamily": {
     "metric-headline": [
-      "Inter"
+      "Cairo"
     ],
     "micro-caption": [
       "Cairo"
@@ -77,7 +77,7 @@
       "Cairo"
     ],
     "price-tag": [
-      "Inter"
+      "Cairo"
     ],
     "body-compact": [
       "Cairo"

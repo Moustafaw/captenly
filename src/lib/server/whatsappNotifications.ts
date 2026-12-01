@@ -6,6 +6,7 @@ export type WhatsAppEventType =
   | "absence_alert"
   | "session_reminder"
   | "subscription_expiring"
+  | "subscription_ended"
   | "subscription_renewal"
   | "receipt_confirmed"
   | "test_message";
@@ -18,7 +19,8 @@ export type WhatsAppDeliveryStatus =
   | "failed"
   | "skipped_opt_out"
   | "skipped_no_phone"
-  | "provider_unconfigured";
+  | "provider_unconfigured"
+  | "deferred_launch_scope";
 
 export interface WhatsAppDispatchRecord {
   id?: string;
@@ -122,13 +124,24 @@ export function buildWhatsAppDedupeKey(params: {
   return `${params.eventType}:${memberPart}:${scopePart}:${datePart}`;
 }
 
+export function isAutomatedWhatsAppEnabled(): boolean {
+  return process.env.CAPTENLY_ENABLE_AUTOMATED_WHATSAPP === "true";
+}
+
+export function getOneWeekRemainingThreshold(totalSessions: number): number {
+  const safeTotal = Math.max(1, Number(totalSessions || 8));
+  return Math.max(1, Math.round(safeTotal / 4));
+}
+
 export function isWhatsAppConfigured(): boolean {
+  if (!isAutomatedWhatsAppEnabled()) return false;
   const token = (process.env.WHATSAPP_ACCESS_TOKEN || "").trim();
   const phoneId = (process.env.WHATSAPP_PHONE_NUMBER_ID || "").trim();
   return Boolean(token && phoneId);
 }
 
 export function getWhatsAppProviderStatus() {
+  const enabled = isAutomatedWhatsAppEnabled();
   const configured = isWhatsAppConfigured();
   const rawMode = (process.env.WHATSAPP_MODE || "test_sandbox").trim().toLowerCase();
   const mode =
@@ -137,17 +150,21 @@ export function getWhatsAppProviderStatus() {
       : "test_sandbox";
   const templateLang = (process.env.WHATSAPP_TEMPLATE_LANG || "ar").trim() || "ar";
   return {
+    enabled,
+    deferred: !enabled,
     configured,
     provider: "meta_whatsapp_cloud" as const,
     mode,
     templateLang,
     webhookConfigured: Boolean((process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN || "").trim()),
-    cronConfigured: Boolean((process.env.CRON_SECRET || "").trim()),
-    freeTierNoteAr: configured
-      ? mode === "test_sandbox"
-        ? "متصل برقم اختبار مطوري Meta WhatsApp Cloud API المجاني (لأرقام الاختبار المعتمدة فقط حتى إتمام توثيق النشاط التجاري)."
-        : "متصل بواجهة Meta WhatsApp Business Cloud API الرسمية."
-      : "محرك إشعارات واتساب وسجلات الإرسال مفعّل على الخادم؛ بانتظار ضبط مفاتيح Meta WhatsApp Cloud API للإرسال الخارجي الفعلي.",
+    cronConfigured: enabled && Boolean((process.env.CRON_SECRET || "").trim()),
+    freeTierNoteAr: !enabled
+      ? "إشعارات المنصة الداخلية وروابط التواصل اليدوي عبر واتساب مفعّلة بالكامل؛ أما إشعارات واتساب الآلية عبر الخادم فمؤجلة لمرحلة لاحقة وفق خطة الإطلاق المعتمدة."
+      : configured
+        ? mode === "test_sandbox"
+          ? "متصل برقم اختبار مطوري Meta WhatsApp Cloud API المجاني (لأرقام الاختبار المعتمدة فقط حتى إتمام توثيق النشاط التجاري)."
+          : "متصل بواجهة Meta WhatsApp Business Cloud API الرسمية."
+        : "محرك إشعارات واتساب وسجلات الإرسال مفعّل على الخادم؛ بانتظار ضبط مفاتيح Meta WhatsApp Cloud API للإرسال الخارجي الفعلي.",
   };
 }
 
@@ -206,9 +223,17 @@ export function buildArabicMessageForEvent(
     case "subscription_expiring":
       return {
         titleAr: `تنبيه قرب انتهاء الباقة (${facility})`,
-        bodyAr: `كابتنلي: تنبيه — تبقّى ${remaining} ${remaining === 1 ? "حصة" : "حصص"} فقط في اشتراك ${athlete} لدى ${facility} (${completed}/${total}).`,
+        bodyAr: `كابتنلي: تنبيه — تبقّى ${remaining} ${remaining === 1 ? "حصة" : "حصص"} فقط (قرابة أسبوع) في اشتراك ${athlete} لدى ${facility} (${completed}/${total}).`,
         templateName: process.env.WHATSAPP_TEMPLATE_EXPIRING || "captenly_subscription_expiring_ar",
         templateParams: [athlete, facility, String(remaining)],
+        preferenceKey: "notifyWhatsappRenewals",
+      };
+    case "subscription_ended":
+      return {
+        titleAr: `انتهاء باقة الاشتراك (${facility})`,
+        bodyAr: `كابتنلي: انتهت جميع حصص اشتراك السبّاح ${athlete} لدى ${facility} (${completed}/${total}). يرجى التجديد لاستمرار حضور الحصص.`,
+        templateName: process.env.WHATSAPP_TEMPLATE_ENDED || "captenly_subscription_ended_ar",
+        templateParams: [athlete, facility, `${completed}/${total}`],
         preferenceKey: "notifyWhatsappRenewals",
       };
     case "subscription_renewal":
@@ -652,6 +677,22 @@ export async function dispatchWhatsAppNotification(
     });
   }
 
+  if (!isAutomatedWhatsAppEnabled()) {
+    deps?.inMemoryDedupe?.add(dedupeKey);
+    const isTest = input.eventType === "test_message";
+    return {
+      ok: !isTest,
+      deduplicated: false,
+      deliveryStatus: "deferred_launch_scope",
+      providerMessageId: null,
+      dedupeKey,
+      persisted: !isTest,
+      messageAr: isTest
+        ? "إشعارات واتساب الآلية عبر الخادم مؤجلة في مرحلة الإطلاق الحالية — الإشعارات الداخلية داخل المنصة وروابط واتساب اليدوية تعمل بشكل طبيعي."
+        : "تم تسجيل الإشعار داخل المنصة بنجاح (إرسال واتساب الآلي مؤجل وفق خطة الإطلاق).",
+    };
+  }
+
   const optOut =
     !input.skipPreferenceCheck &&
     msgSpec.preferenceKey !== null &&
@@ -730,6 +771,8 @@ export async function dispatchWhatsAppNotification(
     skipped_no_phone: "لم يُرسل واتساب لعدم توفر رقم موبايل صالح (تم تسجيل تنبيه داخل المنصة).",
     provider_unconfigured:
       "تم توثيق حدث الإشعار في السجل وداخلياً — الإرسال الخارجي عبر Meta WhatsApp Cloud API بانتظار ضبط بيانات الربط.",
+    deferred_launch_scope:
+      "تم تسجيل الإشعار داخل المنصة بنجاح (إرسال واتساب الآلي مؤجل وفق خطة الإطلاق).",
   };
 
   return {
@@ -837,6 +880,9 @@ export async function retryDueWhatsAppDispatches(params: {
   limit?: number;
   fetchImpl?: typeof fetch;
 }): Promise<{ attempted: number; sent: number; failed: number }> {
+  if (!isAutomatedWhatsAppEnabled()) {
+    return { attempted: 0, sent: 0, failed: 0 };
+  }
   const limit = Math.min(25, Math.max(1, params.limit || 10));
   let dueRows: Record<string, unknown>[] = [];
   const admin = getSupabaseAdminClient();

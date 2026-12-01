@@ -214,6 +214,7 @@ export interface FacilityLocation {
 export interface Facility {
   id: string;
   slug: string;
+  ownerMemberCode?: string;
   nameAr: string;
   nameEn: string;
   facilityType: "swimming_academy" | "club_pool" | "gym_fitness" | "multi_sport";

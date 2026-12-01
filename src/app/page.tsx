@@ -3,6 +3,7 @@ import { HomeScreenClient } from "@/components/screens/HomeScreenClient";
 import { buildPageMetadata } from "@/lib/seo";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { withPgClient } from "@/lib/supabase/pgFallback";
+import { cleanPublicAddressAr } from "@/lib/maps";
 import type { Coach, Facility } from "@/types/captenly";
 
 export const revalidate = 60;
@@ -38,10 +39,21 @@ function mapPublicFacilityRow(row: Record<string, unknown>): Facility | null {
   const facilityId = String(row.id || payload.id || "");
   if (!facilityId) return null;
 
-  // Public SSR must never include internal staff PII or owner member codes
+  // Public SSR must never include internal staff PII, owner codes, or private pool desk config
   const safePayload = { ...payload } as Partial<Facility> & Record<string, unknown>;
   delete safePayload.staffMembers;
   delete safePayload.ownerMemberCode;
+  delete safePayload.poolDeskConfig;
+  const cleanCity = String(row.city || payload.city || "مصر");
+  const cleanDistrict = cleanPublicAddressAr(String(row.district || payload.district || "")) || "";
+  const cleanAddress = cleanPublicAddressAr(String(row.address_ar || payload.addressAr || "")) || cleanCity;
+  const cleanLocations = Array.isArray(payload.locations)
+    ? payload.locations.map((loc) => ({
+        ...loc,
+        district: cleanPublicAddressAr(loc.district) || loc.district,
+        addressAr: cleanPublicAddressAr(loc.addressAr) || loc.city || cleanCity,
+      }))
+    : undefined;
 
   return {
     ...safePayload,
@@ -53,9 +65,16 @@ function mapPublicFacilityRow(row: Record<string, unknown>): Facility | null {
     facilityType: payload.facilityType || "swimming_academy",
     sportSector: sector,
     governorate: String(row.governorate || payload.governorate || "مصر"),
-    city: String(row.city || payload.city || "مصر"),
-    district: String(row.district || payload.district || ""),
-    addressAr: String(row.address_ar || payload.addressAr || ""),
+    city: cleanCity,
+    district: cleanDistrict,
+    addressAr: cleanAddress,
+    ...(cleanLocations ? { locations: cleanLocations } : {}),
+    ...(typeof payload.sourcePublicNoteAr === "string"
+      ? { sourcePublicNoteAr: cleanPublicAddressAr(payload.sourcePublicNoteAr) }
+      : {}),
+    ...(typeof payload.publicDescriptionAr === "string"
+      ? { publicDescriptionAr: cleanPublicAddressAr(payload.publicDescriptionAr) }
+      : {}),
     coordinates: {
       lat: Number(row.lat ?? payload.coordinates?.lat ?? 30.0444),
       lng: Number(row.lng ?? payload.coordinates?.lng ?? 31.2357),

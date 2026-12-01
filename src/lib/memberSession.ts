@@ -361,7 +361,10 @@ function isAcceptedStaffMatch(st: StoredStaffEntry, callerCode: string): boolean
   return Boolean(st.linkedMemberCode && st.linkedMemberCode.trim().toUpperCase() === callerCode);
 }
 
-async function fetchFacilityStaffMembers(facilityId: string): Promise<StoredStaffEntry[]> {
+async function fetchFacilityAccessPayload(facilityId: string): Promise<{
+  ownerMemberCode?: string;
+  staffMembers: StoredStaffEntry[];
+}> {
   const admin = getSupabaseAdminClient();
   if (admin) {
     try {
@@ -371,10 +374,13 @@ async function fetchFacilityStaffMembers(facilityId: string): Promise<StoredStaf
         .eq("id", facilityId)
         .limit(1);
       const row = Array.isArray(data)
-        ? (data[0] as { payload?: { staffMembers?: StoredStaffEntry[] } } | undefined)
+        ? (data[0] as { payload?: { ownerMemberCode?: string; staffMembers?: StoredStaffEntry[] } } | undefined)
         : undefined;
-      if (row?.payload && Array.isArray(row.payload.staffMembers)) {
-        return row.payload.staffMembers;
+      if (row?.payload) {
+        return {
+          ownerMemberCode: row.payload.ownerMemberCode,
+          staffMembers: Array.isArray(row.payload.staffMembers) ? row.payload.staffMembers : [],
+        };
       }
     } catch {
       // fall through
@@ -386,12 +392,15 @@ async function fetchFacilityStaffMembers(facilityId: string): Promise<StoredStaf
       `select payload from public.captenly_facilities where id = $1 limit 1`,
       [facilityId]
     );
-    return rows[0] as { payload?: { staffMembers?: StoredStaffEntry[] } } | undefined;
+    return rows[0] as { payload?: { ownerMemberCode?: string; staffMembers?: StoredStaffEntry[] } } | undefined;
   });
-  if (pgRes.ok && pgRes.value?.payload && Array.isArray(pgRes.value.payload.staffMembers)) {
-    return pgRes.value.payload.staffMembers;
+  if (pgRes.ok && pgRes.value?.payload) {
+    return {
+      ownerMemberCode: pgRes.value.payload.ownerMemberCode,
+      staffMembers: Array.isArray(pgRes.value.payload.staffMembers) ? pgRes.value.payload.staffMembers : [],
+    };
   }
-  return [];
+  return { staffMembers: [] };
 }
 
 export async function getCallerFacilityAccessRole(
@@ -405,7 +414,10 @@ export async function getCallerFacilityAccessRole(
   const callerCode = (caller.memberCode || "").trim().toUpperCase();
   if (!callerCode) return null;
 
-  const staffMembers = await fetchFacilityStaffMembers(facilityId);
+  const { ownerMemberCode, staffMembers } = await fetchFacilityAccessPayload(facilityId);
+  if (ownerMemberCode && ownerMemberCode.trim().toUpperCase() === callerCode) {
+    return "owner";
+  }
   const matched = staffMembers.find((st) => isAcceptedStaffMatch(st, callerCode));
   return matched?.role || (matched ? "general_staff" : null);
 }
@@ -448,7 +460,7 @@ export async function callerHasAnyStaffRole(
   const admin = getSupabaseAdminClient();
   if (admin) {
     try {
-      const { data } = await admin.from("captenly_facilities").select("payload").limit(80);
+      const { data } = await admin.from("captenly_facilities").select("payload").limit(500);
       if (Array.isArray(data) && inspectFacilities(data)) return true;
     } catch {
       // fall through
@@ -456,7 +468,7 @@ export async function callerHasAnyStaffRole(
   }
 
   const pgRes = await withPgClient(async (client) => {
-    const { rows } = await client.query(`select payload from public.captenly_facilities limit 80`);
+    const { rows } = await client.query(`select payload from public.captenly_facilities limit 500`);
     return rows as Array<{ payload?: unknown }>;
   });
   return pgRes.ok && inspectFacilities(pgRes.value);
@@ -499,7 +511,7 @@ export async function getCallerAuthorizedFacilityIds(
   const admin = getSupabaseAdminClient();
   if (admin) {
     try {
-      const { data } = await admin.from("captenly_facilities").select("id, payload").limit(120);
+      const { data } = await admin.from("captenly_facilities").select("id, payload").limit(500);
       if (Array.isArray(data)) {
         collectFromRows(data);
         return ids;
@@ -510,7 +522,7 @@ export async function getCallerAuthorizedFacilityIds(
   }
 
   const pgRes = await withPgClient(async (client) => {
-    const { rows } = await client.query(`select id, payload from public.captenly_facilities limit 120`);
+    const { rows } = await client.query(`select id, payload from public.captenly_facilities limit 500`);
     return rows as Array<{ id?: unknown; payload?: unknown }>;
   });
   if (pgRes.ok) {

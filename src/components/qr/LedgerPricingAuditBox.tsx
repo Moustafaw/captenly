@@ -74,7 +74,7 @@ export function LedgerPricingAuditBox({
         </div>
       ) : (
         <div className="text-[11px] text-ink-muted">
-          يمكنك طباعة كارت حقيبة السباح بحجم البطاقة القياسي لاستخدامه عند البوابة بدون هاتف.
+          يمكنك حفظ أو طباعة كارت حقيبة السباح ذاتياً بحجم البطاقة القياسي لاستخدامه عند البوابة بدون هاتف.
         </div>
       )}
 
@@ -84,7 +84,7 @@ export function LedgerPricingAuditBox({
         className="w-full py-2.5 px-4 rounded-xl bg-[#0F4C5C] hover:bg-[#1D6E7D] text-white text-xs font-black flex items-center justify-center gap-2 transition-colors cursor-pointer"
       >
         <Icon name="print" size={16} />
-        <span>طباعة / تحميل كارت الحقيبة (8.5×5.4 سم)</span>
+        <span>حفظ / طباعة ذاتية لكارت الحقيبة (8.5×5.4 سم)</span>
       </button>
     </div>
   );

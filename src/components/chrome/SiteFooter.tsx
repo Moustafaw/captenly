@@ -33,12 +33,12 @@ export function SiteFooter() {
               />
               <div className="flex flex-col">
                 <span className="font-micro-caption text-micro-caption text-[#1D6E7D] font-bold">
-                  موثوق • واضح الأسعار • معك في كل خطوة
+                  اختار صح.. وثّق تطورك.. واحفظ حقك
                 </span>
               </div>
             </div>
             <p className="font-body-compact text-body-compact text-[#475569] leading-relaxed">
-              منصة رياضية مصرية متخصصة في السباحة والمسابح المعتمدة، توفر شفافية كاملة في الأسعار والتحقق من الشهادات ودفتر الحصص الـ QR أوفلاين دون عمولة وساطة.
+              منصة رياضية مصرية متخصصة في السباحة والمسابح والأكاديميات الموثقة، توفر شفافية كاملة في الأسعار والتحقق من الشهادات ودفتر الحصص الـ QR أوفلاين دون عمولة وساطة.
             </p>
             <div className="flex items-center gap-space-xs pt-2">
               <span className="px-2.5 py-1 rounded-full bg-[#EAF4F8] text-[#1D6E7D] font-micro-caption text-micro-caption font-bold">

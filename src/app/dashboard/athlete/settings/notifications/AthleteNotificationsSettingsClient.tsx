@@ -7,6 +7,8 @@ import { Icon } from "@/components/Icon";
 import { GuestAccountGateScreen } from "@/components/auth/GuestAccountGateScreen";
 
 interface WhatsAppProviderStatus {
+  enabled?: boolean;
+  deferred?: boolean;
   configured: boolean;
   provider: "meta_whatsapp_cloud";
   mode: string;
@@ -34,6 +36,7 @@ const EVENT_LABELS_AR: Record<string, string> = {
   absence_alert: "تنبيه غياب",
   session_reminder: "تذكير موعد حصة",
   subscription_expiring: "تنبيه قرب انتهاء الباقة",
+  subscription_ended: "انتهاء باقة الاشتراك",
   subscription_renewal: "تجديد اشتراك",
   receipt_confirmed: "تأكيد إيصال",
   test_message: "رسالة اختبار",
@@ -48,6 +51,7 @@ const STATUS_BADGES: Record<string, { label: string; cls: string }> = {
   skipped_opt_out: { label: "متوقف حسب تفضيلك", cls: "bg-slate-100 text-slate-600 border-slate-200" },
   skipped_no_phone: { label: "بدون رقم موبايل صالح", cls: "bg-amber-50 text-amber-800 border-amber-200" },
   provider_unconfigured: { label: "مسجل بالنظام — بانتظار مفاتيح Meta", cls: "bg-amber-50 text-amber-900 border-amber-200" },
+  deferred_launch_scope: { label: "إشعار داخل المنصة (واتساب الآلي مؤجل)", cls: "bg-slate-100 text-slate-700 border-slate-200" },
 };
 
 export default function NotificationSettingsPage() {
@@ -141,7 +145,8 @@ export default function NotificationSettingsPage() {
     }
   };
 
-  const isLiveConfigured = Boolean(providerStatus?.configured);
+  const isAutomatedWhatsappEnabled = Boolean(providerStatus?.enabled);
+  const isLiveConfigured = Boolean(isAutomatedWhatsappEnabled && providerStatus?.configured);
 
   return (
     <div className="w-full max-w-3xl mx-auto px-4 md:px-6 pt-6 lg:pt-6 pb-12 flex flex-col gap-6" dir="rtl">
@@ -151,14 +156,14 @@ export default function NotificationSettingsPage() {
             الإعدادات
           </Link>
           <span>/</span>
-          <span className="text-deep-olive font-bold">تفضيلات الإشعارات ورسائل واتساب</span>
+          <span className="text-deep-olive font-bold">إعدادات الإشعارات والتنبيهات</span>
         </nav>
 
         <h1 className="font-cairo font-bold text-section-title text-dark-slate">
-          تفضيلات التنبيهات ورسائل واتساب
+          إعدادات الإشعارات داخل المنصة
         </h1>
         <p className="text-body-compact text-text-muted">
-          تحكم في تنبيهات الحضور والغياب ومواعيد الحصص وتجديد الباقات واستعرض سجل التسليم الفعلي
+          تحكم في تنبيهات تسجيل الحضور بالـ QR/PIN، قرب انتهاء الباقة (قبل أسبوع من الحصص)، وانتهاء الاشتراك داخل المنصة
         </p>
       </div>
 
@@ -166,17 +171,24 @@ export default function NotificationSettingsPage() {
         className={`p-4 rounded-2xl border text-xs font-semibold leading-relaxed flex items-start gap-2.5 ${
           isLiveConfigured
             ? "bg-emerald-50 border-emerald-200 text-emerald-950"
-            : "bg-amber-50 border-amber-200 text-amber-950"
+            : "bg-[#EAF4F8] border-[#1D6E7D]/25 text-[#0F172A]"
         }`}
       >
         <Icon
-          name={isLiveConfigured ? "verified" : "info"}
-          className={`text-[18px] shrink-0 mt-0.5 ${isLiveConfigured ? "text-emerald-700" : "text-amber-700"}`}
+          name={isLiveConfigured ? "verified" : "notifications_active"}
+          className={`text-[18px] shrink-0 mt-0.5 ${isLiveConfigured ? "text-emerald-700" : "text-[#1D6E7D]"}`}
         />
-        <span>
-          {providerStatus?.freeTierNoteAr ||
-            "نظام إشعارات واتساب وحفظ التفضيلات يعمل على الخادم مع تسجيل جميع أحداث الحضور والغياب والتجديد."}
-        </span>
+        <div className="space-y-1">
+          {!isAutomatedWhatsappEnabled && (
+            <div className="font-extrabold text-[#1D6E7D]">
+              إشعارات المنصة مفعّلة ✓ • إشعارات واتساب الآلية — ميزة مستقبلية مؤجلة
+            </div>
+          )}
+          <span>
+            {providerStatus?.freeTierNoteAr ||
+              "إشعارات المنصة الداخلية وروابط التواصل اليدوي عبر واتساب مفعّلة بالكامل؛ أما إشعارات واتساب الآلية عبر الخادم فمؤجلة لمرحلة لاحقة وفق خطة الإطلاق المعتمدة."}
+          </span>
+        </div>
       </div>
 
       {savedSuccess && (
@@ -225,14 +237,16 @@ export default function NotificationSettingsPage() {
             </div>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            <button
-              type="button"
-              disabled={testBusy}
-              onClick={handleSendTest}
-              className="px-4 py-2 rounded-xl bg-[#1D6E7D] hover:bg-[#155460] disabled:opacity-60 text-white text-micro-caption font-bold transition-colors"
-            >
-              {testBusy ? "جاري الاختبار..." : "إرسال رسالة تجريبية"}
-            </button>
+            {isAutomatedWhatsappEnabled && (
+              <button
+                type="button"
+                disabled={testBusy}
+                onClick={handleSendTest}
+                className="px-4 py-2 rounded-xl bg-[#1D6E7D] hover:bg-[#155460] disabled:opacity-60 text-white text-micro-caption font-bold transition-colors"
+              >
+                {testBusy ? "جاري الاختبار..." : "إرسال رسالة تجريبية"}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -272,15 +286,15 @@ export default function NotificationSettingsPage() {
         <div className="p-5 flex items-start justify-between gap-4">
           <div className="space-y-1">
             <span className="font-bold text-card-title-sm text-dark-slate block">
-              تذكيرات الحصص وإشعارات الحضور والغياب عبر واتساب
+              تنبيهات تسجيل الحضور بالـ QR أو الـ PIN
             </span>
             <p className="text-micro-caption text-text-muted leading-relaxed">
-              تأكيد نزول المسبح فور المسح بـ QR أو PIN وتنبيهات الغياب ومواعيد الحصص القادمة.
+              توثيق نزول المسبح وإشعارك داخل المنصة فور مسح الحضور من بوابة النادي أو المدرب المفوّض.
             </p>
           </div>
           <button
             type="button"
-            aria-label="تفعيل تذكيرات الحصص والحضور عبر واتساب"
+            aria-label="تفعيل تنبيهات تسجيل الحضور"
             onClick={() => handleToggle("notifyWhatsappSessions")}
             className={`w-12 h-6 rounded-full transition-colors relative shrink-0 ${
               userSettings.notifyWhatsappSessions ? "bg-deep-olive" : "bg-surface-container-high"
@@ -297,10 +311,10 @@ export default function NotificationSettingsPage() {
         <div className="p-5 flex items-start justify-between gap-4">
           <div className="space-y-1">
             <span className="font-bold text-card-title-sm text-dark-slate block">
-              تنبيهات قرب انتهاء الباقة وتأكيدات التجديد والإيصالات
+              تنبيهات قرب انتهاء الباقة وانتهاء الاشتراك
             </span>
             <p className="text-micro-caption text-text-muted leading-relaxed">
-              إشعار تلقائي عند تبقي حصتين أو أقل في الاشتراك وعند تأكيد إيصال الدفع أو تجديد الدورة.
+              إشعار داخلي تلقائي عند تبقي أسبوع واحد من الحصص (مثلاً 3 حصص من 12 أو حصتين من 8) وعند انتهاء الاشتراك بالكامل.
             </p>
           </div>
           <button
@@ -348,7 +362,7 @@ export default function NotificationSettingsPage() {
       {/* Delivery Log History */}
       <section className="bg-surface-card rounded-2xl border border-border-hairline shadow-card p-5 flex flex-col gap-3">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="font-bold text-sm text-dark-slate">سجل إشعارات واتساب وحالة التسليم</h2>
+          <h2 className="font-bold text-sm text-dark-slate">سجل التنبيهات وإشعارات واتساب المؤجلة</h2>
           <button
             type="button"
             onClick={() => void loadWhatsAppStatusAndHistory()}
@@ -360,7 +374,7 @@ export default function NotificationSettingsPage() {
 
         {dispatches.length === 0 ? (
           <div className="rounded-xl bg-surface-snow border border-border-hairline p-4 text-xs text-text-muted text-center">
-            لا توجد رسائل مسجلة في سجل واتساب بعد — ستظهر هنا كل تنبيهات الحضور والتجديد ونتائج إرسالها.
+            لا توجد رسائل مسجلة بعد — تصلك تنبيهات الحضور وقرب انتهاء الباقة مباشرة في <Link href="/notifications" className="text-[#1D6E7D] font-bold underline">مركز الإشعارات داخل المنصة</Link>.
           </div>
         ) : (
           <div className="flex flex-col gap-2.5">

@@ -4,7 +4,9 @@ import {
   buildArabicMessageForEvent,
   buildWhatsAppDedupeKey,
   getCairoDateString,
+  getOneWeekRemainingThreshold,
   getWhatsAppProviderStatus,
+  isAutomatedWhatsAppEnabled,
   maskPhoneLast4,
   normalizeWhatsAppPhone,
 } from "@/lib/server/whatsappNotifications";
@@ -72,7 +74,29 @@ describe("WhatsApp notification helpers", () => {
     assert.equal(receipt.preferenceKey, "notifyWhatsappRenewals");
     assert.ok(receipt.bodyAr.includes("950"));
 
+    const ended = buildArabicMessageForEvent("subscription_ended", {
+      athleteNameAr: "ليلى كريم",
+      facilityNameAr: "نادي الشمس",
+      completedSessions: 8,
+      totalSessions: 8,
+      remainingSessions: 0,
+    });
+    assert.equal(ended.preferenceKey, "notifyWhatsappRenewals");
+    assert.ok(ended.bodyAr.includes("انتهت جميع حصص اشتراك"));
+
+    assert.equal(getOneWeekRemainingThreshold(8), 2);
+    assert.equal(getOneWeekRemainingThreshold(12), 3);
+    assert.equal(getOneWeekRemainingThreshold(24), 6);
+    assert.equal(getOneWeekRemainingThreshold(4), 1);
+
+    const prevFlag = process.env.CAPTENLY_ENABLE_AUTOMATED_WHATSAPP;
+    delete process.env.CAPTENLY_ENABLE_AUTOMATED_WHATSAPP;
+    assert.equal(isAutomatedWhatsAppEnabled(), false);
+
     const status = getWhatsAppProviderStatus();
     assert.equal(status.provider, "meta_whatsapp_cloud");
+    assert.equal(status.enabled, false);
+    assert.equal(status.deferred, true);
+    if (prevFlag !== undefined) process.env.CAPTENLY_ENABLE_AUTOMATED_WHATSAPP = prevFlag;
   });
 });

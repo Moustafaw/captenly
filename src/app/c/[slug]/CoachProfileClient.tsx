@@ -47,7 +47,7 @@ export default function CoachPublicProfilePage() {
             ملف الكابتن غير متوفر أو قيد التوثيق
           </h1>
           <p className="font-body-default text-[#64748B]">
-            تظهر ملفات الكباتن المستقلة فقط بعد قيام الكابتن بتسجيل حسابه بنفسه واعتماد شهاداته للشارات الخضراء.
+            تظهر ملفات الكباتن المستقلة فقط بعد قيام الكابتن بتسجيل حسابه بنفسه ومراجعة شهاداته لشارات التوثيق.
           </p>
           <div className="flex flex-wrap justify-center gap-3 pt-2">
             {isFacilityManager ? (

@@ -11,6 +11,7 @@ import { enforceRateLimit, getClientIp, rateLimitExceededResponse } from "@/lib/
 import {
   dispatchWhatsAppNotification,
   getWhatsAppProviderStatus,
+  isAutomatedWhatsAppEnabled,
   listWhatsAppDispatches,
   retryDueWhatsAppDispatches,
 } from "@/lib/server/whatsappNotifications";
@@ -107,6 +108,16 @@ export async function POST(request: Request) {
     const action = String(body?.action || "");
 
     if (action === "send_test") {
+      if (!isAutomatedWhatsAppEnabled()) {
+        return NextResponse.json({
+          ok: false,
+          deferred: true,
+          deliveryStatus: "deferred_launch_scope",
+          providerStatus: getWhatsAppProviderStatus(),
+          messageAr:
+            "إشعارات واتساب الآلية عبر الخادم مؤجلة في مرحلة الإطلاق الحالية — الإشعارات الداخلية داخل المنصة وروابط واتساب اليدوية تعمل بشكل طبيعي.",
+        });
+      }
       if (!caller.memberCode) {
         return NextResponse.json(
           { ok: false, error: "missing_member_code", messageAr: "لا يوجد كود عضو مرتبط بالحساب." },
@@ -143,6 +154,18 @@ export async function POST(request: Request) {
     }
 
     if (action === "retry_failed") {
+      if (!isAutomatedWhatsAppEnabled()) {
+        return NextResponse.json({
+          ok: false,
+          deferred: true,
+          attempted: 0,
+          sent: 0,
+          failed: 0,
+          providerStatus: getWhatsAppProviderStatus(),
+          messageAr:
+            "إشعارات واتساب الآلية مؤجلة في مرحلة الإطلاق الحالية — لا توجد محاولات إرسال مجدولة عبر Meta.",
+        });
+      }
       const facilityId = typeof body?.facilityId === "string" ? body.facilityId.trim() : "";
       if (!caller.isAdmin) {
         if (!facilityId) {

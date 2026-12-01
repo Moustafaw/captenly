@@ -120,6 +120,39 @@ async function isProviderLinkedToAthlete(
   return false;
 }
 
+async function fetchExistingRecordOwnerCode(params: {
+  table: "captenly_pb_records" | "captenly_skill_evaluations" | "captenly_minor_athletes";
+  pkCol: "id" | "athlete_id";
+  pkVal: string;
+  ownerCol: "member_code" | "parent_member_code";
+  admin: ReturnType<typeof getSupabaseAdminClient>;
+}): Promise<string | null> {
+  if (params.admin) {
+    try {
+      const { data, error } = await params.admin
+        .from(params.table)
+        .select(params.ownerCol)
+        .eq(params.pkCol, params.pkVal)
+        .limit(1);
+      if (!error && Array.isArray(data) && data[0]) {
+        const val = (data[0] as Record<string, unknown>)[params.ownerCol];
+        return typeof val === "string" && val.trim() ? val.trim().toUpperCase() : null;
+      }
+    } catch {
+      // fall through to PG
+    }
+  }
+  const pg = await withUserStatePg(async (client) => {
+    const { rows } = await client.query(
+      `select ${params.ownerCol} as owner_code from public.${params.table} where ${params.pkCol} = $1 limit 1`,
+      [params.pkVal]
+    );
+    const val = (rows[0] as { owner_code?: unknown } | undefined)?.owner_code;
+    return typeof val === "string" && val.trim() ? val.trim().toUpperCase() : null;
+  });
+  return pg.ok ? pg.value : null;
+}
+
 export async function GET(request: Request) {
   const caller = await getServerCaller();
   if (!caller.authenticated) {
@@ -313,6 +346,18 @@ export async function POST(request: Request) {
 
     if (body.type === "pb" && body.pbRecord?.id) {
       const rec = body.pbRecord;
+      if (!caller.isAdmin) {
+        const existingOwner = await fetchExistingRecordOwnerCode({
+          table: "captenly_pb_records",
+          pkCol: "id",
+          pkVal: rec.id,
+          ownerCol: "member_code",
+          admin,
+        });
+        if (existingOwner && existingOwner !== memberCode) {
+          return NextResponse.json({ persisted: false, reason: "forbidden" }, { status: 403 });
+        }
+      }
       if (admin) {
         const { error } = await admin.from("captenly_pb_records").upsert(
           {
@@ -327,19 +372,35 @@ export async function POST(request: Request) {
         if (!error) return NextResponse.json({ persisted: true });
       }
       const pg = await withUserStatePg(async (client) => {
-        await client.query(
+        const res = await client.query(
           `insert into public.captenly_pb_records (id, member_code, athlete_id, payload, updated_at)
            values ($1,$2,$3,$4::jsonb,now())
-           on conflict (id) do update set payload = excluded.payload, updated_at = now()`,
+           on conflict (id) do update set payload = excluded.payload, updated_at = now()
+           where upper(public.captenly_pb_records.member_code) = upper($2)`,
           [rec.id, memberCode, rec.athleteId, JSON.stringify(rec)]
         );
-        return true;
+        return (res.rowCount ?? 1) > 0;
       });
+      if (pg.ok && !pg.value) {
+        return NextResponse.json({ persisted: false, reason: "forbidden" }, { status: 403 });
+      }
       return NextResponse.json({ persisted: pg.ok });
     }
 
     if (body.type === "skill_eval" && body.skillEvaluation?.athleteId) {
       const ev = body.skillEvaluation;
+      if (!caller.isAdmin) {
+        const existingOwner = await fetchExistingRecordOwnerCode({
+          table: "captenly_skill_evaluations",
+          pkCol: "athlete_id",
+          pkVal: ev.athleteId,
+          ownerCol: "member_code",
+          admin,
+        });
+        if (existingOwner && existingOwner !== memberCode) {
+          return NextResponse.json({ persisted: false, reason: "forbidden" }, { status: 403 });
+        }
+      }
       if (admin) {
         const { error } = await admin.from("captenly_skill_evaluations").upsert(
           {
@@ -353,19 +414,35 @@ export async function POST(request: Request) {
         if (!error) return NextResponse.json({ persisted: true });
       }
       const pg = await withUserStatePg(async (client) => {
-        await client.query(
+        const res = await client.query(
           `insert into public.captenly_skill_evaluations (athlete_id, member_code, payload, updated_at)
            values ($1,$2,$3::jsonb,now())
-           on conflict (athlete_id) do update set payload = excluded.payload, member_code = excluded.member_code, updated_at = now()`,
+           on conflict (athlete_id) do update set payload = excluded.payload, updated_at = now()
+           where upper(public.captenly_skill_evaluations.member_code) = upper($2)`,
           [ev.athleteId, memberCode, JSON.stringify(ev)]
         );
-        return true;
+        return (res.rowCount ?? 1) > 0;
       });
+      if (pg.ok && !pg.value) {
+        return NextResponse.json({ persisted: false, reason: "forbidden" }, { status: 403 });
+      }
       return NextResponse.json({ persisted: pg.ok });
     }
 
     if (body.type === "minor_upsert" && body.minorAthlete?.id) {
       const child = body.minorAthlete;
+      if (!caller.isAdmin) {
+        const existingOwner = await fetchExistingRecordOwnerCode({
+          table: "captenly_minor_athletes",
+          pkCol: "id",
+          pkVal: child.id,
+          ownerCol: "parent_member_code",
+          admin,
+        });
+        if (existingOwner && existingOwner !== memberCode) {
+          return NextResponse.json({ persisted: false, reason: "forbidden" }, { status: 403 });
+        }
+      }
       const logMinorConsent = async () => {
         if (!child.parentConsentVerified) return;
         const consentText =

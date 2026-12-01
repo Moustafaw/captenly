@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Cairo, Inter } from "next/font/google";
+import { Cairo } from "next/font/google";
 import "./globals.css";
 import { CaptenlyProvider } from "@/context/CaptenlyContext";
 import { SiteHeader } from "@/components/chrome/SiteHeader";
@@ -14,13 +14,6 @@ const cairo = Cairo({
   subsets: ["arabic", "latin"],
   weight: ["400", "600", "700", "800", "900"],
   variable: "--font-cairo",
-  display: "swap",
-});
-
-const inter = Inter({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  variable: "--font-inter",
   display: "swap",
 });
 
@@ -69,7 +62,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="ar" dir="rtl" className={`${cairo.variable} ${inter.variable}`}>
+    <html lang="ar" dir="rtl" className={cairo.variable}>
       <body className="min-h-screen flex flex-col bg-canvas-alabaster text-on-surface antialiased font-cairo">
         <AuthSessionWrapper>
           <CaptenlyProvider>

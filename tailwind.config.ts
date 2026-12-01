@@ -8,12 +8,12 @@ const screenTokens = JSON.parse(fs.readFileSync(screenTokensPath, "utf-8"));
 
 const fontVar = (families: string[]) =>
   families
-    .map((f) => (f === "Cairo" ? "var(--font-cairo)" : f === "Inter" ? "var(--font-inter)" : f))
+    .map((f) => (f === "Cairo" || f === "Inter" ? "var(--font-cairo)" : f))
     .concat(["Cairo", "sans-serif"]);
 
 const fontFamily: Record<string, string[]> = {
   cairo: ["var(--font-cairo)", "Cairo", "sans-serif"],
-  inter: ["var(--font-inter)", "Inter", "sans-serif"],
+  inter: ["var(--font-cairo)", "Cairo", "sans-serif"],
 };
 for (const [k, v] of Object.entries((screenTokens.fontFamily || {}) as Record<string, string[]>)) {
   fontFamily[k] = fontVar(v);
@@ -34,7 +34,8 @@ const config: Config = {
         captenly: {
           slate: "#0F172A",
           carbon: "#0B1220",
-          volt: "#B0FE09",
+          sky: "#0EA5E9",
+          skyLight: "#38BDF8",
           teal: "#1D6E7D",
           tealDark: "#155460",
           aqua: "#EAF4F8",
@@ -54,9 +55,9 @@ const config: Config = {
       spacing: screenTokens.spacing as Record<string, string>,
       borderRadius: screenTokens.borderRadius as Record<string, string>,
       boxShadow: {
-        volt: "0 0 20px rgba(176, 254, 9, 0.25)",
-        card: "0 4px 20px -2px rgba(44, 52, 55, 0.08)",
-        floating: "0 12px 36px rgba(26, 31, 33, 0.12)",
+        volt: "0 0 20px rgba(14, 165, 233, 0.22)",
+        card: "0 4px 20px -2px rgba(15, 23, 42, 0.08)",
+        floating: "0 12px 36px rgba(15, 23, 42, 0.12)",
       },
     },
   },

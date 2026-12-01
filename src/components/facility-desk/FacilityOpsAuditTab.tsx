@@ -525,10 +525,10 @@ export function FacilityOpsAuditTab({
                             type="button"
                             disabled={waBusy}
                             onClick={() => void dispatchServerAbsentReminder(l)}
-                            title="إرسال تنبيه واتساب عبر الخادم"
-                            className="px-2 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-[10px] font-bold"
+                            title="إرسال تنبيه داخل المنصة للمشترك"
+                            className="px-2 py-1.5 rounded-xl bg-[#1D6E7D] hover:bg-[#155460] disabled:opacity-60 text-white text-[10px] font-bold"
                           >
-                            {waBusy ? "..." : "إرسال"}
+                            {waBusy ? "..." : "تنبيه"}
                           </button>
                           <button
                             type="button"

@@ -457,49 +457,40 @@ test.describe("Remediation Regression Suite (GAP-001..GAP-021 & GAP-008)", () =>
     await expect(page.getByText("تم الحفظ ✓")).toHaveCount(0);
   });
 
-  test("8. /dashboard/athlete/settings/notifications loads WhatsApp status, test action & delivery log", async ({
+  test("8. /dashboard/athlete/settings/notifications shows in-platform notifications & deferred automated WhatsApp status", async ({
     page,
   }) => {
-    await page.route("**/api/notifications/whatsapp**", async (route, request) => {
-      if (request.method() === "GET") {
-        await route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          body: JSON.stringify({
-            ok: true,
-            providerStatus: {
-              configured: false,
-              provider: "meta_whatsapp_cloud",
-              mode: "test_sandbox",
-              templateLang: "ar",
-              webhookConfigured: false,
-              cronConfigured: false,
-              freeTierNoteAr: "محرك إشعارات واتساب وسجلات الإرسال مفعّل على الخادم.",
-            },
-            dispatches: [
-              {
-                id: "wa-1",
-                dedupeKey: "attendance_checkin:CAP-M-7701:led-1:2026-11-28",
-                eventType: "attendance_checkin",
-                recipientMemberCode: "CAP-M-7701",
-                recipientPhoneMasked: "****5678",
-                messagePreviewAr: "كابتنلي: تم تسجيل حضور السبّاح سيف محمود في أكاديمية الموج الأزرق",
-                deliveryStatus: "delivered",
-                attemptCount: 1,
-                createdAt: "2026-11-28T10:00:00.000Z",
-              },
-            ],
-          }),
-        });
-        return;
-      }
+    await page.route("**/api/notifications/whatsapp**", async (route) => {
       await route.fulfill({
         status: 200,
         contentType: "application/json",
         body: JSON.stringify({
           ok: true,
-          deliveryStatus: "sent",
-          messageAr: "تم إرسال إشعار واتساب عبر الخادم بنجاح ✓",
+          providerStatus: {
+            enabled: false,
+            deferred: true,
+            configured: false,
+            provider: "meta_whatsapp_cloud",
+            mode: "test_sandbox",
+            templateLang: "ar",
+            webhookConfigured: false,
+            cronConfigured: false,
+            freeTierNoteAr:
+              "إشعارات المنصة الداخلية وروابط التواصل اليدوي عبر واتساب مفعّلة بالكامل؛ أما إشعارات واتساب الآلية عبر الخادم فمؤجلة لمرحلة لاحقة وفق خطة الإطلاق المعتمدة.",
+          },
+          dispatches: [
+            {
+              id: "wa-1",
+              dedupeKey: "attendance_checkin:CAP-M-7701:led-1:2026-11-28",
+              eventType: "attendance_checkin",
+              recipientMemberCode: "CAP-M-7701",
+              recipientPhoneMasked: "****5678",
+              messagePreviewAr: "كابتنلي: تم تسجيل حضور السبّاح سيف محمود في أكاديمية الموج الأزرق",
+              deliveryStatus: "deferred_launch_scope",
+              attemptCount: 1,
+              createdAt: "2026-11-28T10:00:00.000Z",
+            },
+          ],
         }),
       });
     });
@@ -519,13 +510,48 @@ test.describe("Remediation Regression Suite (GAP-001..GAP-021 & GAP-008)", () =>
     );
 
     await page.goto("/dashboard/athlete/settings/notifications", { waitUntil: "domcontentloaded" });
-    await expect(page.getByText("سجل إشعارات واتساب وحالة التسليم")).toBeVisible({
+    await expect(page.getByText(/إشعارات واتساب الآلية — ميزة مستقبلية مؤجلة/)).toBeVisible({
       timeout: 15_000,
     });
-    await expect(page.getByText("تم التسليم ✓")).toBeVisible();
+    await expect(page.getByText("سجل التنبيهات وإشعارات واتساب المؤجلة")).toBeVisible();
+    await expect(page.getByRole("button", { name: "إرسال رسالة تجريبية" })).toHaveCount(0);
+  });
 
-    await page.getByRole("button", { name: "إرسال رسالة تجريبية" }).click();
-    await expect(page.getByText("تم إرسال إشعار واتساب عبر الخادم بنجاح ✓")).toBeVisible();
+  test("10. Enforces Cairo-only font, single active nav item on /dashboard/ledger, and settings link in header (AUD-09, AUD-10)", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(Boolean(isMobile), "Desktop SiteHeader nav & account menu check");
+
+    await page.addInitScript(
+      ({ persona, facilities, ledger }) => {
+        localStorage.setItem(
+          "captenly_platform_state_v6",
+          JSON.stringify({
+            personaId: persona.id,
+            allPersonas: [persona],
+            facilities,
+            sessionLedgers: [ledger],
+          })
+        );
+      },
+      { persona: SEED_ATHLETE_PERSONA, facilities: [SEED_FACILITY], ledger: SEED_LEDGER }
+    );
+
+    await page.goto("/dashboard/ledger", { waitUntil: "domcontentloaded" });
+    await expect(page.locator('header nav a[aria-current="page"]')).toHaveCount(1, {
+      timeout: 15_000,
+    });
+    await expect(page.locator('header nav a[aria-current="page"]')).toHaveAttribute(
+      "href",
+      "/dashboard/ledger"
+    );
+
+    const htmlClasses = (await page.locator("html").getAttribute("class")) || "";
+    expect(htmlClasses).not.toContain("inter");
+
+    await page.getByRole("button", { name: "حسابي" }).click();
+    await expect(page.getByRole("link", { name: "إعدادات الحساب" })).toBeVisible();
   });
 
   test("9. /magazine persists newsletter subscription to /api/supabase/newsletter (GAP-017)", async ({

@@ -318,6 +318,16 @@ export function MobileHeader() {
                 { href: "/magazine", icon: "menu_book", label: "المجلة الرياضية", gated: false },
                 { href: "/favorites", icon: "bookmark", label: "المفضلة", gated: true },
                 { href: "/notifications", icon: "notifications", label: "مركز الإشعارات", gated: true },
+                ...(isAuthenticated
+                  ? [
+                      {
+                        href: "/dashboard/athlete/settings",
+                        icon: "settings",
+                        label: "إعدادات الحساب",
+                        gated: true,
+                      },
+                    ]
+                  : []),
                 ...(!isAuthenticated
                   ? [
                       {

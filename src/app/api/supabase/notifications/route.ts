@@ -96,13 +96,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ persisted: pgRes.ok });
     }
 
+    const rawHref = typeof body.actionHref === "string" ? body.actionHref.trim() : "";
+    const safeActionHref =
+      rawHref && rawHref.startsWith("/") && !rawHref.startsWith("//") && !/[\r\n\0]/.test(rawHref)
+        ? rawHref.slice(0, 240)
+        : null;
+
     const row = {
       member_code: String(body.memberCode || ""),
       title_ar: String(body.titleAr || ""),
       message_ar: String(body.messageAr || ""),
       notif_type: String(body.type || "system"),
       action_label_ar: body.actionLabelAr ? String(body.actionLabelAr) : null,
-      action_href: body.actionHref ? String(body.actionHref) : null,
+      action_href: safeActionHref,
       is_read: false,
     };
 

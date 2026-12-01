@@ -5,6 +5,7 @@ import type { FacilityAccessRole } from "@/lib/facilityPermissions";
 import type { ServerCallerContext } from "@/lib/memberSession";
 
 const ENV_KEYS = [
+  "CAPTENLY_ENABLE_AUTOMATED_WHATSAPP",
   "WHATSAPP_ACCESS_TOKEN",
   "WHATSAPP_PHONE_NUMBER_ID",
   "WHATSAPP_WEBHOOK_VERIFY_TOKEN",
@@ -277,7 +278,89 @@ describe("WhatsApp APIs, Webhook, Cron & Newsletter contracts", () => {
     assert.equal(res403.status, 403);
   });
 
-  it("logs unconfigured status cleanly, respects opt-out preferences, delivers via Meta API, and deduplicates", async () => {
+  it("defers automated WhatsApp by default while persisting in-platform notifications and failing closed on unsigned webhooks", async () => {
+    ledgerStore.set("led-def-1", {
+      id: "led-def-1",
+      facility_id: "fac-1",
+      coach_id: "coach-1",
+      member_code: "CAP-M-1001",
+      athlete_name_ar: "سيف محمد",
+      total_sessions: 12,
+      completed_sessions: 9,
+      status: "renewal_due",
+      payload: {
+        id: "led-def-1",
+        facilityId: "fac-1",
+        facilityNameAr: "نادي الموج",
+        memberCode: "CAP-M-1001",
+        athleteNameAr: "سيف محمد",
+        parentPhone: "01012345678",
+        totalSessions: 12,
+        completedSessions: 9,
+      },
+    });
+
+    caller = { authenticated: true, isAdmin: false, memberCode: "CAP-M-FAC", linkedFacilityId: "fac-1" };
+    accessRole = "owner";
+    authorizedFacilities = new Set(["fac-1"]);
+
+    let externalMetaCalled = false;
+    globalThis.fetch = (async () => {
+      externalMetaCalled = true;
+      return new Response("{}", { status: 200 });
+    }) as typeof fetch;
+
+    const testRes = await whatsappApi.POST(
+      new Request("http://localhost/api/notifications/whatsapp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "send_test" }),
+      })
+    );
+    const testJson = await testRes.json();
+    assert.equal(testJson.ok, false);
+    assert.equal(testJson.deferred, true);
+    assert.equal(testJson.deliveryStatus, "deferred_launch_scope");
+    assert.equal(externalMetaCalled, false);
+
+    const inAppRes = await whatsappApi.POST(
+      new Request("http://localhost/api/notifications/whatsapp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "send_absence_alert", ledgerId: "led-def-1" }),
+      })
+    );
+    const inAppJson = await inAppRes.json();
+    assert.equal(inAppJson.ok, true);
+    assert.equal(inAppJson.deliveryStatus, "deferred_launch_scope");
+    assert.equal(inAppJson.providerStatus.deferred, true);
+    assert.equal(notifStore.length, 1);
+    assert.equal(externalMetaCalled, false);
+
+    // Webhook ignores POST cleanly when automated WhatsApp is deferred, and fails closed when enabled without secret
+    const deferredWebhook = await webhookApi.POST(
+      new Request("http://localhost/api/whatsapp/webhook", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ entry: [] }),
+      })
+    );
+    assert.equal(deferredWebhook.status, 200);
+    assert.equal((await deferredWebhook.json()).deferred, true);
+
+    process.env.CAPTENLY_ENABLE_AUTOMATED_WHATSAPP = "true";
+    const missingSecretWebhook = await webhookApi.POST(
+      new Request("http://localhost/api/whatsapp/webhook", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ entry: [] }),
+      })
+    );
+    assert.equal(missingSecretWebhook.status, 503);
+  });
+
+  it("logs unconfigured status cleanly, respects opt-out preferences, delivers via Meta API, and deduplicates when opted in", async () => {
+    process.env.CAPTENLY_ENABLE_AUTOMATED_WHATSAPP = "true";
     ledgerStore.set("led-1", {
       id: "led-1",
       facility_id: "fac-1",
@@ -396,7 +479,7 @@ describe("WhatsApp APIs, Webhook, Cron & Newsletter contracts", () => {
     assert.equal(updatedDispatch?.delivery_status, "delivered");
   });
 
-  it("secures cron endpoint and triggers expiry reminder scan + persists newsletter emails", async () => {
+  it("secures cron endpoint and triggers 1-week expiry reminder scan + persists newsletter emails", async () => {
     process.env.CRON_SECRET = "cron-top-secret";
     const unauthCron = await cronApi.GET(new Request("http://localhost/api/cron/whatsapp-reminders"));
     assert.equal(unauthCron.status, 401);
@@ -406,9 +489,9 @@ describe("WhatsApp APIs, Webhook, Cron & Newsletter contracts", () => {
       facility_id: "fac-1",
       member_code: "CAP-M-9009",
       athlete_name_ar: "زياد عمرو",
-      total_sessions: 8,
-      completed_sessions: 7,
-      status: "renewal_due",
+      total_sessions: 12,
+      completed_sessions: 9,
+      status: "active",
       payload: {
         id: "led-exp",
         facilityId: "fac-1",
@@ -416,8 +499,8 @@ describe("WhatsApp APIs, Webhook, Cron & Newsletter contracts", () => {
         memberCode: "CAP-M-9009",
         athleteNameAr: "زياد عمرو",
         parentPhone: "01099887766",
-        totalSessions: 8,
-        completedSessions: 7,
+        totalSessions: 12,
+        completedSessions: 9,
       },
     });
 
@@ -428,6 +511,7 @@ describe("WhatsApp APIs, Webhook, Cron & Newsletter contracts", () => {
     );
     assert.equal(authCron.status, 200);
     const cronJson = await authCron.json();
+    assert.equal(cronJson.automatedWhatsAppDeferred, true);
     assert.equal(cronJson.scanned, 1);
     assert.equal(cronJson.expiryRemindersTriggered, 1);
 

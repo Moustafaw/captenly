@@ -1,14 +1,16 @@
 import { NextResponse } from "next/server";
 import crypto from "crypto";
-import { updateWhatsAppDeliveryStatusByProviderId } from "@/lib/server/whatsappNotifications";
+import {
+  isAutomatedWhatsAppEnabled,
+  updateWhatsAppDeliveryStatusByProviderId,
+} from "@/lib/server/whatsappNotifications";
 
 export const runtime = "nodejs";
 
 function verifyMetaWebhookSignature(rawBody: string, signatureHeader: string | null): boolean {
   const appSecret = (process.env.WHATSAPP_APP_SECRET || "").trim();
   if (!appSecret) {
-    // Allow signature-less delivery only if WHATSAPP_APP_SECRET is unset (e.g., initial Meta dev sandbox).
-    return true;
+    return false;
   }
   if (!signatureHeader || !signatureHeader.startsWith("sha256=")) {
     return false;
@@ -57,6 +59,12 @@ export async function GET(request: Request) {
  */
 export async function POST(request: Request) {
   try {
+    if (!isAutomatedWhatsAppEnabled()) {
+      return NextResponse.json({ ok: true, deferred: true, ignored: true, processed: 0 });
+    }
+    if (!(process.env.WHATSAPP_APP_SECRET || "").trim()) {
+      return NextResponse.json({ ok: false, error: "webhook_secret_unconfigured" }, { status: 503 });
+    }
     const rawBody = await request.text();
     const sigHeader = request.headers.get("x-hub-signature-256");
     if (!verifyMetaWebhookSignature(rawBody, sigHeader)) {

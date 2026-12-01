@@ -80,17 +80,15 @@ export default function SettingsHubPage() {
       : []),
     {
       href: "/dashboard/athlete/settings/notifications",
-      titleAr: "تفضيلات الإشعارات ورسائل واتساب",
-      descAr: "تذكير الحصص قبل موعدها بساعتين، تنبيهات تجديد الاشتراك، وأكواد الحضور",
+      titleAr: "تفضيلات الإشعارات داخل المنصة",
+      descAr: "تنبيهات حضور الحصص، قرب انتهاء الباقة (قبل أسبوع من الحصص)، وانتهاء الاشتراك (واتساب الآلي مؤجل)",
       icon: "notifications",
       badgeAr:
-        userSettings.notifyWhatsappSessions && currentPersona.phone
-          ? "مفعلة عبر واتساب"
-          : currentPersona.phone
-          ? "متوقفة"
-          : "بانتظار رقم الهاتف",
+        userSettings.notifyWhatsappSessions || userSettings.notifyWhatsappRenewals
+          ? "إشعارات المنصة مفعّلة"
+          : "متوقفة",
       badgeColor:
-        userSettings.notifyWhatsappSessions && currentPersona.phone
+        userSettings.notifyWhatsappSessions || userSettings.notifyWhatsappRenewals
           ? "bg-[#EAF4F8] text-[#1D6E7D]"
           : "bg-[#F7F9FA] text-[#475569]",
     },
@@ -131,7 +129,7 @@ export default function SettingsHubPage() {
               إعدادات الحساب والملف الرياضي
             </h1>
             <p className="text-body-compact text-[#64748B] mt-0.5">
-              إدارة بيانات العائلة، إشعارات واتساب، والخصوصية الرقمية
+              إدارة بيانات العائلة، تفضيلات الإشعارات، والخصوصية الرقمية
             </p>
           </div>
           <span className="px-3 py-1 rounded-full bg-[#EAF4F8] text-[#1D6E7D] border border-[#1D6E7D]/15 text-micro-caption font-extrabold">
@@ -348,7 +346,7 @@ export default function SettingsHubPage() {
               الخصوصية، الشروط القانونية ومعايير التوثيق
             </h3>
             <p className="text-micro-caption text-[#64748B] mt-0.5">
-              مراجعة سياسة حماية القُصّر (قانون 151)، اللوائح المنظمة (قانون الرياضة 3 لسنة 1985)، ومعايير شارات الاعتماد.
+              مراجعة سياسة حماية القُصّر (قانون 151)، اللوائح المنظمة (قانون الرياضة 71 لسنة 2017 وقانون 3 لسنة 1985)، ومعايير شارات التوثيق.
             </p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">

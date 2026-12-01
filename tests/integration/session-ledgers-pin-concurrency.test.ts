@@ -27,6 +27,8 @@ let useSupabaseAdmin = true;
 
 const ledgerStore = new Map<string, StoredLedgerRow>();
 const facilityStore = new Map<string, Partial<Facility>>();
+const coachStore = new Map<string, { id: string; payload: { SingleCoachId?: string } }>();
+const notifStore: Array<Record<string, unknown>> = [];
 const linkStore = new Map<string, FacilityLinkedEntity>();
 const rateLimitCounters = new Map<string, number>();
 
@@ -290,6 +292,29 @@ mockModule("@/lib/supabase/server", {
                     return { error: null };
                   },
                 };
+              },
+            };
+          }
+          if (table === "captenly_coaches") {
+            return {
+              select() {
+                return {
+                  eq(_col: string, val: string) {
+                    return {
+                      async maybeSingle() {
+                        return { data: coachStore.get(val) || null, error: null };
+                      },
+                    };
+                  },
+                };
+              },
+            };
+          }
+          if (table === "captenly_notifications") {
+            return {
+              async insert(row: Record<string, unknown>) {
+                notifStore.push(row);
+                return { error: null };
               },
             };
           }
@@ -705,5 +730,92 @@ describe("API integration: /api/supabase/session-ledgers PIN, CAS, idempotency, 
     assert.equal(swimmerRes.status, 200);
     const swimmerBody = (await swimmerRes.json()) as { ledgers: SessionLedger[] };
     assert.equal(swimmerBody.ledgers[0].pinCode, "1122");
+  });
+
+  it("sets renewal_due at 1-week threshold (9/12) & notifies Club, Coach, and Swimmer on expiry and end (AUD-06)", async () => {
+    useSupabaseAdmin = true;
+    notifStore.length = 0;
+    facilityStore.set("fac-1", {
+      id: "fac-1",
+      ownerMemberCode: "CAP-FAC-OWNER",
+    });
+    coachStore.set("coach-1", {
+      id: "coach-1",
+      payload: { SingleCoachId: "CAP-COACH-1" },
+    });
+
+    seedLedger(
+      makeLedger({
+        id: "led-12pack",
+        ledgerCode: "SUB-12PACK",
+        memberCode: "CAP-M-1001",
+        facilityId: "fac-1",
+        coachId: "coach-1",
+        totalSessions: 12,
+        completedSessions: 8,
+        pinCode: "9191",
+      })
+    );
+
+    currentCaller = {
+      authenticated: true,
+      isAdmin: false,
+      memberCode: "CAP-FAC-OWNER",
+      linkedFacilityId: "fac-1",
+      role: "facility_manager",
+    };
+    currentAccessRole = "owner";
+    authorizedFacilityIds = new Set(["fac-1"]);
+
+    // Session 9 of 12 -> remaining 3 (1 week threshold for 12-session pack) -> status renewal_due + expiring alerts for all 3 parties
+    const res9 = await POST(
+      makePost({
+        action: "pin_checkin",
+        facilityId: "fac-1",
+        ledgerId: "led-12pack",
+        pinCode: "9191",
+        clientEventId: "evt-12-s9",
+      })
+    );
+    assert.equal(res9.status, 200);
+    const json9 = (await res9.json()) as { ok: boolean; ledger: SessionLedger };
+    assert.equal(json9.ok, true);
+    assert.equal(json9.ledger.completedSessions, 9);
+    assert.equal(json9.ledger.status, "renewal_due");
+
+    const recipients9 = new Set(notifStore.map((n) => String(n.member_code)));
+    assert.ok(recipients9.has("CAP-M-1001"));
+    assert.ok(recipients9.has("CAP-FAC-OWNER"));
+    assert.ok(recipients9.has("CAP-COACH-1"));
+    assert.ok(notifStore.some((n) => String(n.title_ar || "").includes("قرب انتهاء")));
+
+    // Now test 12/12 completion triggers subscription_ended notification across all 3 parties
+    notifStore.length = 0;
+    seedLedger(
+      makeLedger({
+        id: "led-12end",
+        ledgerCode: "SUB-12END",
+        memberCode: "CAP-M-1001",
+        facilityId: "fac-1",
+        coachId: "coach-1",
+        totalSessions: 12,
+        completedSessions: 11,
+        pinCode: "9292",
+      })
+    );
+    const res12 = await POST(
+      makePost({
+        action: "pin_checkin",
+        facilityId: "fac-1",
+        ledgerId: "led-12end",
+        pinCode: "9292",
+        clientEventId: "evt-12-s12",
+      })
+    );
+    assert.equal(res12.status, 200);
+    const json12 = (await res12.json()) as { ok: boolean; ledger: SessionLedger };
+    assert.equal(json12.ledger.status, "completed");
+    assert.equal(json12.ledger.isCodeExpired, true);
+    assert.ok(notifStore.some((n) => String(n.title_ar || "").includes("انتهاء باقة الاشتراك")));
   });
 });

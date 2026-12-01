@@ -21,6 +21,10 @@ export const PROHIBITED_MEDICAL_KEYWORDS_AR: readonly string[] = [
   "استشفاء طبي",
   "علاج الديسك",
   "علاج العمود الفقري",
+  "علاج إصابات",
+  "علاج غضروف",
+  "علاج الغضروف",
+  "وصفات مكملات",
 ];
 
 export const PROHIBITED_MEDICAL_KEYWORDS_EN: readonly string[] = [
@@ -35,6 +39,8 @@ export const PROHIBITED_MEDICAL_KEYWORDS_EN: readonly string[] = [
   "prescription",
   "spinal treatment",
   "disc treatment",
+  "injury treatment",
+  "supplement prescription",
 ];
 
 export const ALL_PROHIBITED_MEDICAL_KEYWORDS: readonly string[] = [

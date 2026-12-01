@@ -145,7 +145,7 @@ export function DemandRadarFallback({
                 className="rounded-xl bg-[#F7F9FA] px-3.5 py-2.5 text-sm outline-none border border-[#E2E8F0] focus:border-[#1D6E7D]"
               >
                 <option value="swimming">مسابح ومدارس سباحة</option>
-                <option value="other">مسابح أولمبية وتأهيل مائي</option>
+                <option value="other">مسابح أولمبية ومنافسات</option>
               </select>
               <input
                 value={notes}
