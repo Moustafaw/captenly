@@ -240,6 +240,21 @@ export default function Phone13() {
             </span>
           ) : null}
         </div>
+        {!isUnclaimed && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {isVerifiedOfficial ? (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#EAF4F8] text-[#1D6E7D] border border-[#1D6E7D]/20 font-badge-label text-[11px] font-bold">
+                <Icon name="verified" className="text-[13px]" />
+                <span>منشأة موثقة رسمياً</span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#F7F9FA] text-[#475569] border border-[#CBD5E1] font-badge-label text-[11px] font-bold">
+                <Icon name="schedule" className="text-[13px]" />
+                <span>منشأة مسجّلة — بانتظار التوثيق الرسمي</span>
+              </span>
+            )}
+          </div>
+        )}
         <h1 className="font-section-title-mobile text-[#0B1C2E] font-black leading-snug">{facility.nameAr}</h1>
         <p className="text-xs text-[#64748B] font-semibold">
           {cleanPublicAddressAr(activeBranch ? activeBranch.addressAr : facility.addressAr) ||

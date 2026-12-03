@@ -500,7 +500,7 @@ async function applyApprovedClaimSideEffects(claim: MemberRoleClaim): Promise<{
     await insertApplicantNotification(
       claim.applicantMemberCode,
       "تمت الموافقة على اعتمادك ككابتن موثق",
-      "اعتمدت إدارة كابتنلي مستنداتك! يمكنك الآن التبديل إلى لوحة الكابتن من الشريط العلوي مع الحفاظ على حسابك الشخصي والعائلي.",
+      "اعتمدت إدارة كابتنلي مستنداتك! تم تفعيل لوحة الكابتن بحسابك الآن مع حفظ سجلاتك السابقة بأمان.",
       "/dashboard/coach"
     );
 
@@ -682,7 +682,7 @@ async function applyApprovedClaimSideEffects(claim: MemberRoleClaim): Promise<{
   await insertApplicantNotification(
     claim.applicantMemberCode,
     "تم توثيق إدارتك للأكاديمية بنجاح",
-    `أصبحت الإدارة الكاملة لـ «${facilityNameAr}» مفعّلة في حسابك. يمكنك التبديل بين الحساب الشخصي ولوحة الأكاديمية في أي وقت.`,
+    `أصبحت الإدارة الكاملة لـ «${facilityNameAr}» مفعّلة في حسابك ويمكنك إدارة المنشأة من لوحة الأكاديمية الآن مع حفظ سجلاتك السابقة بأمان.`,
     "/dashboard/facility"
   );
 

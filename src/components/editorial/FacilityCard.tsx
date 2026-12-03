@@ -106,12 +106,12 @@ export function FacilityCard({ facility, onSelectCompareFeedback }: FacilityCard
             </div>
           ) : !isUnclaimed ? (
             <div className="absolute top-3 right-3 flex flex-wrap gap-1.5">
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/95 backdrop-blur-sm text-[#0F172A] font-badge-label text-[11px] font-bold shadow-sm">
-                <Icon name="pool" className="text-[13px] text-[#1D6E7D]" />
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/95 backdrop-blur-sm text-[#475569] border border-[#CBD5E1] font-badge-label text-[11px] font-bold shadow-sm">
+                <Icon name="schedule" className="text-[13px] text-[#64748B]" />
                 <span>
                   {facility.locations && facility.locations.length > 1
-                    ? `أكاديمية (${facility.locations.length} مواقع)`
-                    : "حساب منشأة مسجّل"}
+                    ? `أكاديمية (${facility.locations.length} مواقع) — بانتظار التوثيق`
+                    : "حساب مسجّل — بانتظار التوثيق"}
                 </span>
               </span>
             </div>

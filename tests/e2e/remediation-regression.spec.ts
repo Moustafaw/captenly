@@ -768,4 +768,136 @@ test.describe("Remediation Regression Suite (GAP-001..GAP-021 & GAP-008)", () =>
       )
       .toBe(4);
   });
+
+  test("12. OQ-007 strict role isolation & OQ-008 honest unverified status badges (GAP-005, GAP-007)", async ({
+    page,
+  }) => {
+    const coachPersona = {
+      id: "user-reg-coach",
+      role: "coach",
+      memberCode: "CAP-C-7103",
+      linkedCoachId: "qa-pending-coach",
+      email: "reg-coach@example.com",
+      shortLabelAr: "شريف",
+      fullNameAr: "كابتن شريف",
+      personaTitleAr: "مدرب سباحة",
+      city: "طنطا",
+      phone: "01033345678",
+      descriptionAr: "",
+      needsOnboarding: false,
+    };
+
+    const pendingFacility = {
+      ...SEED_FACILITY,
+      id: "fac-pending-1",
+      slug: "qa-pending-pool",
+      nameAr: "مسبح النيل التجريبي",
+      supplyStatus: "self_listed_pending",
+      badges: [],
+    };
+
+    const pendingCoach = {
+      id: "qa-pending-coach",
+      slug: "qa-pending-coach",
+      SingleCoachId: "CAP-ID-7103",
+      fullNameAr: "كابتن شريف غير موثق",
+      titleAr: "مدرب سباحة ناشئين",
+      sportSector: "swimming",
+      governorate: "الغربية",
+      city: "طنطا",
+      district: "الاستاد",
+      yearsExperience: 4,
+      bioAr: "تدريب وتعليم أساسيات السباحة للأطفال.",
+      avatarUrl: "",
+      instapayHandle: "",
+      privatePackage8Egp: 1200,
+      privatePackage12Egp: 1700,
+      subscriptionTier: "free_founding",
+      commissionRate: 0,
+      qrCodeToken: "CAP-COACH-7103",
+      priceLastVerifiedDaysAgo: 0,
+      priceLastVerifiedDate: "اليوم",
+      rating: 0,
+      verifiedReviewsCount: 0,
+      activeAthletesCount: 0,
+      isVerifiedCoach: false,
+      badges: [],
+      specialties: [{ nameAr: "تأسيس الأطفال", credibilityTier: "self_declared" }],
+      affiliations: [],
+    };
+
+    await page.addInitScript(
+      ({ persona, coachUser, mgrUser, pendingFac, coachProfile }) => {
+        if (localStorage.getItem("captenly_platform_state_v6")) return;
+        localStorage.setItem(
+          "captenly_platform_state_v6",
+          JSON.stringify({
+            personaId: persona.id,
+            allPersonas: [persona, coachUser, mgrUser],
+            facilities: [pendingFac],
+            coaches: [coachProfile],
+          })
+        );
+      },
+      {
+        persona: coachPersona,
+        coachUser: coachPersona,
+        mgrUser: SEED_FACILITY_MANAGER,
+        pendingFac: pendingFacility,
+        coachProfile: pendingCoach,
+      }
+    );
+
+    // 1. OQ-007: Coach role remains strictly isolated from Athlete & Family dashboards
+    await page.goto("/dashboard/athlete", { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("heading", { name: "لوحة السبّاح وولي الأمر" })).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByRole("link", { name: "الانتقال للوحة الكابتن" })).toHaveAttribute(
+      "href",
+      "/dashboard/coach"
+    );
+
+    await page.goto("/dashboard/athlete/settings/family", { waitUntil: "domcontentloaded" });
+    await expect(
+      page.getByRole("heading", { name: "متابعة الأبناء والأسرة خاصة بحساب السبّاح وولي الأمر" })
+    ).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("link", { name: "العودة للوحة حسابك" })).toHaveAttribute(
+      "href",
+      "/dashboard/coach"
+    );
+
+    // 2. OQ-007: Facility manager role remains strictly isolated from Family dashboard
+    await page.evaluate((mgrId) => {
+      const raw = localStorage.getItem("captenly_platform_state_v6");
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as Record<string, unknown>;
+      parsed.personaId = mgrId;
+      localStorage.setItem("captenly_platform_state_v6", JSON.stringify(parsed));
+    }, SEED_FACILITY_MANAGER.id);
+
+    await page.goto("/dashboard/athlete/settings/family", { waitUntil: "domcontentloaded" });
+    await expect(
+      page.getByRole("heading", { name: "متابعة الأبناء والأسرة خاصة بحساب السبّاح وولي الأمر" })
+    ).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("link", { name: "العودة للوحة حسابك" })).toHaveAttribute(
+      "href",
+      "/dashboard/facility"
+    );
+
+    // 3. OQ-008: Unverified self-listed facility & unverified coach publish publicly with honest unverified badges
+    await page.goto("/academy/qa-pending-pool", { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("heading", { name: "مسبح النيل التجريبي" })).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByText("منشأة مسجّلة — بانتظار التوثيق الرسمي")).toBeVisible();
+    await expect(page.getByText("منشأة موثقة رسمياً")).toHaveCount(0);
+
+    await page.goto("/c/qa-pending-coach", { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("heading", { name: "كابتن شريف غير موثق" })).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByText("كابتن مسجّل — بانتظار التوثيق")).toBeVisible();
+    await expect(page.getByText("كابتن موثق رسمياً")).toHaveCount(0);
+  });
 });

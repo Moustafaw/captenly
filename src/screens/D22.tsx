@@ -224,6 +224,21 @@ export default function Desktop22() {
                 ) : null}
               </div>
 
+              {!isUnclaimed && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {isVerifiedOfficial ? (
+                    <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#EAF4F8] text-[#1D6E7D] border border-[#1D6E7D]/20 font-badge-label text-xs font-bold">
+                      <Icon name="verified" className="text-[14px]" />
+                      <span>منشأة موثقة رسمياً</span>
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#F7F9FA] text-[#475569] border border-[#CBD5E1] font-badge-label text-xs font-bold">
+                      <Icon name="schedule" className="text-[14px]" />
+                      <span>منشأة مسجّلة — بانتظار التوثيق الرسمي</span>
+                    </span>
+                  )}
+                </div>
+              )}
               <h1 className="font-hero-headline text-[26px] md:text-[32px] text-[#0F172A] leading-tight">
                 {facility.nameAr}
               </h1>
