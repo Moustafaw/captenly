@@ -39,10 +39,11 @@ function mapPublicFacilityRow(row: Record<string, unknown>): Facility | null {
   const facilityId = String(row.id || payload.id || "");
   if (!facilityId) return null;
 
-  // Public SSR must never include internal staff PII, owner codes, or private pool desk config
+  // Public SSR must never include internal staff PII, owner codes, coach roster PII, or private pool desk config
   const safePayload = { ...payload } as Partial<Facility> & Record<string, unknown>;
   delete safePayload.staffMembers;
   delete safePayload.ownerMemberCode;
+  delete safePayload.coachRoster;
   delete safePayload.poolDeskConfig;
   const cleanCity = String(row.city || payload.city || "مصر");
   const cleanDistrict = cleanPublicAddressAr(String(row.district || payload.district || "")) || "";

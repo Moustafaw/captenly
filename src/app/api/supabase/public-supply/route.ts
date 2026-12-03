@@ -46,13 +46,17 @@ function sanitizeFacilityAccessFields(
 ): {
   staffMembers?: Facility["staffMembers"];
   ownerMemberCode?: string;
+  coachRoster?: Facility["coachRoster"];
 } {
   const rawStaff = Array.isArray(payload.staffMembers) ? payload.staffMembers : undefined;
   const rawOwnerCode =
     typeof payload.ownerMemberCode === "string" ? payload.ownerMemberCode : undefined;
+  const rawCoachRoster = Array.isArray(payload.coachRoster)
+    ? (payload.coachRoster as Facility["coachRoster"])
+    : undefined;
 
   if (!caller || !caller.authenticated) {
-    return { staffMembers: undefined, ownerMemberCode: undefined };
+    return { staffMembers: undefined, ownerMemberCode: undefined, coachRoster: undefined };
   }
 
   const callerCode = (caller.memberCode || "").trim().toUpperCase();
@@ -76,6 +80,7 @@ function sanitizeFacilityAccessFields(
     return {
       staffMembers: rawStaff,
       ownerMemberCode: rawOwnerCode,
+      coachRoster: rawCoachRoster,
     };
   }
 
@@ -92,11 +97,20 @@ function sanitizeFacilityAccessFields(
       return codeMatch || emailMatch;
     });
     if (selfStaffOnly.length > 0) {
-      return { staffMembers: selfStaffOnly, ownerMemberCode: undefined };
+      const isAcceptedActiveStaff = selfStaffOnly.some(
+        (st) =>
+          st.isActive !== false &&
+          (!st.invitationStatus || st.invitationStatus === "accepted")
+      );
+      return {
+        staffMembers: selfStaffOnly,
+        ownerMemberCode: undefined,
+        coachRoster: isAcceptedActiveStaff ? rawCoachRoster : undefined,
+      };
     }
   }
 
-  return { staffMembers: undefined, ownerMemberCode: undefined };
+  return { staffMembers: undefined, ownerMemberCode: undefined, coachRoster: undefined };
 }
 
 function sanitizeFacilityPoolDeskConfig(
@@ -158,6 +172,7 @@ function mapFacilityRow(row: Record<string, unknown>, caller?: ServerCallerConte
   const safePayload = { ...payload } as Partial<Facility> & Record<string, unknown>;
   delete safePayload.staffMembers;
   delete safePayload.ownerMemberCode;
+  delete safePayload.coachRoster;
   delete safePayload.poolDeskConfig;
   const scopedAccess = sanitizeFacilityAccessFields(facilityId, payload, caller);
   const scopedPoolDesk = sanitizeFacilityPoolDeskConfig(facilityId, payload, caller);
@@ -177,6 +192,7 @@ function mapFacilityRow(row: Record<string, unknown>, caller?: ServerCallerConte
     id: facilityId,
     ...(scopedAccess.staffMembers ? { staffMembers: scopedAccess.staffMembers } : {}),
     ...(scopedAccess.ownerMemberCode ? { ownerMemberCode: scopedAccess.ownerMemberCode } : {}),
+    ...(scopedAccess.coachRoster ? { coachRoster: scopedAccess.coachRoster } : {}),
     ...(scopedPoolDesk ? { poolDeskConfig: scopedPoolDesk } : {}),
     slug: String(row.slug || payload.slug || row.id || ""),
     googlePlaceId: (row.google_place_id as string) || payload.googlePlaceId,

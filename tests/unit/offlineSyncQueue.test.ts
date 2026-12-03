@@ -266,6 +266,14 @@ describe("offlineSyncQueue: syncToSupabase, reload persistence & bounded idempot
     const loadedSnap = await loadOfflineShiftSnapshot("fac-1");
     assert.equal(loadedSnap?.ledgers[0].completedSessions, 4);
 
+    // Regression guard: a concurrent stale GET snapshot (3) must never overwrite higher progress (4)
+    await upsertLedgerInOfflineShiftSnapshot(
+      "fac-1",
+      makeLedger({ id: "led-1", completedSessions: 3 })
+    );
+    const afterStaleSnap = await loadOfflineShiftSnapshot("fac-1");
+    assert.equal(afterStaleSnap?.ledgers[0].completedSessions, 4);
+
     // Merge preserves higher progress and avoids duplicating ledger IDs
     const merged = mergeSessionLedgers(
       [makeLedger({ id: "led-1", completedSessions: 5 })],

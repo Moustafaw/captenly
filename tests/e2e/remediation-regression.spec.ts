@@ -584,4 +584,188 @@ test.describe("Remediation Regression Suite (GAP-001..GAP-021 & GAP-008)", () =>
     ).toBeVisible({ timeout: 10_000 });
     expect(submittedEmail).toBe("swimmer.test@example.com");
   });
+
+  test("11. Real Chromium IndexedDB shift prep + offline QR check-in + reconnect auto-replay + idempotent dedupe (GAP-001, GAP-006)", async ({
+    page,
+    context,
+  }) => {
+    const seenEventIds: string[] = [];
+    let serverCompleted = SEED_LEDGER.completedSessions;
+
+    await page.route("**/api/supabase/session-ledgers**", async (route, request) => {
+      if (request.method() === "GET") {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            persisted: true,
+            ledgers: [{ ...SEED_LEDGER, pinCode: "****" }],
+            hasMore: false,
+          }),
+        });
+        return;
+      }
+
+      const postBody = request.postDataJSON() as {
+        clientEventId?: string;
+        ledger?: Partial<typeof SEED_LEDGER>;
+      };
+      const eventId = postBody?.clientEventId || "";
+      const isReplay = Boolean(eventId && seenEventIds.includes(eventId));
+      if (eventId && !isReplay) {
+        seenEventIds.push(eventId);
+        serverCompleted = Math.max(
+          serverCompleted,
+          typeof postBody?.ledger?.completedSessions === "number"
+            ? postBody.ledger.completedSessions
+            : serverCompleted + 1
+        );
+      }
+
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          ok: true,
+          persisted: true,
+          idempotentReplay: isReplay,
+          ledger: {
+            ...SEED_LEDGER,
+            ...(postBody?.ledger || {}),
+            pinCode: "****",
+            completedSessions: serverCompleted,
+          },
+          messageAr: `تمت مزامنة الحصة (${serverCompleted} من ${SEED_LEDGER.totalSessions}) ✓`,
+        }),
+      });
+    });
+
+    await page.route("**/api/supabase/notifications**", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ ok: true, persisted: true }),
+      });
+    });
+
+    await page.addInitScript(
+      ({ persona, facilities, ledger }) => {
+        localStorage.setItem(
+          "captenly_platform_state_v6",
+          JSON.stringify({
+            personaId: persona.id,
+            allPersonas: [persona],
+            facilities,
+            sessionLedgers: [{ ...ledger, pinCode: "****" }],
+            offlineQueue: [],
+          })
+        );
+      },
+      { persona: SEED_FACILITY_MANAGER, facilities: [SEED_FACILITY], ledger: SEED_LEDGER }
+    );
+
+    await page.goto("/dashboard/facility/gate", { waitUntil: "domcontentloaded" });
+    await page.getByTestId("pool-gate-kiosk").waitFor({ state: "visible", timeout: 15_000 });
+
+    // 1. Prep offline shift snapshot and verify real Chromium IndexedDB persistence
+    await page.getByRole("button", { name: /تجهيز شيفت اليوم/ }).click();
+    await expect(page.getByText(/تم تجهيز الشيفت أوفلاين بنجاح.*IndexedDB/)).toBeVisible({
+      timeout: 10_000,
+    });
+
+    const idbBefore = await page.evaluate(async (facId) => {
+      return await new Promise<{ found: boolean; completedSessions?: number; totalActive?: number }>(
+        (resolve) => {
+          const req = indexedDB.open("captenly_pool_desk_db", 1);
+          req.onsuccess = () => {
+            const db = req.result;
+            const tx = db.transaction("shift_snapshots", "readonly");
+            const getReq = tx.objectStore("shift_snapshots").get(facId);
+            getReq.onsuccess = () => {
+              const snap = getReq.result as
+                | { ledgers?: { completedSessions: number }[]; totalActiveCount?: number }
+                | undefined;
+              db.close();
+              resolve({
+                found: Boolean(snap),
+                completedSessions: snap?.ledgers?.[0]?.completedSessions,
+                totalActive: snap?.totalActiveCount,
+              });
+            };
+            getReq.onerror = () => {
+              db.close();
+              resolve({ found: false });
+            };
+          };
+          req.onerror = () => resolve({ found: false });
+        }
+      );
+    }, SEED_FACILITY.id);
+    expect(idbBefore.found).toBe(true);
+    expect(idbBefore.completedSessions).toBe(3);
+
+    // 2. Simulate genuine browser offline loss and execute subscription code scan locally
+    await context.setOffline(true);
+    await expect(page.getByText(/وضع البوابة أوفلاين/)).toBeVisible({ timeout: 10_000 });
+
+    const gateInput = page.getByPlaceholder(/اكتب كود الاشتراك.*PIN/);
+    await gateInput.fill("SUB-7101-A1");
+    await page.getByRole("button", { name: "فحص وتسجيل دخول" }).click();
+    await expect(page.getByText(/محفوظ أوفلاين وسيتم رفعه تلقائياً فور عودة الإنترنت/)).toBeVisible({
+      timeout: 10_000,
+    });
+    await expect(page.getByRole("button", { name: /مزامنة \(1\) عملية معلّقة/ })).toBeVisible();
+    expect(seenEventIds).toHaveLength(0);
+
+    const queuedEventId = await page.evaluate(() => {
+      const raw = localStorage.getItem("captenly_platform_state_v6");
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as {
+        offlineQueue?: { clientEventId?: string; synced?: boolean }[];
+      };
+      const pending = parsed.offlineQueue?.find((item) => !item.synced);
+      return pending?.clientEventId || null;
+    });
+    expect(queuedEventId).toBeTruthy();
+
+    // 3. Restore network connectivity and verify automatic cloud replay + IndexedDB update + zero duplicate deduction
+    await context.setOffline(false);
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+
+    await expect.poll(() => seenEventIds.length, { timeout: 15_000 }).toBe(1);
+    expect(seenEventIds).toEqual([queuedEventId]);
+    expect(serverCompleted).toBe(4);
+    await expect(page.getByRole("button", { name: /مزامنة \(\d+\) عملية معلّقة/ })).toHaveCount(0, {
+      timeout: 10_000,
+    });
+
+    await expect
+      .poll(
+        async () =>
+          page.evaluate(async (facId) => {
+            return await new Promise<number | undefined>((resolve) => {
+              const req = indexedDB.open("captenly_pool_desk_db", 1);
+              req.onsuccess = () => {
+                const db = req.result;
+                const tx = db.transaction("shift_snapshots", "readonly");
+                const getReq = tx.objectStore("shift_snapshots").get(facId);
+                getReq.onsuccess = () => {
+                  const snap = getReq.result as
+                    | { ledgers?: { completedSessions: number }[] }
+                    | undefined;
+                  db.close();
+                  resolve(snap?.ledgers?.[0]?.completedSessions);
+                };
+                getReq.onerror = () => {
+                  db.close();
+                  resolve(undefined);
+                };
+              };
+              req.onerror = () => resolve(undefined);
+            });
+          }, SEED_FACILITY.id),
+        { timeout: 10_000 }
+      )
+      .toBe(4);
+  });
 });

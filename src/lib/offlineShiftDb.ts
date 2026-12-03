@@ -187,6 +187,7 @@ export async function upsertLedgerInOfflineShiftSnapshot(
     facilityNameAr?: string;
     preparedByAr?: string;
     waterFeePerSessionEgp?: number;
+    prefer?: "higher_progress" | "incoming";
   }
 ): Promise<{
   ok: boolean;
@@ -201,7 +202,13 @@ export async function upsertLedgerInOfflineShiftSnapshot(
   const existing = await loadOfflineShiftSnapshot(targetFacilityId);
   const nowIso = new Date().toISOString();
   const baseLedgers = Array.isArray(existing?.ledgers) ? existing.ledgers : [];
-  const mergedLedgers = mergeSessionLedgers(baseLedgers, [ledger], "incoming");
+  // Default to "higher_progress" so a concurrent stale GET from mergeRemoteLedgers
+  // never regresses an offline or freshly synced check-in inside IndexedDB.
+  const mergedLedgers = mergeSessionLedgers(
+    baseLedgers,
+    [ledger],
+    meta?.prefer || "higher_progress"
+  );
   const totalActiveCount = mergedLedgers.filter(
     (l) => l.status !== "completed" && !l.isCodeExpired
   ).length;
