@@ -41,34 +41,27 @@ export default function Desktop17() {
       authority: "الاتحاد المصري للغوص والإنقاذ (EDLF)",
       desc: "إلزامية شهادة الإنقاذ السارية لضمان سلامة السباحين داخل حمامات السباحة.",
     },
-    {
-      code: "06",
-      title: "الشارة 06: التخصص الطبي والعلاج الطبيعي (مؤجلة)",
-      authority: "مؤجلة لإطلاق لاحق (غير مفعّلة في السباحة)",
-      desc: "مخصصة مستقبلاً فقط لمن يحمل ترخيصاً رسمياً من وزارة الصحة وفق قانون 3 لسنة 1985؛ وتظل معلّقة وغير نشطة في إطلاق السباحة الحالي التزاماً بالحدود القانونية.",
-      deferred: true,
-    },
   ];
 
   return (
     <div className="screen-root bg-canvas-alabaster font-body-default text-body-default text-on-surface antialiased min-h-screen pt-6 pb-16">
       <div className="max-w-[1180px] mx-auto px-margin lg:px-margin-desktop flex flex-col gap-space-lg">
-        <section className="rounded-[20px] bg-dark-slate text-surface-card p-8 md:p-10 shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <section className="rounded-2xl bg-dark-slate text-surface-card p-8 md:p-10 shadow-card border border-deep-carbon flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="flex flex-col gap-3 max-w-2xl">
-            <span className="text-electric-volt text-xs font-extrabold tracking-wide">
-              منظومة شارات التوثيق الرسمية (01–05 مفعّلة • 06 مؤجلة)
+            <span className="px-3 py-1 rounded-full bg-deep-carbon text-electric-volt text-xs font-extrabold tracking-wide w-fit">
+              منظومة شارات التوثيق الخمس المعتمدة (01–05)
             </span>
             <h1 className="font-hero-headline text-[26px] md:text-[32px] leading-[1.38] text-surface-card">
               كيف تراجع كابتنلي مستندات الكباتن والمنشآت وتعرض شارات التوثيق؟
             </h1>
-            <p className="font-body-default text-surface-container-high">
+            <p className="font-body-default text-surface-container-high leading-relaxed">
               لا تُنشر أي ملفات كباتن دون مراجعة المستندات وتوثيق رقم الهاتف. تعني الشارة حرفياً «راجعنا [المستند] بتاريخ [التاريخ]» ولا تُعد اعتماداً حكومياً أو من وزارة الشباب والرياضة.
             </p>
           </div>
           {(isFacilityManager || isCoach || !isAuthenticated) && (
             <Link
               href={isFacilityManager ? "/dashboard/facility" : isCoach ? "/dashboard/coach" : "/claim"}
-              className="px-6 py-3 rounded-full bg-electric-volt text-dark-slate font-card-title-sm shrink-0 text-center"
+              className="px-6 py-3 rounded-full bg-electric-volt text-dark-slate font-card-title-sm shrink-0 text-center hover:brightness-95 transition"
             >
               {isFacilityManager ? "لوحة إدارة منشأتك" : isCoach ? "إدارة ملفك وشهاداتك" : "وثّق منشأتك أو ملفك الآن"}
             </Link>
@@ -79,11 +72,7 @@ export default function Desktop17() {
           {badges.map((b) => (
             <div
               key={b.code}
-              className={`rounded-2xl p-6 shadow-sm flex flex-col gap-2 ${
-                "deferred" in b && b.deferred
-                  ? "bg-surface-snow border border-border-hairline opacity-85"
-                  : "bg-surface-card"
-              }`}
+              className="rounded-2xl p-6 bg-surface-card border border-border-hairline shadow-card flex flex-col gap-2"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="w-9 h-9 rounded-full bg-lime-tint text-deep-olive font-black flex items-center justify-center text-sm shrink-0">

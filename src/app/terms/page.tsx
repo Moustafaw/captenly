@@ -13,7 +13,7 @@ export default function TermsPage() {
   return (
     <div className="min-h-screen bg-canvas-alabaster pt-6 pb-16">
       <div className="max-w-[960px] mx-auto px-margin lg:px-margin-desktop flex flex-col gap-6">
-        <div className="bg-surface-card rounded-[20px] p-8 md:p-10 shadow-sm flex flex-col gap-5">
+        <div className="bg-surface-card rounded-2xl border border-border-hairline p-8 md:p-10 shadow-card flex flex-col gap-5">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <h1 className="font-section-title text-[28px] text-dark-slate">
               شروط الاستخدام وميثاق التوثيق الرياضي
