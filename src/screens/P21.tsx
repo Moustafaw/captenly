@@ -10,6 +10,7 @@ import { VerifiedCoachCard } from "@/components/editorial/VerifiedCoachCard";
 import { partitionFacilities3Tier } from "@/lib/hybridDiscovery";
 import { sortCoachesWithVerificationPriority } from "@/lib/coachSearch";
 import { CaptenlyImage } from "@/components/CaptenlyImage";
+import { ScreenLoadingSkeleton } from "@/components/editorial/ScreenStatePrimitives";
 import type { Coach, Facility } from "@/types/captenly";
 
 type MobileCat = "all" | "swimming" | "kids" | "heated" | "ladies";
@@ -322,11 +323,7 @@ export default function Phone21({
         )}
 
         {isFacilitiesLoading && (
-          <div className="flex flex-col gap-3">
-            {[1, 2, 3].map((idx) => (
-              <div key={idx} className="h-48 rounded-2xl bg-surface-card border border-surface-container animate-pulse" />
-            ))}
-          </div>
+          <ScreenLoadingSkeleton cards={2} columnsClass="grid-cols-1" />
         )}
 
         {!isFacilitiesLoading && homeSuggestions.length > 0 && (
@@ -512,7 +509,7 @@ export default function Phone21({
 
         <Link
           href="/dashboard/ledger"
-          className="w-full py-2.5 rounded-full bg-[#0F4C5C] hover:bg-[#1D6E7D] text-white text-xs font-extrabold text-center flex items-center justify-center gap-1.5 transition-colors"
+          className="w-full py-2.5 rounded-full bg-dark-slate hover:bg-primary text-on-primary text-xs font-extrabold text-center flex items-center justify-center gap-1.5 transition-colors"
         >
           <Icon name="qr_code_scanner" className="text-[16px]" />
           <span>افتح دفتر الحصص الآن</span>

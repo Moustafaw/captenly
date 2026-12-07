@@ -9,6 +9,10 @@ import { VerifiedCoachCard } from "@/components/editorial/VerifiedCoachCard";
 import { partitionFacilities3Tier } from "@/lib/hybridDiscovery";
 import { sortCoachesWithVerificationPriority } from "@/lib/coachSearch";
 import { CaptenlyImage } from "@/components/CaptenlyImage";
+import {
+  ArticleCard,
+  ScreenLoadingSkeleton,
+} from "@/components/editorial/ScreenStatePrimitives";
 import type { Coach, Facility } from "@/types/captenly";
 
 type HomeCategoryKey = "all" | "swimming" | "ladies" | "kids" | "heated";
@@ -366,20 +370,7 @@ export default function Desktop24({
               )}
 
               {isFacilitiesLoading && (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-desktop">
-                  {[1, 2, 3].map((idx) => (
-                    <div
-                      key={idx}
-                      className="h-72 rounded-[20px] bg-surface-card border border-surface-container animate-pulse p-5 flex flex-col justify-between"
-                    >
-                      <div className="h-36 rounded-xl bg-surface-snow" />
-                      <div className="space-y-2">
-                        <div className="h-4 w-3/4 rounded bg-surface-snow" />
-                        <div className="h-3 w-1/2 rounded bg-surface-snow" />
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                <ScreenLoadingSkeleton cards={3} columnsClass="grid-cols-1 md:grid-cols-3" />
               )}
 
               {!isFacilitiesLoading && (homeSuggestions.length > 0 || showFacilityCtaInGrid) && (
@@ -626,7 +617,7 @@ export default function Desktop24({
                 </div>
                 <Link
                   href="/dashboard/ledger"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#0F4C5C] hover:bg-[#1D6E7D] text-white text-xs font-extrabold transition-colors shrink-0 w-fit shadow-sm"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-dark-slate hover:bg-primary text-on-primary text-xs font-extrabold transition-colors shrink-0 w-fit shadow-sm"
                 >
                   <Icon name="qr_code_scanner" className="text-[17px]" />
                   <span>افتح دفتر الحصص الآن</span>
@@ -772,87 +763,14 @@ export default function Desktop24({
                     : "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-desktop"
                 }
               >
-                {articles.slice(0, 3).map((art) => {
-                  const saved = isFavorite(art.id);
-                  return (
-                    <article
-                      key={art.id}
-                      className="bg-surface-card rounded-[16px] overflow-hidden shadow-sm flex flex-col justify-between group hover:shadow-md transition-shadow"
-                    >
-                      <div>
-                        {art.imageUrl ? (
-                          <div className="relative w-full h-44 overflow-hidden bg-[#EAF4F8]">
-                            <Link href={`/magazine/${art.slug}`} className="block relative w-full h-full">
-                              <CaptenlyImage
-                                fill
-                                sizes="(max-width: 768px) 100vw, 400px"
-                                className="object-cover group-hover:scale-105 transition-transform duration-300"
-                                alt={art.titleAr}
-                                src={art.imageUrl}
-                              />
-                            </Link>
-                            <div className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-white/95 backdrop-blur-sm text-[#1D6E7D] font-badge-label text-[11px] font-bold shadow-sm">
-                              {art.categoryAr}
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => toggleFavorite(art.id)}
-                              aria-label="حفظ المقال"
-                              className={`absolute top-3 left-3 w-8 h-8 rounded-full backdrop-blur flex items-center justify-center transition-colors shadow-sm ${
-                                saved
-                                  ? "bg-[#1D6E7D] text-white"
-                                  : "bg-white/90 text-[#0F172A] hover:text-[#1D6E7D]"
-                              }`}
-                            >
-                              <Icon name={saved ? "bookmark" : "bookmark_border"} className="text-[18px]" />
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="px-space-md pt-space-md flex items-center justify-between gap-2">
-                            <div className="px-2.5 py-1 rounded-full bg-[#EAF4F8] text-[#1D6E7D] font-badge-label text-[11px] font-bold">
-                              {art.categoryAr}
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => toggleFavorite(art.id)}
-                              aria-label="حفظ المقال"
-                              className={`w-8 h-8 rounded-full border border-[#0F172A]/8 flex items-center justify-center transition-colors ${
-                                saved
-                                  ? "bg-[#1D6E7D] text-white"
-                                  : "bg-[#F7F9FA] text-[#0F172A] hover:text-[#1D6E7D]"
-                              }`}
-                            >
-                              <Icon name={saved ? "bookmark" : "bookmark_border"} className="text-[18px]" />
-                            </button>
-                          </div>
-                        )}
-                        <div className="p-space-md flex flex-col gap-2">
-                          <div className="flex items-center justify-between text-text-muted font-micro-caption text-micro-caption">
-                            <span>{art.authorNameAr}</span>
-                            <span className="flex items-center gap-1">
-                              <Icon name="schedule" className="text-[14px]" /> قراءة {art.readingMinutes} دقائق
-                            </span>
-                          </div>
-                          <Link href={`/magazine/${art.slug}`}>
-                            <h3 className="font-card-title text-card-title text-dark-slate leading-snug group-hover:text-deep-olive transition-colors">
-                              {art.titleAr}
-                            </h3>
-                          </Link>
-                          <p className="font-body-compact text-body-compact text-text-muted line-clamp-2">
-                            {art.excerptAr}
-                          </p>
-                        </div>
-                      </div>
-                      <Link
-                        href={`/magazine/${art.slug}`}
-                        className="px-space-md pb-space-md pt-1 flex items-center justify-between font-body-compact text-body-compact text-deep-olive font-bold"
-                      >
-                        <span>اقرأ الدليل الكامل</span>
-                        <Icon name="arrow_back" className="text-[18px]" />
-                      </Link>
-                    </article>
-                  );
-                })}
+                {articles.slice(0, 3).map((art) => (
+                  <ArticleCard
+                    key={art.id}
+                    article={art}
+                    isSaved={isFavorite(art.id)}
+                    onToggleSave={() => toggleFavorite(art.id)}
+                  />
+                ))}
               </div>
             </section>
 
