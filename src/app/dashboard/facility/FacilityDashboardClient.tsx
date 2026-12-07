@@ -13,6 +13,7 @@ import { QrCameraScannerModal } from "@/components/qr/QrCameraScannerModal";
 import { FacilityOpsAuditTab } from "@/components/facility-desk/FacilityOpsAuditTab";
 import { FacilitySubscribersTab } from "@/components/facility-desk/FacilitySubscribersTab";
 import { FacilitySettingsDeskTab } from "@/components/facility-desk/FacilitySettingsDeskTab";
+import { FacilityJoinRequestsTab } from "@/components/facility-desk/FacilityJoinRequestsTab";
 import {
   ScreenEmptyState,
   ScreenLoadingSkeleton,
@@ -22,6 +23,7 @@ import type { FacilityStaffRole } from "@/types/captenly";
 type FacilitySectionTab =
   | "ops"
   | "subscribers"
+  | "join_requests"
   | "desk_settings"
   | "schedules"
   | "coaches"
@@ -122,6 +124,7 @@ export default function FacilityDashboardPage() {
     const all: { id: FacilitySectionTab; labelAr: string; icon: string }[] = [
       { id: "ops", labelAr: "عمليات اليوم والرقابة", icon: "fact_check" },
       { id: "subscribers", labelAr: "المشتركون والمية", icon: "groups" },
+      { id: "join_requests", labelAr: "طلبات الانضمام", icon: "inbox" },
       { id: "desk_settings", labelAr: "التسعير والأكاديميات والصلاحيات", icon: "tune" },
       { id: "schedules", labelAr: "بطاقات المواعيد والأسعار", icon: "schedule" },
       { id: "coaches", labelAr: "كباتن الأكاديمية والشهادات", icon: "sports" },
@@ -130,7 +133,9 @@ export default function FacilityDashboardPage() {
       { id: "complaints", labelAr: "الشكاوى والبلاغات", icon: "warning" },
     ];
     if (isStaffMode && staffRole === "subscriptions_manager") {
-      return all.filter((t) => t.id === "ops" || t.id === "subscribers");
+      return all.filter(
+        (t) => t.id === "ops" || t.id === "subscribers" || t.id === "join_requests"
+      );
     }
     if (isStaffMode && staffRole === "accounts_manager") {
       return all.filter(
@@ -153,6 +158,7 @@ export default function FacilityDashboardPage() {
     } else if (
       qTab === "ops" ||
       qTab === "subscribers" ||
+      qTab === "join_requests" ||
       qTab === "desk_settings" ||
       qTab === "schedules" ||
       qTab === "coaches" ||
@@ -838,6 +844,23 @@ export default function FacilityDashboardPage() {
             onGoToSettings={() => {
               setDeskFocusSection("pricing");
               setActiveTab("desk_settings");
+            }}
+          />
+        )}
+
+        {/* F05: طلبات الانضمام والاستفسارات */}
+        {activeTab === "join_requests" && (
+          <FacilityJoinRequestsTab
+            facilityId={facility.id}
+            facilityNameAr={facility.nameAr}
+            onStartEnrollLead={(lead) => {
+              if (lead.memberCode) setPrefillMemberCode(lead.memberCode);
+              if (lead.memberNameAr) setPrefillAthleteName(lead.memberNameAr);
+              setActiveTab("subscribers");
+              setFeedback({
+                ok: true,
+                msg: `تم نقل بيانات «${lead.memberNameAr}» إلى نموذج تفعيل الباقة.`,
+              });
             }}
           />
         )}

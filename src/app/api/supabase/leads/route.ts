@@ -175,3 +175,101 @@ export async function POST(request: Request) {
     return NextResponse.json({ persisted: false, reason: "invalid_payload" }, { status: 400 });
   }
 }
+
+export async function PATCH(request: Request) {
+  const rl = await enforceRateLimit({
+    bucket: "supabase:leads:patch",
+    identifier: getClientIp(request),
+    limit: 30,
+    windowSec: 60,
+  });
+  if (!rl.allowed) {
+    return rateLimitExceededResponse(rl.retryAfterSec);
+  }
+
+  const caller = await getServerCaller();
+  if (!caller.authenticated) {
+    return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const body = await request.json();
+    const id = typeof body?.id === "string" ? body.id.trim() : "";
+    const facilityId = typeof body?.facilityId === "string" ? body.facilityId.trim() : "";
+    const status = typeof body?.status === "string" ? body.status.trim() : "";
+    const notes = typeof body?.notes === "string" ? body.notes.trim() : undefined;
+
+    const allowedStatuses = new Set([
+      "pending",
+      "whatsapp_initiated",
+      "contacted",
+      "accepted",
+      "declined",
+      "converted",
+    ]);
+
+    if (!id || !facilityId || !allowedStatuses.has(status)) {
+      return NextResponse.json({ ok: false, error: "invalid_payload" }, { status: 400 });
+    }
+
+    const canUpdateTarget =
+      caller.isAdmin ||
+      caller.linkedCoachId === facilityId ||
+      caller.linkedFacilityId === facilityId ||
+      (await hasFacilityStaffAccess(facilityId, caller));
+
+    if (!canUpdateTarget) {
+      return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
+    }
+
+    const patchPayload: { status: string; notes?: string } = { status };
+    if (notes !== undefined) {
+      patchPayload.notes = notes;
+    }
+
+    const admin = getSupabaseAdminClient();
+    if (admin) {
+      try {
+        const { data, error } = await admin
+          .from("captenly_leads")
+          .update(patchPayload)
+          .eq("id", id)
+          .eq("facility_id", facilityId)
+          .select("*")
+          .maybeSingle();
+
+        if (!error && data) {
+          return NextResponse.json({
+            ok: true,
+            lead: mapLeadRow(data as Record<string, unknown>),
+          });
+        }
+      } catch {
+        // fall through to pg
+      }
+    }
+
+    const pgRes = await withPgClient(async (client) => {
+      const { rows } = await client.query(
+        `update public.captenly_leads
+         set status = $1,
+             notes = case when $2::text is not null then $2::text else notes end
+         where id::text = $3 and facility_id = $4
+         returning *`,
+        [status, notes ?? null, id, facilityId]
+      );
+      return rows;
+    });
+
+    if (pgRes.ok && pgRes.value[0]) {
+      return NextResponse.json({
+        ok: true,
+        lead: mapLeadRow(pgRes.value[0] as Record<string, unknown>),
+      });
+    }
+
+    return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
+  } catch {
+    return NextResponse.json({ ok: false, error: "invalid_payload" }, { status: 400 });
+  }
+}
