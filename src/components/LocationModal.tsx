@@ -104,25 +104,26 @@ export function LocationModal() {
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-deep-carbon/60 backdrop-blur-sm animate-fade-in"
       dir="rtl"
     >
-      <div className="relative w-full max-w-lg bg-surface-card rounded-3xl shadow-2xl overflow-hidden border border-border-hairline flex flex-col max-h-[90vh]">
+      <div className="relative w-full max-w-lg bg-surface-card rounded-3xl shadow-2xl overflow-hidden border border-outline-variant flex flex-col max-h-[90vh]">
         {/* Header */}
-        <div className="p-5 border-b border-border-hairline flex items-center justify-between bg-surface-snow">
+        <div className="p-5 border-b border-outline-variant flex items-center justify-between bg-canvas-alabaster">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-full bg-lime-tint text-deep-olive flex items-center justify-center">
+            <div className="w-10 h-10 rounded-full bg-lime-tint text-primary flex items-center justify-center border border-primary/20">
               <Icon name="location_on" className="text-[20px]" />
             </div>
             <div>
-              <h3 className="font-card-title text-card-title text-dark-slate">
+              <h3 className="font-card-title text-card-title text-on-surface">
                 تحديد النطاق والموقع الجغرافي
               </h3>
-              <p className="text-micro-caption text-text-muted">
+              <p className="text-micro-caption text-on-surface-variant">
                 استكشف الأكاديميات والمسابح الأقرب لخط سيرك
               </p>
             </div>
           </div>
           <button
             onClick={() => setLocationModalOpen(false)}
-            className="w-9 h-9 rounded-full bg-surface-card text-text-muted hover:text-dark-slate flex items-center justify-center transition-colors border border-border-hairline"
+            aria-label="إغلاق"
+            className="w-9 h-9 rounded-full bg-surface-card text-on-surface-variant hover:text-on-surface flex items-center justify-center transition-colors border border-outline-variant cursor-pointer"
           >
             <Icon name="close" className="text-[18px]" />
           </button>
@@ -149,7 +150,7 @@ export function LocationModal() {
           <button
             onClick={handleAutoLocate}
             disabled={isLocating}
-            className="w-full flex items-center justify-between p-3.5 rounded-2xl bg-lime-tint/70 hover:bg-lime-tint text-deep-olive transition-colors border border-athletic-olive/20 font-bold"
+            className="w-full flex items-center justify-between p-3.5 rounded-2xl bg-lime-tint/70 hover:bg-lime-tint text-primary transition-colors border border-primary/20 font-bold cursor-pointer"
           >
             <div className="flex items-center gap-2.5">
               <Icon name="near_me" className="text-[20px]" />
@@ -157,7 +158,7 @@ export function LocationModal() {
                 <span className="block text-body-compact font-bold">
                   {isLocating ? "جاري تحديد موقعك بدقة..." : "تحديد موقعي التلقائي (GPS)"}
                 </span>
-                <span className="block text-micro-caption text-deep-olive/80">
+                <span className="block text-micro-caption text-primary/80">
                   حساب المسافة والترشيح التلقائي لأقرب المسابح والأكاديميات
                 </span>
               </div>
@@ -175,11 +176,11 @@ export function LocationModal() {
           />
 
           {/* Current Selection Status Banner */}
-          <div className="p-4 rounded-2xl border bg-surface-snow border-border-hairline text-dark-slate">
+          <div className="p-4 rounded-2xl border bg-canvas-alabaster border-outline-variant text-on-surface">
             <div className="flex items-start gap-3">
               <Icon
                 name={userLocation.isSpecified ? "verified" : "public"}
-                className="text-[20px] shrink-0 mt-0.5 text-deep-olive"
+                className="text-[20px] shrink-0 mt-0.5 text-primary"
               />
               <div className="space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -188,11 +189,11 @@ export function LocationModal() {
                       ? `${userLocation.city} (${userLocation.governorate})`
                       : "نطاق البحث: كل مصر (غير محدد)"}
                   </span>
-                  <span className="text-deep-olive text-micro-caption font-extrabold">
+                  <span className="text-primary text-micro-caption font-extrabold">
                     {userLocation.isSpecified ? "• بحث جغرافي نشط ✓" : "• عرض متنوع من المحافظات"}
                   </span>
                 </div>
-                <p className="text-micro-caption leading-relaxed text-text-muted">
+                <p className="text-micro-caption leading-relaxed text-on-surface-variant">
                   {userLocation.isSpecified
                     ? `يتم ترتيب المسابح والأكاديميات المسجلة ونتائج خرائط Google تلقائياً حسب الأقرب لإحداثياتك الحالية${
                         userLocation.distanceKm > 0 ? ` (أقرب منشأة: ${userLocation.distanceKm} كم)` : ""
@@ -205,7 +206,7 @@ export function LocationModal() {
 
           {/* Quick Cities Grid */}
           <div>
-            <label className="block text-body-compact font-bold text-dark-slate mb-2">
+            <label className="block text-body-compact font-bold text-on-surface mb-2">
               اختر مدينتك مباشرة:
             </label>
             <div data-testid="quick-cities-grid" className="grid grid-cols-3 gap-2">
@@ -216,10 +217,10 @@ export function LocationModal() {
                     key={c.name}
                     type="button"
                     onClick={() => handleCitySelect(c.name, c.gov)}
-                    className={`p-2.5 rounded-xl text-center text-body-compact font-cairo transition-all border ${
+                    className={`p-2.5 rounded-xl text-center text-body-compact font-cairo transition-all border cursor-pointer ${
                       isSelected
-                        ? "bg-dark-slate text-electric-volt border-dark-slate font-bold shadow-sm"
-                        : "bg-surface-card hover:bg-surface-snow text-dark-slate border-border-hairline"
+                        ? "bg-primary text-on-primary border-primary font-bold shadow-sm"
+                        : "bg-surface-card hover:bg-canvas-alabaster text-on-surface border-outline-variant"
                     }`}
                   >
                     <span className="block truncate">{c.name}</span>
@@ -231,12 +232,12 @@ export function LocationModal() {
           </div>
 
           {/* Distance Radius Selector */}
-          <div className="p-4 rounded-2xl bg-surface-snow border border-border-hairline space-y-2.5">
+          <div className="p-4 rounded-2xl bg-canvas-alabaster border border-outline-variant space-y-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-body-compact font-bold text-dark-slate">
+              <span className="text-body-compact font-bold text-on-surface">
                 نطاق البحث الجغرافي الأقصى:
               </span>
-              <span className="text-body-compact font-extrabold text-deep-olive">
+              <span className="text-body-compact font-extrabold text-primary">
                 {selectedRadius} كم
               </span>
             </div>
@@ -249,10 +250,10 @@ export function LocationModal() {
                     setSelectedRadius(rad);
                     updateSmartFilters({ maxDistanceKm: rad, sortBy: "nearest" });
                   }}
-                  className={`py-1.5 rounded-lg text-micro-caption font-bold border transition-all ${
+                  className={`py-1.5 rounded-lg text-micro-caption font-bold border transition-all cursor-pointer ${
                     selectedRadius === rad
-                      ? "bg-deep-olive text-white border-deep-olive"
-                      : "bg-surface-card text-dark-slate border-border-hairline hover:bg-surface-container-low"
+                      ? "bg-primary text-on-primary border-primary"
+                      : "bg-surface-card text-on-surface border-outline-variant hover:bg-lime-tint"
                   }`}
                 >
                   {rad} كم
@@ -263,14 +264,14 @@ export function LocationModal() {
         </div>
 
         {/* Modal Footer */}
-        <div className="p-4 border-t border-border-hairline bg-surface-snow flex items-center justify-between gap-2">
+        <div className="p-4 border-t border-outline-variant bg-canvas-alabaster flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => {
               resetLocationToAllEgypt();
               setLocationModalOpen(false);
             }}
-            className="text-micro-caption text-text-muted hover:text-dark-slate underline"
+            className="text-micro-caption text-on-surface-variant hover:text-on-surface underline cursor-pointer"
           >
             عرض كل مصر (إلغاء النطاق)
           </button>
@@ -280,7 +281,7 @@ export function LocationModal() {
               updateSmartFilters({ maxDistanceKm: selectedRadius, sortBy: "nearest" });
               setLocationModalOpen(false);
             }}
-            className="px-6 py-2.5 rounded-full bg-deep-olive text-white font-bold text-body-compact hover:brightness-105 transition-all shadow-sm"
+            className="px-6 py-2.5 rounded-full bg-primary hover:bg-tertiary text-on-primary font-bold text-body-compact transition-all shadow-sm cursor-pointer"
           >
             تطبيق وحفظ النطاق
           </button>
