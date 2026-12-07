@@ -8,6 +8,7 @@ import { QrCodeBox } from "@/components/editorial/QrCodeBox";
 import { GuestAccountGateScreen } from "@/components/auth/GuestAccountGateScreen";
 import { QrCameraScannerModal } from "@/components/qr/QrCameraScannerModal";
 import { PrintableSwimmerCardModal } from "@/components/qr/PrintableSwimmerCardModal";
+import { FullScreenQrModal } from "@/components/qr/FullScreenQrModal";
 import { LedgerPricingAuditBox } from "@/components/qr/LedgerPricingAuditBox";
 import { buildCaptenlyQrUrl } from "@/lib/qrPayload";
 import { useLedgerUrlScan } from "@/lib/useLedgerUrlScan";
@@ -69,6 +70,7 @@ export default function Phone5() {
   const [newSessionsCount, setNewSessionsCount] = useState<8 | 12 | 24>(8);
   const [newFeeEgp, setNewFeeEgp] = useState("");
   const [bagCardModalOpen, setBagCardModalOpen] = useState(false);
+  const [qrModalOpen, setQrModalOpen] = useState(false);
 
   const roleLedgers = useMemo(() => {
     if (isFacility) {
@@ -203,6 +205,16 @@ export default function Phone5() {
             {effectiveOffline ? "أوفلاين" : "أوفلاين ✓"}
           </span>
         </div>
+        {!isProvider && (
+          <button
+            type="button"
+            onClick={() => setQrModalOpen(true)}
+            className="w-full py-2 rounded-full bg-primary hover:bg-tertiary text-on-primary text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors"
+          >
+            <Icon name="qr_code_2" className="text-[15px]" />
+            <span>عرض شاشة الـ QR الكاملة</span>
+          </button>
+        )}
         <p className="text-[11px] text-[#475569] leading-relaxed">
           {effectiveOffline
             ? "وضع المسبح أوفلاين: كل حصة تُحفظ محلياً وتُزامَن تلقائياً عند عودة الشبكة."
@@ -558,6 +570,30 @@ export default function Phone5() {
                     </button>
                   ))}
                 </div>
+              </div>
+            )}
+
+            {!isProvider && roleLedgers.length > 0 && (
+              <div className="grid grid-cols-4 gap-1">
+                {[
+                  { id: "all", label: `الكل (${roleLedgers.length})` },
+                  { id: "active", label: "نشط" },
+                  { id: "renewal_due", label: "تجديد" },
+                  { id: "completed", label: "مكتملة" },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setStatusFilter(tab.id as typeof statusFilter)}
+                    className={`py-1.5 rounded-lg text-[11px] font-bold transition-colors ${
+                      statusFilter === tab.id
+                        ? "bg-primary text-on-primary"
+                        : "bg-surface-container-low text-on-surface-variant border border-border-hairline"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
               </div>
             )}
 
@@ -1008,6 +1044,15 @@ export default function Phone5() {
           ledger={activeLedger}
         />
       )}
+
+      <FullScreenQrModal
+        open={qrModalOpen}
+        onClose={() => setQrModalOpen(false)}
+        currentPersona={currentPersona}
+        minorAthletes={minorAthletes}
+        ledgers={roleLedgers}
+        initialAthleteId={activeLedger?.athleteId}
+      />
     </div>
   );
 }

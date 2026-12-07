@@ -8,6 +8,7 @@ import { QrCodeBox } from "@/components/editorial/QrCodeBox";
 import { GuestAccountGateScreen } from "@/components/auth/GuestAccountGateScreen";
 import { QrCameraScannerModal } from "@/components/qr/QrCameraScannerModal";
 import { PrintableSwimmerCardModal } from "@/components/qr/PrintableSwimmerCardModal";
+import { FullScreenQrModal } from "@/components/qr/FullScreenQrModal";
 import { LedgerPricingAuditBox } from "@/components/qr/LedgerPricingAuditBox";
 import { buildCaptenlyQrUrl } from "@/lib/qrPayload";
 import { useLedgerUrlScan } from "@/lib/useLedgerUrlScan";
@@ -73,6 +74,7 @@ export default function Desktop8() {
   const [newFeeEgp, setNewFeeEgp] = useState("");
   const [enrollMsg, setEnrollMsg] = useState<{ ok: boolean; msg: string } | null>(null);
   const [bagCardModalOpen, setBagCardModalOpen] = useState(false);
+  const [qrModalOpen, setQrModalOpen] = useState(false);
 
   const roleLedgers = useMemo(() => {
     if (isFacility) {
@@ -212,6 +214,7 @@ export default function Desktop8() {
 
   const activeCount = roleLedgers.filter((l) => l.status === "active").length;
   const renewalCount = roleLedgers.filter((l) => l.status === "renewal_due").length;
+  const completedCount = roleLedgers.filter((l) => l.status === "completed").length;
   const totalCheckinsDone = roleLedgers.reduce((sum, l) => sum + l.completedSessions, 0);
 
   return (
@@ -257,6 +260,29 @@ export default function Desktop8() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {!isProvider && (
+              <button
+                type="button"
+                onClick={() => setQrModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-primary hover:bg-tertiary text-on-primary text-xs font-bold shadow-sm transition-colors"
+              >
+                <Icon name="qr_code_2" className="text-[16px]" />
+                <span>عرض بملء الشاشة</span>
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={syncingCloud}
+              onClick={async () => {
+                setSyncingCloud(true);
+                await syncLedgersFromServer();
+                setSyncingCloud(false);
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-surface-card border border-outline-variant text-on-surface hover:text-primary text-xs font-bold disabled:opacity-60 transition-colors"
+            >
+              <Icon name="sync" className={`text-[15px] ${syncingCloud ? "animate-spin" : ""}`} />
+              <span>{syncingCloud ? "جاري التحديث..." : "تحديث الدفاتر من السحابة"}</span>
+            </button>
             {(pendingOfflineCount > 0 || (syncStatusSummary?.failedCount ?? 0) > 0) && (
               <button
                 type="button"
@@ -694,41 +720,39 @@ export default function Desktop8() {
                 </form>
               )}
 
-              {/* Search & Status Filters for Providers */}
-              {isProvider && (
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-center bg-[#F7F9FA] rounded-full px-3.5 py-2 border border-[#0F172A]/10 flex-1 max-w-md">
-                    <Icon name="search" className="text-[#64748B] text-[16px] ml-2 shrink-0" />
-                    <input
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="ابحث باسم السباح، المنشأة، أو رقم الدفتر..."
-                      className="w-full bg-transparent text-xs outline-none text-[#0F172A]"
-                    />
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {[
-                      { id: "all", label: `الكل (${roleLedgers.length})` },
-                      { id: "active", label: "نشط" },
-                      { id: "renewal_due", label: "تحتاج تجديد" },
-                      { id: "completed", label: "مكتملة" },
-                    ].map((tab) => (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        onClick={() => setStatusFilter(tab.id as typeof statusFilter)}
-                        className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors ${
-                          statusFilter === tab.id
-                            ? "bg-[#1D6E7D] text-white"
-                            : "bg-[#F7F9FA] text-[#64748B] hover:text-[#0F172A] border border-[#0F172A]/8"
-                        }`}
-                      >
-                        {tab.label}
-                      </button>
-                    ))}
-                  </div>
+              {/* Search & Status Filters (M02: 4 status filters with real counts) */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center bg-surface-container-low rounded-full px-3.5 py-2 border border-outline-variant flex-1 max-w-md">
+                  <Icon name="search" className="text-on-surface-variant text-[16px] ml-2 shrink-0" />
+                  <input
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="ابحث باسم السباح، المنشأة، أو رقم الدفتر..."
+                    className="w-full bg-transparent text-xs outline-none text-on-surface"
+                  />
                 </div>
-              )}
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { id: "all", label: `الكل (${roleLedgers.length})` },
+                    { id: "active", label: `نشط (${activeCount})` },
+                    { id: "renewal_due", label: `تحتاج تجديد (${renewalCount})` },
+                    { id: "completed", label: `مكتملة (${completedCount})` },
+                  ].map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setStatusFilter(tab.id as typeof statusFilter)}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors ${
+                        statusFilter === tab.id
+                          ? "bg-primary text-on-primary"
+                          : "bg-surface-container-low text-on-surface-variant hover:text-on-surface border border-border-hairline"
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
               {/* Swimmers / Clients Cards Directory */}
               {filteredLedgers.length === 0 ? (
@@ -1308,6 +1332,15 @@ export default function Desktop8() {
           ledger={activeLedger}
         />
       )}
+
+      <FullScreenQrModal
+        open={qrModalOpen}
+        onClose={() => setQrModalOpen(false)}
+        currentPersona={currentPersona}
+        minorAthletes={minorAthletes}
+        ledgers={roleLedgers}
+        initialAthleteId={activeLedger?.athleteId}
+      />
     </div>
   );
 }
