@@ -6,6 +6,7 @@ import { useCaptenly } from "@/context/CaptenlyContext";
 import { Icon } from "@/components/Icon";
 import { GuestAccountGateScreen } from "@/components/auth/GuestAccountGateScreen";
 import { RoleAccessDeniedScreen } from "@/components/auth/RoleAccessDeniedScreen";
+import { ScreenEmptyState } from "@/components/editorial/ScreenStatePrimitives";
 import { isMemberAccountRole } from "@/types/captenly";
 
 export default function FamilySettingsPage() {
@@ -129,7 +130,7 @@ export default function FamilySettingsPage() {
           <button
             type="button"
             onClick={openAddModal}
-            className="px-4 py-2.5 rounded-full bg-deep-olive text-white font-bold text-body-compact hover:brightness-105 transition-all shadow-sm flex items-center gap-1.5"
+            className="px-4 py-2.5 rounded-full bg-primary hover:bg-tertiary text-on-primary font-bold text-body-compact transition-all shadow-sm flex items-center gap-1.5 cursor-pointer"
           >
             <Icon name="add" className="text-[18px]" />
             <span>إضافة ابن / بطل جديد</span>
@@ -158,7 +159,16 @@ export default function FamilySettingsPage() {
       </div>
 
       {/* Registered Children Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {minorAthletes.length === 0 ? (
+        <ScreenEmptyState
+          icon="family_restroom"
+          titleAr="لا توجد ملفات أبناء مسجلة حالياً"
+          descriptionAr="أضف ملف ابنك الآن لمتابعة حصصه بالـ QR والأرقام القياسية بشكل منفصل تحت رعايتك."
+          actionLabelAr="إضافة ابن / بطل جديد"
+          onAction={openAddModal}
+        />
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {minorAthletes.map((athlete) => {
           const activeLedger =
             sessionLedgers.find((l) => l.athleteId === athlete.id && l.status === "active") ||
@@ -268,7 +278,8 @@ export default function FamilySettingsPage() {
           </div>
           );
         })}
-      </div>
+        </div>
+      )}
 
       {pendingDeleteChild && (
         <div
@@ -418,7 +429,7 @@ export default function FamilySettingsPage() {
                 <button
                   type="submit"
                   disabled={!law151Consent || !childName.trim()}
-                  className="px-6 py-2.5 rounded-full bg-deep-olive disabled:opacity-50 text-white font-bold text-body-compact hover:brightness-105 transition-all shadow-sm"
+                  className="px-6 py-2.5 rounded-full bg-primary hover:bg-tertiary disabled:opacity-50 text-on-primary font-bold text-body-compact transition-all shadow-sm cursor-pointer"
                 >
                   تأكيد وحفظ الملف
                 </button>

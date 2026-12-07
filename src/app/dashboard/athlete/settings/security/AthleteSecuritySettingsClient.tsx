@@ -30,10 +30,12 @@ export default function SecuritySettingsPage() {
   const [pwSaving, setPwSaving] = useState(false);
   const [pwMessage, setPwMessage] = useState<string | null>(null);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [confirmDeleteChecked, setConfirmDeleteChecked] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const handleConfirmDeleteAccount = async () => {
+    if (!confirmDeleteChecked) return;
     setDeletingAccount(true);
     setDeleteError(null);
     try {
@@ -200,7 +202,7 @@ export default function SecuritySettingsPage() {
           {currentPersona.authProvider === "google" && (
             <div className="flex items-center justify-between pt-1 border-t border-surface-container/60 text-micro-caption">
               <Link href="/dashboard/athlete/settings" className="text-deep-olive font-bold hover:underline">
-                تعديل بيانات الحساب والملف العائلي
+                تعديل بيانات الحساب والملف الشخصي
               </Link>
               <button
                 type="button"
@@ -262,7 +264,7 @@ export default function SecuritySettingsPage() {
               <button
                 type="submit"
                 disabled={pwSaving}
-                className="rounded-xl bg-dark-slate text-electric-volt text-xs font-bold py-2 disabled:opacity-60"
+                className="rounded-xl bg-dark-slate text-electric-volt text-xs font-bold py-2.5 hover:bg-deep-carbon transition-colors disabled:opacity-60"
               >
                 {pwSaving ? "جاري التعيين..." : "تعيين كلمة مرور للدخول السريع"}
               </button>
@@ -333,7 +335,7 @@ export default function SecuritySettingsPage() {
             <button
               type="button"
               onClick={handleDownloadData}
-              className="px-4 py-2 rounded-xl bg-dark-slate text-electric-volt font-bold text-micro-caption hover:bg-deep-carbon transition-colors"
+              className="px-4 py-2 rounded-xl bg-dark-slate text-electric-volt font-bold text-micro-caption hover:bg-deep-carbon transition-colors shrink-0"
             >
               تنزيل أرشيفي
             </button>
@@ -341,10 +343,10 @@ export default function SecuritySettingsPage() {
         </div>
 
         {/* Card 4: Permanent Account Deletion */}
-        <div className="p-5 rounded-2xl bg-red-50/60 border border-status-danger/30 shadow-card space-y-3">
+        <div className="p-5 rounded-2xl bg-status-danger/5 border border-status-danger/30 shadow-card space-y-3">
           <div className="flex items-start justify-between gap-3 flex-wrap">
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-red-100 text-status-danger flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-status-danger/10 text-status-danger flex items-center justify-center shrink-0">
                 <Icon name="delete_forever" className="text-[20px]" />
               </div>
               <div>
@@ -359,8 +361,11 @@ export default function SecuritySettingsPage() {
             {!confirmDeleteOpen && (
               <button
                 type="button"
-                onClick={() => setConfirmDeleteOpen(true)}
-                className="px-4 py-2 rounded-xl bg-status-danger text-white font-bold text-micro-caption hover:opacity-90 transition-opacity shrink-0"
+                onClick={() => {
+                  setConfirmDeleteChecked(false);
+                  setConfirmDeleteOpen(true);
+                }}
+                className="px-4 py-2 rounded-xl bg-status-danger text-surface-white font-bold text-micro-caption hover:opacity-90 transition-opacity shrink-0"
               >
                 حذف الحساب نهائياً
               </button>
@@ -368,19 +373,30 @@ export default function SecuritySettingsPage() {
           </div>
 
           {confirmDeleteOpen && (
-            <div className="p-4 rounded-xl bg-white border border-status-danger/30 space-y-3">
+            <div className="p-4 rounded-xl bg-surface-white border border-status-danger/30 space-y-3">
               <p className="text-xs font-bold text-dark-slate">
                 هل أنت متأكد؟ سيتم حذف حسابك وكل السجلات والعمليات المرتبطة به نهائياً.
               </p>
+              <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={confirmDeleteChecked}
+                  onChange={(e) => setConfirmDeleteChecked(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 accent-status-danger rounded"
+                />
+                <span className="text-micro-caption font-bold text-dark-slate leading-relaxed">
+                  أدرك أن هذا الإجراء نهائي ولا يمكن التراجع عنه، وأوافق على مسح حسابي وجميع بياناته.
+                </span>
+              </label>
               {deleteError && (
                 <p className="text-xs font-bold text-status-danger">{deleteError}</p>
               )}
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  disabled={deletingAccount}
+                  disabled={deletingAccount || !confirmDeleteChecked}
                   onClick={handleConfirmDeleteAccount}
-                  className="px-4 py-2 rounded-xl bg-status-danger text-white font-bold text-xs disabled:opacity-60"
+                  className="px-4 py-2 rounded-xl bg-status-danger text-surface-white font-bold text-xs disabled:opacity-50 transition-opacity"
                 >
                   {deletingAccount
                     ? "جاري حذف الحساب..."
@@ -391,6 +407,7 @@ export default function SecuritySettingsPage() {
                   disabled={deletingAccount}
                   onClick={() => {
                     setConfirmDeleteOpen(false);
+                    setConfirmDeleteChecked(false);
                     setDeleteError(null);
                   }}
                   className="px-4 py-2 rounded-xl bg-surface-snow text-dark-slate border border-border-hairline font-bold text-xs"

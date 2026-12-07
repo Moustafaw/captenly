@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCaptenly } from "@/context/CaptenlyContext";
 import { Icon } from "@/components/Icon";
 import { GuestAccountGateScreen } from "@/components/auth/GuestAccountGateScreen";
+import { ScreenEmptyState } from "@/components/editorial/ScreenStatePrimitives";
 import type { InstaPayReceipt, SessionLedger } from "@/types/captenly";
 
 export default function HistorySettingsPage() {
@@ -21,7 +22,15 @@ export default function HistorySettingsPage() {
   } | null>(null);
 
   if (!isAuthenticated) {
-    return (
+    const dashboardHref = activeStaffAssignment
+    ? "/dashboard/facility"
+    : currentPersona.role === "facility_manager"
+    ? "/dashboard/facility"
+    : currentPersona.role === "coach"
+    ? "/dashboard/coach"
+    : "/dashboard/athlete";
+
+  return (
       <GuestAccountGateScreen
         titleAr="أرشيف الإيصالات والاشتراكات"
         descriptionAr="سجّل دخولك لعرض إيصالات باقاتك وسجل مدفوعاتك."
@@ -49,6 +58,14 @@ export default function HistorySettingsPage() {
           minorAthletes.some((m) => m.id === l.athleteId)
       );
 
+  const dashboardHref = activeStaffAssignment
+    ? "/dashboard/facility"
+    : currentPersona.role === "facility_manager"
+    ? "/dashboard/facility"
+    : currentPersona.role === "coach"
+    ? "/dashboard/coach"
+    : "/dashboard/athlete";
+
   return (
     <div className="w-full max-w-4xl mx-auto px-4 md:px-6 pt-6 lg:pt-6 pb-12 flex flex-col gap-6" dir="rtl">
       {/* Breadcrumbs & Header */}
@@ -72,25 +89,26 @@ export default function HistorySettingsPage() {
       {/* Receipts List */}
       <div className="space-y-4">
         {visibleLedgers.length === 0 ? (
-          <div className="p-6 rounded-2xl bg-surface-card border border-border-hairline text-center space-y-3">
-            <p className="text-sm font-bold text-dark-slate">
-              لا توجد دفاتر حصص أو إيصالات مسجلة على حسابك بعد
-            </p>
-            <p className="text-xs text-text-muted">
-              شارك كود عضويتك مع الكابتن أو الأكاديمية لتفعيل باقتك وإصدار أرشيف الإيصالات تلقائياً.
-            </p>
-            <Link
-              href="/dashboard/ledger"
-              className="inline-block px-5 py-2.5 rounded-full bg-dark-slate text-electric-volt text-xs font-bold"
-            >
-              فتح دفتر الحصص وكود العضوية ←
-            </Link>
-          </div>
+          <ScreenEmptyState
+            icon="receipt_long"
+            titleAr="لا توجد دفاتر حصص أو إيصالات مسجلة على حسابك بعد"
+            descriptionAr="شارك كود عضويتك مع الكابتن أو الأكاديمية لتفعيل باقتك وإصدار أرشيف الإيصالات تلقائياً."
+            actionLabelAr="فتح دفتر الحصص وكود العضوية ←"
+            actionHref="/dashboard/ledger"
+          />
         ) : visibleLedgers.map((ledger) => {
           const hasReceipt = Boolean(ledger.receipts && ledger.receipts.length > 0);
           const receipt = hasReceipt ? ledger.receipts[0] : null;
 
-          return (
+          const dashboardHref = activeStaffAssignment
+    ? "/dashboard/facility"
+    : currentPersona.role === "facility_manager"
+    ? "/dashboard/facility"
+    : currentPersona.role === "coach"
+    ? "/dashboard/coach"
+    : "/dashboard/athlete";
+
+  return (
             <div
               key={ledger.id}
               className="p-5 rounded-2xl bg-surface-card border border-border-hairline shadow-card flex flex-col sm:flex-row sm:items-center justify-between gap-4"
@@ -135,8 +153,8 @@ export default function HistorySettingsPage() {
 
               <div className="flex items-center gap-2">
                 <Link
-                  href="/dashboard/athlete"
-                  className="px-4 py-2 rounded-xl bg-surface-container-low hover:bg-surface-container text-dark-slate text-micro-caption font-bold transition-colors"
+                  href={dashboardHref}
+                  className="px-4 py-2 rounded-xl bg-canvas-alabaster hover:bg-lime-tint text-on-surface border border-outline-variant text-micro-caption font-bold transition-colors"
                 >
                   استعراض الحصص
                 </Link>
@@ -144,7 +162,7 @@ export default function HistorySettingsPage() {
                   <button
                     type="button"
                     onClick={() => setSelectedReceipt({ ledger, receipt })}
-                    className="px-4 py-2 rounded-xl bg-dark-slate text-electric-volt text-micro-caption font-bold hover:bg-deep-carbon transition-colors"
+                    className="px-4 py-2 rounded-xl bg-primary hover:bg-tertiary text-on-primary text-micro-caption font-bold transition-colors cursor-pointer"
                   >
                     عرض الإيصال
                   </button>
@@ -217,7 +235,7 @@ export default function HistorySettingsPage() {
               <button
                 type="button"
                 onClick={() => setSelectedReceipt(null)}
-                className="px-5 py-2.5 rounded-full bg-dark-slate text-electric-volt text-xs font-bold hover:bg-deep-carbon transition-colors"
+                className="px-5 py-2.5 rounded-full bg-primary hover:bg-tertiary text-on-primary text-xs font-bold transition-colors cursor-pointer"
               >
                 إغلاق
               </button>

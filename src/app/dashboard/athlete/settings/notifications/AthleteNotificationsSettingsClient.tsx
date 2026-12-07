@@ -171,16 +171,16 @@ export default function NotificationSettingsPage() {
         className={`p-4 rounded-2xl border text-xs font-semibold leading-relaxed flex items-start gap-2.5 ${
           isLiveConfigured
             ? "bg-emerald-50 border-emerald-200 text-emerald-950"
-            : "bg-[#EAF4F8] border-[#1D6E7D]/25 text-[#0F172A]"
+            : "bg-lime-tint border-primary/25 text-on-surface"
         }`}
       >
         <Icon
           name={isLiveConfigured ? "verified" : "notifications_active"}
-          className={`text-[18px] shrink-0 mt-0.5 ${isLiveConfigured ? "text-emerald-700" : "text-[#1D6E7D]"}`}
+          className={`text-[18px] shrink-0 mt-0.5 ${isLiveConfigured ? "text-status-success" : "text-primary"}`}
         />
         <div className="space-y-1">
           {!isAutomatedWhatsappEnabled && (
-            <div className="font-extrabold text-[#1D6E7D]">
+            <div className="font-extrabold text-primary">
               إشعارات المنصة مفعّلة ✓ • إشعارات واتساب الآلية — ميزة مستقبلية مؤجلة
             </div>
           )}
@@ -242,7 +242,7 @@ export default function NotificationSettingsPage() {
                 type="button"
                 disabled={testBusy}
                 onClick={handleSendTest}
-                className="px-4 py-2 rounded-xl bg-[#1D6E7D] hover:bg-[#155460] disabled:opacity-60 text-white text-micro-caption font-bold transition-colors"
+                className="px-4 py-2 rounded-xl bg-primary hover:bg-tertiary disabled:opacity-60 text-on-primary text-micro-caption font-bold transition-colors"
               >
                 {testBusy ? "جاري الاختبار..." : "إرسال رسالة تجريبية"}
               </button>
@@ -366,15 +366,15 @@ export default function NotificationSettingsPage() {
           <button
             type="button"
             onClick={() => void loadWhatsAppStatusAndHistory()}
-            className="text-xs font-bold text-[#1D6E7D] hover:underline"
+            className="text-xs font-bold text-primary hover:underline"
           >
             {loadingHistory ? "جاري التحديث..." : "تحديث السجل ↻"}
           </button>
         </div>
 
         {dispatches.length === 0 ? (
-          <div className="rounded-xl bg-surface-snow border border-border-hairline p-4 text-xs text-text-muted text-center">
-            لا توجد رسائل مسجلة بعد — تصلك تنبيهات الحضور وقرب انتهاء الباقة مباشرة في <Link href="/notifications" className="text-[#1D6E7D] font-bold underline">مركز الإشعارات داخل المنصة</Link>.
+          <div className="rounded-xl bg-canvas-alabaster border border-outline-variant p-4 text-xs text-on-surface-variant text-center">
+            لا توجد رسائل مسجلة بعد — تصلك تنبيهات الحضور وقرب انتهاء الباقة مباشرة في <Link href="/notifications" className="text-primary font-bold underline">مركز الإشعارات داخل المنصة</Link>.
           </div>
         ) : (
           <div className="flex flex-col gap-2.5">
