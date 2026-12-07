@@ -11,6 +11,7 @@ import { CaptenlyGoogleMap } from "@/components/maps/CaptenlyGoogleMap";
 import { ContactChannelsBar } from "@/components/editorial/ContactChannelsBar";
 import { GuestFloatingAuthBar } from "@/components/auth/GuestFloatingAuthBar";
 import { ShareButton } from "@/components/editorial/ShareButton";
+import { ScreenErrorBanner } from "@/components/editorial/ScreenStatePrimitives";
 import { cleanPublicAddressAr } from "@/lib/maps";
 
 export default function Desktop22() {
@@ -42,13 +43,19 @@ export default function Desktop22() {
   );
 
   const [gplaceLoading, setGplaceLoading] = useState(false);
+  const [gplaceError, setGplaceError] = useState(false);
+  const [gplaceRetryNonce, setGplaceRetryNonce] = useState(0);
 
   useEffect(() => {
     if (facility || !slug || (!slug.startsWith("gplace-") && !slug.startsWith("osm-"))) return;
     let cancelled = false;
     setGplaceLoading(true);
+    setGplaceError(false);
     fetch(`/api/places/search?placeId=${encodeURIComponent(slug)}`)
-      .then((res) => (res.ok ? res.json() : null))
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
       .then((data) => {
         if (cancelled) return;
         const places = Array.isArray(data?.places) ? data.places : [];
@@ -56,14 +63,16 @@ export default function Desktop22() {
           mergeExternalPlacesFacilities(places);
         }
       })
-      .catch(() => undefined)
+      .catch(() => {
+        if (!cancelled) setGplaceError(true);
+      })
       .finally(() => {
         if (!cancelled) setGplaceLoading(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [facility, slug, mergeExternalPlacesFacilities]);
+  }, [facility, slug, mergeExternalPlacesFacilities, gplaceRetryNonce]);
 
   const [activeTab, setActiveTab] = useState<"packages" | "specs" | "coaches" | "safety">("packages");
   const [selectedLocIndex, setSelectedLocIndex] = useState(0);
@@ -81,15 +90,25 @@ export default function Desktop22() {
           <h1 className="font-section-title text-[#0F172A]">
             {gplaceLoading || placesHydrating ? "جاري تحميل بيانات المنشأة..." : "لم نجد هذه المنشأة"}
           </h1>
-          <p className="text-xs text-[#64748B] leading-relaxed">
+          <p className="text-xs text-on-surface-variant leading-relaxed">
             {gplaceLoading || placesHydrating
               ? "يتم جلب تفاصيل المسبح من خرائط Google وقاعدة كابتنلي الآن."
-              : "قد يكون الرابط قديماً أو لم يتم تفعيل المنشأة في نطاق البحث الحالي بعد."}
+              : gplaceError
+                ? "تعذر جلب تفاصيل هذا المكان حالياً من دليل الخرائط."
+                : "قد يكون الرابط قديماً أو لم يتم تفعيل المنشأة في نطاق البحث الحالي بعد."}
           </p>
+          {gplaceError && !gplaceLoading && (
+            <div className="w-full text-right">
+              <ScreenErrorBanner
+                messageAr="تعذر تحميل بيانات المكان. جرّب تاني"
+                onRetry={() => setGplaceRetryNonce((n) => n + 1)}
+              />
+            </div>
+          )}
           {!gplaceLoading && !placesHydrating && (
             <Link
               href="/explore"
-              className="px-5 py-2.5 rounded-full bg-[#1D6E7D] hover:bg-[#155460] text-white text-xs font-bold transition-colors"
+              className="px-5 py-2.5 rounded-full bg-primary hover:bg-tertiary text-on-primary text-xs font-bold transition-colors"
             >
               تصفح المسابح القريبة منك ←
             </Link>
