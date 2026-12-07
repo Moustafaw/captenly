@@ -21,7 +21,7 @@ export function resolveFacilityImage(heroImage?: string): string {
 
 export interface FacilityImageOrFallbackProps {
   facility: Pick<Facility, "nameAr" | "heroImage"> &
-    Partial<Pick<Facility, "city" | "governorate" | "sportSector">>;
+    Partial<Pick<Facility, "city" | "governorate" | "sportSector" | "supplyStatus">>;
   className?: string;
   imgClassName?: string;
   compact?: boolean;
@@ -29,7 +29,7 @@ export interface FacilityImageOrFallbackProps {
 
 /**
  * Displays a facility's uploaded photo (Priority 1), external public-directory
- * photo or club logo cleanly fitted (Priority 2), or an architectural pool
+ * photo or club logo cleanly fitted (Priority 2), or a clean Aqua-Tint pool
  * placeholder card when no valid image exists (Priority 3).
  */
 export function FacilityImageOrFallback({
@@ -70,36 +70,32 @@ export function FacilityImageOrFallback({
 
   if (!src || failed) {
     const locationLabel = [facility.city, facility.governorate].filter(Boolean).join(" • ");
+    const isUnclaimed = facility.supplyStatus === "seeded_unclaimed";
     return (
       <div
-        className={`relative overflow-hidden bg-gradient-to-br from-[#0B1726] via-[#12293D] to-[#173B4F] flex flex-col items-center justify-center text-center select-none ${className}`}
+        className={`relative overflow-hidden bg-lime-tint flex flex-col items-center justify-center text-center select-none ${className}`}
         aria-label={facility.nameAr}
       >
-        <div
-          className="pointer-events-none absolute inset-0 opacity-15"
-          style={{
-            backgroundImage:
-              "repeating-linear-gradient(135deg, transparent 0px, transparent 14px, rgba(163, 255, 0, 0.22) 14px, rgba(163, 255, 0, 0.22) 15px)",
-          }}
-        />
         {compact ? (
-          <div className="relative z-10 flex flex-col items-center justify-center gap-0.5 px-1.5 text-white/85">
-            <Icon name="pool" className="text-lg text-[#a3ff00]" />
-            <span className="text-[9px] font-bold leading-tight text-white/75 line-clamp-1">
-              دليل عام
+          <div className="relative z-10 flex flex-col items-center justify-center gap-0.5 px-1.5 text-primary">
+            <Icon name="pool" className="text-lg" />
+            <span className="text-[9px] font-bold leading-tight text-on-surface-variant line-clamp-1">
+              {isUnclaimed ? "دليل عام" : "بدون صورة"}
             </span>
           </div>
         ) : (
           <div className="relative z-10 flex flex-col items-center justify-center gap-1.5 px-4 max-w-xs">
-            <div className="w-10 h-10 rounded-full bg-white/10 border border-white/15 backdrop-blur-sm flex items-center justify-center text-[#a3ff00]">
-              <Icon name="pool" className="text-[20px]" />
+            <div className="w-11 h-11 rounded-full bg-surface-card border border-outline-variant flex items-center justify-center text-primary">
+              <Icon name="pool" className="text-[22px]" />
             </div>
-            <span className="text-[11px] font-extrabold text-white tracking-tight">
-              مدرج من الدليل العام
+            <span className="font-badge-label text-[11px] font-bold text-on-surface">
+              {isUnclaimed ? "مدرج من الدليل العام" : "لم تُرفع صورة للمسبح بعد"}
             </span>
-            <span className="text-[10px] font-medium text-white/65">
-              بدون صور مرفوعة بعد{locationLabel ? ` • ${locationLabel}` : ""}
-            </span>
+            {locationLabel ? (
+              <span className="font-micro-caption text-on-surface-variant line-clamp-1">
+                {locationLabel}
+              </span>
+            ) : null}
           </div>
         )}
       </div>
@@ -109,12 +105,12 @@ export function FacilityImageOrFallback({
   if (renderAsLogo) {
     return (
       <div
-        className={`relative overflow-hidden bg-gradient-to-br from-[#0B1726] via-[#132B3E] to-[#193A4E] flex items-center justify-center ${
+        className={`relative overflow-hidden bg-lime-tint flex items-center justify-center ${
           compact ? "p-1.5" : "p-4"
         } ${className}`}
       >
         <div
-          className={`w-full h-full flex items-center justify-center bg-white/95 shadow-sm border border-white/25 ${
+          className={`w-full h-full flex items-center justify-center bg-surface-card shadow-sm border border-border-hairline ${
             compact ? "rounded-lg p-1" : "rounded-2xl max-w-[140px] max-h-[120px] p-2.5"
           }`}
         >
@@ -131,7 +127,7 @@ export function FacilityImageOrFallback({
           />
         </div>
         {!compact && (
-          <span className="absolute bottom-2.5 left-2.5 px-2 py-0.5 rounded-full bg-black/55 text-white/90 text-[9px] font-bold backdrop-blur-sm">
+          <span className="absolute bottom-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-surface-card/90 border border-border-hairline text-on-surface text-[10px] font-bold">
             شعار المكان
           </span>
         )}
@@ -140,7 +136,7 @@ export function FacilityImageOrFallback({
   }
 
   return (
-    <div className={`relative overflow-hidden bg-surface-container ${className}`}>
+    <div className={`relative overflow-hidden bg-surface-container-low ${className}`}>
       <CaptenlyImage
         ref={imgRef}
         src={src}

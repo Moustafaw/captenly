@@ -34,10 +34,14 @@ export function FacilityCard({ facility, onSelectCompareFeedback }: FacilityCard
   const fav = isFavorite(facility.id);
   const inCompare = compareFacilityIds.includes(facility.id);
   const isUnclaimed = facility.supplyStatus === "seeded_unclaimed";
+  const isVerified = facility.supplyStatus === "verified_active";
   const bookablePackages = getFacilityBookablePackages(facility);
   const basePackage = bookablePackages[0];
   const startingPrice = getFacilityStartingPriceEgp(facility);
   const monthlyPrice = startingPrice > 0 ? startingPrice : null;
+
+  const cityLabel = cleanPublicAddressAr(facility.city);
+  const districtLabel = cleanPublicAddressAr(facility.district);
 
   const handleCompareClick = () => {
     const res = toggleCompareFacility(facility.id);
@@ -84,10 +88,91 @@ export function FacilityCard({ facility, onSelectCompareFeedback }: FacilityCard
     window.open(`https://wa.me/?text=${encodeURIComponent(shareText)}`, "_blank", "noopener,noreferrer");
   };
 
+  // G05 Card 1C: Public directory (seeded_unclaimed) — distinct surface, no direct contact buttons
+  if (isUnclaimed) {
+    return (
+      <article className="bg-surface-container-low border border-outline-variant rounded-xl p-4 flex flex-col justify-between gap-4 h-full hover:border-primary/35 transition-colors">
+        <div className="flex flex-col gap-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-card border border-outline-variant text-on-surface-variant font-badge-label text-[11px]">
+              <Icon name="public" className="text-[13px]" />
+              <span>مدرج من الدليل العام</span>
+            </span>
+
+            <div className="flex items-center gap-1.5">
+              {facility.rating > 0 && (
+                <span className="inline-flex items-center gap-1 font-badge-label text-on-surface tabular-nums">
+                  <Icon name="star" className="text-[14px] text-status-warning" />
+                  <span>
+                    {facility.rating}
+                    {facility.reviewsCount > 0 ? ` (${facility.reviewsCount})` : ""}
+                  </span>
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => toggleFavorite(facility.id)}
+                aria-label={fav ? "إزالة من المفضلة" : "حفظ المنشأة في المفضلة"}
+                className={`w-8 h-8 rounded-full border flex items-center justify-center transition-colors ${
+                  fav
+                    ? "bg-primary border-primary text-on-primary"
+                    : "bg-surface-card border-outline-variant text-on-surface-variant hover:text-primary"
+                }`}
+              >
+                <Icon name={fav ? "bookmark" : "bookmark_border"} className="text-[15px]" />
+              </button>
+            </div>
+          </div>
+
+          <Link href={`/academy/${facility.slug}`} className="hover:text-primary transition-colors">
+            <h3 className="font-card-title text-card-title text-on-surface leading-snug">
+              {facility.nameAr}
+            </h3>
+          </Link>
+
+          <p className="font-body-compact text-on-surface-variant flex items-center gap-1">
+            <Icon name="location_on" className="text-[15px] text-primary shrink-0" />
+            <span className="truncate">
+              {districtLabel ? `${districtLabel} · ${cityLabel}` : cityLabel}
+            </span>
+          </p>
+
+          <p className="font-body-compact text-on-surface-variant line-clamp-2">
+            بيانات من الدليل العام لمساعدتك في معرفة الموقع. لم تُسجّل المنشأة باقاتها على المنصة بعد.
+          </p>
+        </div>
+
+        <footer className="pt-3 border-t border-outline-variant flex items-center gap-2">
+          <Link
+            href={`/academy/${facility.slug}`}
+            className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-full bg-surface-card border border-outline-variant text-primary hover:bg-lime-tint font-badge-label transition-colors"
+          >
+            <span>عرض الموقع والتفاصيل</span>
+            <Icon name="chevron_left" className="text-[15px]" />
+          </Link>
+          <button
+            type="button"
+            onClick={handleCompareClick}
+            aria-label="إضافة للمقارنة"
+            title={inCompare ? "مضاف للمقارنة" : "أضف للمقارنة الجانبية"}
+            className={`w-9 h-9 rounded-full border flex items-center justify-center transition-colors shrink-0 ${
+              inCompare
+                ? "bg-primary border-primary text-on-primary"
+                : "bg-surface-card border-outline-variant text-on-surface-variant hover:text-primary"
+            }`}
+          >
+            <Icon name="compare_arrows" className="text-[16px]" />
+          </button>
+        </footer>
+      </article>
+    );
+  }
+
+  // G05 Card 1A (verified_active) & 1B (registered unverified)
   return (
-    <article className="bg-white rounded-[20px] overflow-hidden shadow-[0_4px_20px_rgba(15,23,42,0.04)] flex flex-col justify-between group hover:shadow-[0_12px_32px_rgba(29,110,125,0.1)] transition-all border border-[#0F172A]/6">
+    <article className="bg-surface-card border border-border-hairline rounded-xl overflow-hidden flex flex-col justify-between h-full group hover:border-primary/35 shadow-[0_4px_20px_rgba(15,23,42,0.04)] transition-all">
       <div>
-        <div className="relative w-full h-52 overflow-hidden bg-[#EAF4F8]">
+        <div className="relative w-full h-44 overflow-hidden bg-lime-tint">
           <Link href={`/academy/${facility.slug}`} className="block w-full h-full">
             <FacilityImageOrFallback
               facility={facility}
@@ -96,39 +181,37 @@ export function FacilityCard({ facility, onSelectCompareFeedback }: FacilityCard
             />
           </Link>
 
-          {/* شارة التوثيق الرسمية عند الاعتماد فقط + تمييز الحساب المسجّل والأكاديميات متعددة المواقع */}
-          {facility.supplyStatus === "verified_active" ? (
-            <div className="absolute top-3 right-3 flex flex-wrap gap-1.5">
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/95 backdrop-blur-sm text-[#1D6E7D] font-badge-label text-[11px] font-bold shadow-sm border border-[#1D6E7D]/10">
+          {/* Honest OQ-008 verification status badge */}
+          <div className="absolute top-3 right-3 flex flex-wrap gap-1.5">
+            {isVerified ? (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-card/95 text-primary font-badge-label text-[11px] shadow-sm border border-primary/15">
                 <Icon name="verified" className="text-[14px]" />
                 <span>منشأة موثقة رسمياً</span>
               </span>
-            </div>
-          ) : !isUnclaimed ? (
-            <div className="absolute top-3 right-3 flex flex-wrap gap-1.5">
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/95 backdrop-blur-sm text-[#475569] border border-[#CBD5E1] font-badge-label text-[11px] font-bold shadow-sm">
-                <Icon name="schedule" className="text-[13px] text-[#64748B]" />
+            ) : (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-card/95 text-on-surface-variant border border-outline-variant font-badge-label text-[11px] shadow-sm">
+                <Icon name="schedule" className="text-[13px] text-outline" />
                 <span>
                   {facility.locations && facility.locations.length > 1
                     ? `أكاديمية (${facility.locations.length} مواقع) — بانتظار التوثيق`
                     : "حساب مسجّل — بانتظار التوثيق"}
                 </span>
               </span>
-            </div>
-          ) : null}
+            )}
+          </div>
 
           <div className="absolute top-3 left-3 flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => toggleFavorite(facility.id)}
               aria-label={fav ? "إزالة من المفضلة" : "حفظ المنشأة في المفضلة"}
-              className={`w-8 h-8 rounded-full backdrop-blur flex items-center justify-center transition-colors shadow-sm ${
+              className={`w-8 h-8 rounded-full border flex items-center justify-center transition-colors shadow-sm ${
                 fav
-                  ? "bg-[#1D6E7D] text-white"
-                  : "bg-white/90 text-[#0F172A] hover:text-[#1D6E7D]"
+                  ? "bg-primary border-primary text-on-primary"
+                  : "bg-surface-card/95 border-border-hairline text-on-surface hover:text-primary"
               }`}
             >
-              <Icon name={fav ? "bookmark" : "bookmark_border"} className="text-[17px]" />
+              <Icon name={fav ? "bookmark" : "bookmark_border"} className="text-[16px]" />
             </button>
 
             <button
@@ -136,24 +219,24 @@ export function FacilityCard({ facility, onSelectCompareFeedback }: FacilityCard
               onClick={handleCompareClick}
               aria-label="إضافة للمقارنة"
               title={inCompare ? "مضاف للمقارنة" : "أضف للمقارنة الجانبية"}
-              className={`w-8 h-8 rounded-full backdrop-blur flex items-center justify-center transition-colors shadow-sm ${
+              className={`w-8 h-8 rounded-full border flex items-center justify-center transition-colors shadow-sm ${
                 inCompare
-                  ? "bg-[#1D6E7D] text-white"
-                  : "bg-white/90 text-[#0F172A] hover:bg-[#1D6E7D] hover:text-white"
+                  ? "bg-primary border-primary text-on-primary"
+                  : "bg-surface-card/95 border-border-hairline text-on-surface hover:text-primary"
               }`}
             >
-              <Icon name="compare_arrows" className="text-[16px]" />
+              <Icon name="compare_arrows" className="text-[15px]" />
             </button>
           </div>
 
-          <div className="absolute bottom-3 right-3 flex items-center gap-1.5">
+          <div className="absolute bottom-2.5 right-2.5 flex items-center gap-1.5">
             {facility.poolSpecs?.isHeatedWinter && (
-              <span className="px-2.5 py-0.5 rounded-full bg-[#0F172A]/75 backdrop-blur-md text-white font-micro-caption text-[10px] font-bold">
+              <span className="px-2.5 py-0.5 rounded-full bg-dark-slate/80 text-on-primary font-micro-caption text-[10px] font-bold">
                 مسبح مدفأ شتاءً
               </span>
             )}
             {facility.poolSpecs?.hasLadiesOnlySlots || facility.gymSpecs?.hasLadiesOnlySlots ? (
-              <span className="px-2.5 py-0.5 rounded-full bg-[#EAF4F8]/95 backdrop-blur-md text-[#1D6E7D] font-micro-caption text-[10px] font-bold">
+              <span className="px-2.5 py-0.5 rounded-full bg-lime-tint text-primary font-micro-caption text-[10px] font-bold border border-primary/15">
                 مواعيد للسيدات
               </span>
             ) : null}
@@ -161,117 +244,89 @@ export function FacilityCard({ facility, onSelectCompareFeedback }: FacilityCard
         </div>
 
         <div className="p-4 flex flex-col gap-2">
-          <div className="flex items-center justify-between text-[#64748B] font-micro-caption text-micro-caption">
-            <span className="font-bold text-[#0F172A]">
-              {cleanPublicAddressAr(facility.city)}
-              {cleanPublicAddressAr(facility.district)
-                ? ` • ${cleanPublicAddressAr(facility.district)}`
-                : ""}
-              {facility.locations && facility.locations.length > 1
-                ? ` • +${facility.locations.length - 1} مواقع`
-                : ""}
-            </span>
-            {facility.rating > 0 ? (
-              <span className="flex items-center gap-1 text-status-warning font-bold">
+          <div className="flex items-start justify-between gap-2">
+            <Link href={`/academy/${facility.slug}`} className="group-hover:text-primary transition-colors min-w-0">
+              <h3 className="font-card-title text-card-title text-on-surface leading-snug line-clamp-1">
+                {facility.nameAr}
+              </h3>
+            </Link>
+            {facility.rating > 0 && (
+              <span className="inline-flex items-center gap-1 text-status-warning font-badge-label text-[11px] shrink-0">
                 <Icon name="star" className="text-[14px]" />
-                {facility.rating} {facility.reviewsCount > 0 ? `(${facility.reviewsCount})` : ""}
+                {facility.rating}
               </span>
-            ) : null}
+            )}
           </div>
 
-          <Link href={`/academy/${facility.slug}`} className="group-hover:text-[#1D6E7D] transition-colors">
-            <h3 className="font-card-title text-card-title text-[#0F172A] leading-snug">
-              {facility.nameAr}
-            </h3>
-          </Link>
-
-          <p className="font-body-compact text-body-compact text-[#64748B] line-clamp-2">
-            {cleanPublicAddressAr(
-              facility.publicDescriptionAr || facility.scheduleSummaryAr || facility.addressAr
-            )}
+          <p className="font-body-compact text-on-surface-variant flex items-center gap-1">
+            <Icon name="location_on" className="text-[15px] text-primary shrink-0" />
+            <span className="truncate">
+              {cityLabel}
+              {districtLabel ? ` · ${districtLabel}` : ""}
+              {facility.locations && facility.locations.length > 1
+                ? ` · +${facility.locations.length - 1} مواقع`
+                : ""}
+            </span>
           </p>
 
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1">
-            {facility.specialtiesAr.slice(0, 3).map((spec, idx) => (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {facility.specialtiesAr.slice(0, 3).map((spec) => (
               <span
                 key={spec}
-                className="text-[#1D6E7D] font-bold text-[11px] flex items-center gap-1.5"
+                className="px-2 py-0.5 rounded-full bg-lime-tint text-primary font-micro-caption font-bold"
               >
-                {idx > 0 && <span className="text-[#CBD5E1]">•</span>}
-                <span>{spec}</span>
+                {spec}
               </span>
             ))}
           </div>
-        </div>
-      </div>
 
-      <div className="px-4 pb-4 flex flex-col gap-2.5">
-        <div className="bg-[#F7F9FA] border border-[#0F172A]/5 p-3 rounded-xl flex items-center justify-between gap-2">
-          {!isUnclaimed ? (
-            <div className="flex flex-col">
-              <span className="font-micro-caption text-[11px] text-[#64748B]">
-                الاشتراك الشهري الموثق
+          <div className="flex items-baseline justify-between pt-2 mt-1 border-t border-border-hairline">
+            {monthlyPrice ? (
+              <>
+                <span className="font-price-tag text-primary tabular-nums">
+                  {monthlyPrice.toLocaleString("en-US")} ج.م
+                </span>
+                <span className="font-micro-caption text-on-surface-variant tabular-nums">
+                  {basePackage ? `باقة ${basePackage.sessionsCount} حصة` : "الاشتراك الشهري الموثق"}
+                </span>
+              </>
+            ) : (
+              <span className="font-badge-label text-on-surface-variant">
+                الأسعار والمواعيد داخل الصفحة
               </span>
-              <div className="flex items-baseline gap-1">
-                {monthlyPrice ? (
-                  <>
-                    <span className="font-price-tag text-price-tag text-[#1D6E7D]">
-                      {monthlyPrice.toLocaleString("en-US")}
-                    </span>
-                    <span className="font-badge-label text-[11px] text-[#1D6E7D]">
-                      ج.م {basePackage ? `/ ${basePackage.sessionsCount} حصة` : ""}
-                    </span>
-                  </>
-                ) : (
-                  <span className="font-badge-label text-xs text-[#64748B]">
-                    الأسعار والمواعيد داخل الصفحة
-                  </span>
-                )}
-              </div>
-            </div>
-          ) : (
-            <div className="flex flex-col">
-              <span className="font-micro-caption text-[11px] text-[#64748B]">
-                دليل المواقع والسباحة
-              </span>
-              <span className="font-badge-label text-xs text-[#0F172A]">
-                {cleanPublicAddressAr(facility.district) || cleanPublicAddressAr(facility.city)}
-                {cleanPublicAddressAr(facility.district) ? ` • ${cleanPublicAddressAr(facility.city)}` : ""}
-              </span>
-            </div>
-          )}
-
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={handleShareWhatsapp}
-              title="مشاركة الصفحة"
-              aria-label="مشاركة الصفحة"
-              className="w-9 h-9 rounded-full bg-white border border-[#0F172A]/8 hover:bg-[#EAF4F8] text-[#0F172A] hover:text-[#1D6E7D] flex items-center justify-center transition-colors shadow-xs"
-            >
-              <Icon name={shareCopied ? "check" : "share"} className="text-[16px]" />
-            </button>
-            <ContactChannelsBar
-              supplyStatus={facility.supplyStatus}
-              whatsappNumber={facility.whatsappNumber}
-              facebookUrl={facility.facebookUrl}
-              instagramUrl={facility.instagramUrl}
-              onWhatsappClick={handleWhatsappLead}
-              compact
-            />
+            )}
           </div>
         </div>
+      </div>
 
-        <div className="flex items-center justify-between gap-2 pt-0.5 flex-wrap">
+      <footer className="px-4 pb-4 flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex items-center gap-1.5 flex-1 min-w-0">
           <Link
             href={`/academy/${facility.slug}`}
-            className="text-[#1D6E7D] font-badge-label text-[12px] font-bold hover:underline flex items-center gap-1.5"
+            className="px-3.5 py-2 rounded-full bg-primary hover:bg-tertiary text-on-primary font-badge-label text-[12px] transition-colors shrink-0"
           >
-            <span>{isUnclaimed ? "عرض الموقع والتفاصيل" : "تفاصيل الباقات والمواعيد"}</span>
-            <Icon name="arrow_back" className="text-[14px]" />
+            التفاصيل
           </Link>
+          <ContactChannelsBar
+            supplyStatus={facility.supplyStatus}
+            whatsappNumber={facility.whatsappNumber}
+            facebookUrl={facility.facebookUrl}
+            instagramUrl={facility.instagramUrl}
+            onWhatsappClick={handleWhatsappLead}
+            compact
+          />
         </div>
-      </div>
+
+        <button
+          type="button"
+          onClick={handleShareWhatsapp}
+          title="مشاركة الصفحة"
+          aria-label="مشاركة الصفحة"
+          className="w-8 h-8 rounded-full bg-surface-card border border-outline-variant hover:bg-lime-tint text-on-surface-variant hover:text-primary flex items-center justify-center transition-colors shrink-0"
+        >
+          <Icon name={shareCopied ? "check" : "share"} className="text-[15px]" />
+        </button>
+      </footer>
     </article>
   );
 }

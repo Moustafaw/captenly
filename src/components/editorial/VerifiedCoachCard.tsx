@@ -12,8 +12,11 @@ interface VerifiedCoachCardProps {
 }
 
 export function VerifiedCoachCard({ coach }: VerifiedCoachCardProps) {
-  const { createStructuredWhatsappLead, currentPersona, minorAthletes, isFavorite, toggleFavorite } = useCaptenly();
+  const { createStructuredWhatsappLead, currentPersona, minorAthletes, isFavorite, toggleFavorite } =
+    useCaptenly();
   const fav = isFavorite(coach.id);
+
+  const hasVerifiedBadges = Boolean(coach.isVerifiedCoach && coach.badges.length > 0);
 
   const handleWhatsappLead = () => {
     const { whatsappUrl } = createStructuredWhatsappLead({
@@ -33,95 +36,104 @@ export function VerifiedCoachCard({ coach }: VerifiedCoachCardProps) {
   };
 
   return (
-    <div className="bg-white rounded-[20px] p-4 shadow-[0_4px_20px_rgba(15,23,42,0.04)] flex flex-col justify-between hover:shadow-[0_12px_32px_rgba(29,110,125,0.1)] transition-all border border-[#0F172A]/6">
-      <div className="flex flex-col items-center text-center gap-2.5">
-        <div className="relative w-full flex justify-center">
-          <Link href={`/c/${coach.slug}`} className="relative">
-            {coach.avatarUrl ? (
-              <CaptenlyImage
-                width={80}
-                height={80}
-                className="w-20 h-20 rounded-full object-cover ring-2 ring-[#EAF4F8] bg-[#F7F9FA]"
-                alt={coach.fullNameAr}
-                src={coach.avatarUrl}
-              />
-            ) : (
-              <div className="w-20 h-20 rounded-full bg-[#1D6E7D] text-white flex items-center justify-center font-extrabold text-xl shadow-inner">
-                {coach.fullNameAr.slice(0, 2)}
-              </div>
-            )}
-            {coach.isVerifiedCoach && (
-              <span
-                title="كابتن موثق بالشارات الرسمية"
-                className="absolute bottom-0 right-0 w-6 h-6 rounded-full bg-[#1D6E7D] text-white flex items-center justify-center text-[12px] shadow-sm font-bold border-2 border-white"
-              >
-                ✓
-              </span>
-            )}
-          </Link>
+    <article className="bg-surface-card border border-border-hairline rounded-xl p-4 shadow-[0_4px_20px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-3 h-full hover:border-primary/35 transition-all">
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-3 min-w-0">
+            <Link href={`/c/${coach.slug}`} className="relative shrink-0">
+              {coach.avatarUrl ? (
+                <CaptenlyImage
+                  width={56}
+                  height={56}
+                  className="w-14 h-14 rounded-full object-cover border border-outline-variant bg-surface-container-low"
+                  alt={coach.fullNameAr}
+                  src={coach.avatarUrl}
+                />
+              ) : (
+                <div className="w-14 h-14 rounded-full bg-primary text-on-primary flex items-center justify-center font-bold text-lg">
+                  {coach.fullNameAr.slice(0, 2)}
+                </div>
+              )}
+              {hasVerifiedBadges && (
+                <span
+                  title="كابتن موثق بالشارات الرسمية"
+                  className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-primary text-on-primary flex items-center justify-center text-[11px] font-bold border-2 border-surface-card"
+                >
+                  ✓
+                </span>
+              )}
+            </Link>
+
+            <div className="min-w-0">
+              <Link href={`/c/${coach.slug}`} className="hover:text-primary transition-colors">
+                <h3 className="font-card-title-sm text-on-surface truncate">{coach.fullNameAr}</h3>
+              </Link>
+              {coach.titleAr && (
+                <p className="font-micro-caption text-on-surface-variant truncate">{coach.titleAr}</p>
+              )}
+              <p className="font-mono text-[11px] text-primary font-bold tabular-nums mt-0.5">
+                {coach.SingleCoachId}
+              </p>
+            </div>
+          </div>
 
           <button
             type="button"
             onClick={() => toggleFavorite(coach.id)}
-            aria-label="حفظ الكابتن"
-            className={`absolute top-0 left-0 w-8 h-8 rounded-full flex items-center justify-center transition-colors ${
+            aria-label={fav ? "إزالة الكابتن من المفضلة" : "حفظ الكابتن"}
+            className={`w-8 h-8 rounded-full border flex items-center justify-center transition-colors shrink-0 ${
               fav
-                ? "bg-[#1D6E7D] text-white"
-                : "bg-[#F7F9FA] text-[#64748B] hover:text-[#1D6E7D]"
+                ? "bg-primary border-primary text-on-primary"
+                : "bg-surface-card border-outline-variant text-on-surface-variant hover:text-primary"
             }`}
           >
-            <Icon name={fav ? "bookmark" : "bookmark_border"} className="text-[16px]" />
+            <Icon name={fav ? "bookmark" : "bookmark_border"} className="text-[15px]" />
           </button>
         </div>
 
-        <div className="flex flex-col">
-          <Link href={`/c/${coach.slug}`} className="hover:text-[#1D6E7D] transition-colors">
-            <h3 className="font-card-title-sm text-card-title-sm text-[#0F172A]">{coach.fullNameAr}</h3>
-          </Link>
-          {coach.titleAr && (
-            <span className="font-micro-caption text-micro-caption text-[#64748B]">{coach.titleAr}</span>
-          )}
-          <span className="font-mono text-[10px] text-[#1D6E7D] font-bold mt-0.5">{coach.SingleCoachId}</span>
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap justify-center">
-          {coach.isVerifiedCoach ? (
-            <span className="text-[#1D6E7D] bg-[#EAF4F8] px-2.5 py-0.5 rounded-full font-micro-caption text-[11px] font-bold inline-flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {hasVerifiedBadges ? (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-lime-tint text-primary font-badge-label text-[11px]">
               <Icon name="verified" className="text-[13px]" />
-              <span>موثق رسمياً ({coach.badges.length})</span>
+              <span>كابتن موثق رسمياً ({coach.badges.length} شارات)</span>
             </span>
           ) : (
-            <span className="text-[#64748B] bg-[#F7F9FA] px-2.5 py-0.5 rounded-full font-micro-caption text-[11px] font-bold inline-flex items-center gap-1">
-              <Icon name="person" className="text-[13px] text-[#0F172A]" />
-              <span>كابتن مسجل على كابتنلي</span>
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container-low text-on-surface-variant border border-border-hairline font-badge-label text-[11px]">
+              <Icon name="person" className="text-[13px] text-on-surface" />
+              <span>كابتن مسجّل — بانتظار التوثيق</span>
+            </span>
+          )}
+          {coach.specialties[0]?.nameAr && (
+            <span className="px-2.5 py-1 rounded-full bg-lime-tint/70 text-on-surface font-micro-caption font-bold">
+              {coach.specialties[0].nameAr}
             </span>
           )}
           {coach.rating > 0 && (
-            <span className="font-badge-label text-badge-label text-status-warning flex items-center gap-0.5">
-              <Icon name="star" className="text-[14px]" />
+            <span className="inline-flex items-center gap-0.5 font-badge-label text-status-warning text-[11px]">
+              <Icon name="star" className="text-[13px]" />
               {coach.rating}
             </span>
           )}
         </div>
 
         {coach.bioAr && (
-          <p className="font-body-compact text-body-compact text-[#64748B] text-center line-clamp-2">
-            {coach.bioAr}
-          </p>
+          <p className="font-body-compact text-on-surface-variant line-clamp-2">{coach.bioAr}</p>
         )}
 
-        <div className="w-full rounded-xl bg-[#F7F9FA] border border-[#0F172A]/5 px-3 py-2 flex items-center justify-between text-[12px]">
-          <span className="text-[#64748B]">باقة 8 حصص</span>
-          <span className="font-bold text-[#1D6E7D]">
-            {coach.privatePackage8Egp > 0 ? `${coach.privatePackage8Egp} ج.م` : "بالتواصل المباشر"}
+        <div className="flex items-baseline justify-between pt-2 border-t border-border-hairline">
+          <span className="font-micro-caption text-on-surface-variant">باقة 8 حصص</span>
+          <span className="font-price-tag text-primary tabular-nums text-[15px]">
+            {coach.privatePackage8Egp > 0
+              ? `${coach.privatePackage8Egp.toLocaleString("en-US")} ج.م`
+              : "بالتواصل المباشر"}
           </span>
         </div>
       </div>
 
-      <div className="pt-4 mt-3 flex flex-wrap items-center gap-2">
+      <footer className="pt-2 border-t border-border-hairline flex flex-wrap items-center gap-2">
         <Link
           href={`/c/${coach.slug}`}
-          className="flex-1 min-w-[96px] py-2 rounded-full bg-[#EAF4F8] hover:bg-[#1D6E7D] text-[#1D6E7D] hover:text-white font-badge-label text-[12px] font-bold transition-colors text-center"
+          className="flex-1 min-w-[100px] py-2 px-3 rounded-full bg-primary hover:bg-tertiary text-on-primary font-badge-label text-[12px] transition-colors text-center"
         >
           الملف والشارات
         </Link>
@@ -136,7 +148,7 @@ export function VerifiedCoachCard({ coach }: VerifiedCoachCardProps) {
             fullWidthPrimary
           />
         </div>
-      </div>
-    </div>
+      </footer>
+    </article>
   );
 }
