@@ -8,6 +8,10 @@ import { useCaptenly } from "@/context/CaptenlyContext";
 import { FacilityCard, FacilityImageOrFallback } from "@/components/editorial/FacilityCard";
 import { VerifiedCoachCard } from "@/components/editorial/VerifiedCoachCard";
 import { DemandRadarFallback } from "@/components/editorial/DemandRadarFallback";
+import {
+  ScreenErrorBanner,
+  ScreenLoadingSkeleton,
+} from "@/components/editorial/ScreenStatePrimitives";
 import { CaptenlyGoogleMap } from "@/components/maps/CaptenlyGoogleMap";
 import {
   EGYPT_CITY_PRESETS,
@@ -43,6 +47,8 @@ function Phone6Inner() {
   const [toast, setToast] = useState<string | null>(null);
   const [googlePlacesResults, setGooglePlacesResults] = useState<Facility[]>([]);
   const [placesLoading, setPlacesLoading] = useState(false);
+  const [placesError, setPlacesError] = useState(false);
+  const [placesRetryNonce, setPlacesRetryNonce] = useState(0);
 
   useEffect(() => {
     const q = searchParams?.get("q");
@@ -76,6 +82,7 @@ function Phone6Inner() {
 
     let cancelled = false;
     setPlacesLoading(true);
+    setPlacesError(false);
     const timer = setTimeout(() => {
       const params = new URLSearchParams();
       if (q) {
@@ -107,7 +114,10 @@ function Phone6Inner() {
       }
 
       fetch(`/api/places/search?${params.toString()}`)
-        .then((res) => (res.ok ? res.json() : null))
+        .then((res) => {
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return res.json();
+        })
         .then((data) => {
           if (cancelled) return;
           const places = Array.isArray(data?.places) ? (data.places as Facility[]) : [];
@@ -117,7 +127,10 @@ function Phone6Inner() {
           }
         })
         .catch(() => {
-          if (!cancelled) setGooglePlacesResults([]);
+          if (!cancelled) {
+            setGooglePlacesResults([]);
+            setPlacesError(true);
+          }
         })
         .finally(() => {
           if (!cancelled) setPlacesLoading(false);
@@ -129,7 +142,7 @@ function Phone6Inner() {
       clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [smartFilters.searchQuery, smartFilters.city, smartFilters.maxDistanceKm, userLocation.isSpecified, userLocation.city, userLocation.lat, userLocation.lng]);
+  }, [smartFilters.searchQuery, smartFilters.city, smartFilters.maxDistanceKm, userLocation.isSpecified, userLocation.city, userLocation.lat, userLocation.lng, placesRetryNonce]);
 
   const filtered = useMemo(() => {
     const q = smartFilters.searchQuery.trim().toLowerCase();
@@ -275,9 +288,16 @@ function Phone6Inner() {
         </div>
       )}
 
+      {placesError && (
+        <ScreenErrorBanner
+          messageAr="تعذر تحميل نتائج دليل الأماكن من خرائط Google حالياً."
+          onRetry={() => setPlacesRetryNonce((n) => n + 1)}
+        />
+      )}
+
       {(placesLoading || placesHydrating) && (
-        <div className="p-2.5 rounded-xl bg-surface-card border border-surface-container text-xs font-bold text-text-muted flex items-center gap-2">
-          <Icon name="travel_explore" className="text-[16px] text-deep-olive animate-pulse" />
+        <div className="p-2.5 rounded-xl bg-surface-card border border-border-hairline text-xs font-bold text-on-surface-variant flex items-center gap-2">
+          <Icon name="travel_explore" className="text-[16px] text-primary animate-pulse" />
           <span>
             {userLocation.isSpecified
               ? `جاري البحث في مسابح خرائط Google القريبة من ${userLocation.city}...`
@@ -287,14 +307,7 @@ function Phone6Inner() {
       )}
 
       {filtered.length === 0 && matchingCoaches.length === 0 && (placesLoading || placesHydrating) ? (
-        <div className="flex flex-col gap-3">
-          {[0, 1].map((i) => (
-            <div
-              key={i}
-              className="h-60 rounded-2xl bg-surface-card border border-surface-container animate-pulse"
-            />
-          ))}
-        </div>
+        <ScreenLoadingSkeleton cards={2} columnsClass="grid-cols-1" />
       ) : filtered.length === 0 && matchingCoaches.length === 0 ? (
         <DemandRadarFallback queryText={smartFilters.searchQuery} onResetFilters={resetSmartFilters} />
       ) : viewMode === "map" && filtered.length > 0 ? (
