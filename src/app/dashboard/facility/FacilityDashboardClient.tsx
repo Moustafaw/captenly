@@ -896,7 +896,7 @@ export default function FacilityDashboardPage() {
         {activeTab === "schedules" && (
           <section className="bg-white rounded-3xl p-6 shadow-soft-luxury border border-sand-border flex flex-col gap-4 animate-captenly-enter">
             <div>
-              <h2 className="text-lg font-black text-[#0F4C5C]">
+              <h2 className="text-lg font-black text-on-surface">
                 إدارة بطاقات المواعيد والمدارس (عدد لا نهائي)
               </h2>
               <p className="text-xs text-ink-muted mt-0.5">
@@ -921,8 +921,8 @@ export default function FacilityDashboardPage() {
               className="bg-white rounded-3xl p-6 shadow-soft-luxury border border-sand-border flex flex-col gap-4"
             >
               <div>
-                <h2 className="text-lg font-black text-[#0F4C5C] flex items-center gap-2">
-                  <Icon name="sports" size={22} className="text-[#1D6E7D]" />
+                <h2 className="text-lg font-black text-on-surface flex items-center gap-2">
+                  <Icon name="sports" size={22} className="text-primary" />
                   <span>تسجيل كباتن المنشأة وشهاداتهم المعتمدة</span>
                 </h2>
                 <p className="text-xs text-ink-muted mt-0.5 leading-relaxed">
@@ -934,18 +934,18 @@ export default function FacilityDashboardPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 <div className="flex flex-col gap-1">
-                  <label className="text-xs font-bold text-[#0F4C5C]">اسم الكابتن *</label>
+                  <label className="text-xs font-bold text-on-surface">اسم الكابتن *</label>
                   <input
                     required
                     value={coachNameInput}
                     onChange={(e) => setCoachNameInput(e.target.value)}
                     placeholder="مثلاً: كابتن أحمد طارق الشناوي"
-                    className="rounded-xl bg-[#F7F9FA] px-3.5 py-2.5 text-xs outline-none border border-sand-border"
+                    className="rounded-xl bg-canvas-alabaster px-3.5 py-2.5 text-xs outline-none border border-sand-border"
                   />
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label className="text-xs font-bold text-[#0F4C5C]">
+                  <label className="text-xs font-bold text-on-surface">
                     المسمى / الدور في الأكاديمية *
                   </label>
                   <input
@@ -953,48 +953,48 @@ export default function FacilityDashboardPage() {
                     value={coachRoleInput}
                     onChange={(e) => setCoachRoleInput(e.target.value)}
                     placeholder="مدرب فرق البطولات / مدرب براعم"
-                    className="rounded-xl bg-[#F7F9FA] px-3.5 py-2.5 text-xs outline-none border border-sand-border"
+                    className="rounded-xl bg-canvas-alabaster px-3.5 py-2.5 text-xs outline-none border border-sand-border"
                   />
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label className="text-xs font-bold text-[#0F4C5C]">التخصص التدريبي *</label>
+                  <label className="text-xs font-bold text-on-surface">التخصص التدريبي *</label>
                   <input
                     required
                     value={coachSpecialtyInput}
                     onChange={(e) => setCoachSpecialtyInput(e.target.value)}
                     placeholder="تأسيس أطفال، سباحة حرة، إنقاذ"
-                    className="rounded-xl bg-[#F7F9FA] px-3.5 py-2.5 text-xs outline-none border border-sand-border"
+                    className="rounded-xl bg-canvas-alabaster px-3.5 py-2.5 text-xs outline-none border border-sand-border"
                   />
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <label className="text-xs font-bold text-[#0F4C5C]">
+                  <label className="text-xs font-bold text-on-surface">
                     أيام ومواعيد تواجد الكابتن
                   </label>
                   <input
                     value={coachScheduleInput}
                     onChange={(e) => setCoachScheduleInput(e.target.value)}
                     placeholder="السبت والاثنين والأربعاء 4 م – 9 م"
-                    className="rounded-xl bg-[#F7F9FA] px-3.5 py-2.5 text-xs outline-none border border-sand-border"
+                    className="rounded-xl bg-canvas-alabaster px-3.5 py-2.5 text-xs outline-none border border-sand-border"
                   />
                 </div>
 
                 <div className="sm:col-span-2 flex flex-col gap-1">
-                  <label className="text-xs font-bold text-[#0F4C5C]">
+                  <label className="text-xs font-bold text-on-surface">
                     كود الكابتن على كابتنلي (اختياري — للربط وإرسال إشعار لحسابه إن وُجد)
                   </label>
                   <input
                     value={coachCodeQuery}
                     onChange={(e) => setCoachCodeQuery(e.target.value)}
                     placeholder="اتركه فارغاً إذا لم يكن للكابتن حساب، أو أدخل كوده مثل CAP-ID-1042"
-                    className="rounded-xl bg-[#F7F9FA] px-3.5 py-2.5 text-xs font-mono outline-none border border-sand-border"
+                    className="rounded-xl bg-canvas-alabaster px-3.5 py-2.5 text-xs font-mono outline-none border border-sand-border"
                   />
                 </div>
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-bold text-[#0F4C5C]">
+                <label className="text-xs font-bold text-on-surface">
                   الشهادات والاعتمادات الحاصل عليها الكابتن * (شهادة في كل سطر أو مفصولة بفاصلة)
                 </label>
                 <textarea
@@ -1005,14 +1005,14 @@ export default function FacilityDashboardPage() {
                   placeholder={
                     "شهادة الاتحاد المصري للسباحة (ESF)\nشهادة الإنقاذ والإسعاف الأولي (EDLF)\nبكالوريوس تربية رياضية — تخصص رياضات مائية"
                   }
-                  className="rounded-xl bg-[#F7F9FA] px-3.5 py-2.5 text-xs outline-none border border-sand-border"
+                  className="rounded-xl bg-canvas-alabaster px-3.5 py-2.5 text-xs outline-none border border-sand-border"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={isSavingCoach}
-                className="w-fit px-6 py-3 rounded-full bg-[#0F4C5C] text-white font-black text-xs shadow-soft-luxury hover:bg-[#1D6E7D] disabled:opacity-60 flex items-center gap-2 cursor-pointer"
+                className="w-fit px-6 py-3 rounded-full bg-primary text-white font-black text-xs shadow-soft-luxury hover:bg-primary disabled:opacity-60 flex items-center gap-2 cursor-pointer"
               >
                 {isSavingCoach ? (
                   <>
@@ -1031,40 +1031,41 @@ export default function FacilityDashboardPage() {
             {/* Current Facility Coaches List */}
             <section className="bg-white rounded-3xl p-6 shadow-soft-luxury border border-sand-border flex flex-col gap-4">
               <div className="flex items-center justify-between flex-wrap gap-2">
-                <h3 className="text-base font-black text-[#0F4C5C]">
+                <h3 className="text-base font-black text-on-surface">
                   قائمة كباتن الأكاديمية الظاهرين في الصفحة العامة (
                   {rosterCoaches.length + affiliatedRegisteredCoaches.length})
                 </h3>
                 <Link
                   href={`/academy/${facility.slug}`}
-                  className="text-xs font-bold text-[#1D6E7D] hover:underline"
+                  className="text-xs font-bold text-primary hover:underline"
                 >
                   معاينة ظهورهم في تبويب «الكباتن الموثقون» ←
                 </Link>
               </div>
 
               {rosterCoaches.length === 0 && affiliatedRegisteredCoaches.length === 0 ? (
-                <div className="rounded-2xl bg-[#F7F9FA] p-6 text-center text-xs text-ink-muted">
-                  لم تتم إضافة كباتن بعد. أضف كباتن الأكاديمية وشهاداتهم من النموذج أعلاه ليظهروا
-                  للجمهور.
-                </div>
+                <ScreenEmptyState
+                  icon="sports"
+                  titleAr="لم تتم إضافة كباتن للمنشأة بعد"
+                  descriptionAr="أضف كباتن الأكاديمية وشهاداتهم من النموذج أعلاه ليظهروا للجمهور في تبويب الكباتن الموثقون."
+                />
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {rosterCoaches.map((rc) => (
                     <div
                       key={rc.id}
-                      className="rounded-2xl bg-[#F7F9FA] p-4 border border-sand-border flex flex-col justify-between gap-3"
+                      className="rounded-2xl bg-canvas-alabaster p-4 border border-sand-border flex flex-col justify-between gap-3"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-black text-sm text-[#0F4C5C]">
+                            <span className="font-black text-sm text-on-surface">
                               {rc.fullNameAr}
                             </span>
                             <span
                               className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                                 rc.linkedCoachId
-                                  ? "bg-[#EAF4F8] text-[#0F4C5C]"
+                                  ? "bg-lime-tint text-on-surface"
                                   : "bg-amber-50 border border-amber-200 text-amber-800"
                               }`}
                             >
@@ -1073,7 +1074,7 @@ export default function FacilityDashboardPage() {
                                 : "مُضاف من إدارة المنشأة (غير موثق بالمنصة بعد)"}
                             </span>
                           </div>
-                          <div className="text-xs text-[#1D6E7D] font-bold mt-0.5">
+                          <div className="text-xs text-primary font-bold mt-0.5">
                             {rc.roleTitleAr} • {rc.specialtyAr}
                           </div>
                           {rc.scheduleAr && (
@@ -1092,14 +1093,14 @@ export default function FacilityDashboardPage() {
                       </div>
 
                       <div className="flex flex-col gap-1 pt-2 border-t border-sand-border/70">
-                        <span className="text-[11px] font-black text-[#0F4C5C]">
+                        <span className="text-[11px] font-black text-on-surface">
                           البيانات والشهادات المُدخلة من الإدارة (قيد المراجعة):
                         </span>
                         <div className="flex flex-wrap gap-1.5">
                           {rc.certificatesAr.map((cert, i) => (
                             <span
                               key={i}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-sand-border text-[11px] font-bold text-[#1D6E7D]"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-sand-border text-[11px] font-bold text-primary"
                             >
                               <Icon name="workspace_premium" size={13} />
                               <span>{cert}</span>
@@ -1115,18 +1116,18 @@ export default function FacilityDashboardPage() {
                     .map((coach) => (
                       <div
                         key={coach.id}
-                        className="rounded-2xl bg-[#F7F9FA] p-4 border border-sand-border flex flex-col justify-between gap-3"
+                        className="rounded-2xl bg-canvas-alabaster p-4 border border-sand-border flex flex-col justify-between gap-3"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div>
-                            <div className="font-black text-sm text-[#0F4C5C]">
+                            <div className="font-black text-sm text-on-surface">
                               {coach.fullNameAr}
                             </div>
-                            <div className="text-xs text-[#1D6E7D] font-bold">{coach.titleAr}</div>
+                            <div className="text-xs text-primary font-bold">{coach.titleAr}</div>
                           </div>
                           <Link
                             href={`/c/${coach.slug}`}
-                            className="px-3 py-1.5 rounded-full bg-[#EAF4F8] text-[#0F4C5C] text-[11px] font-bold"
+                            className="px-3 py-1.5 rounded-full bg-lime-tint text-on-surface text-[11px] font-bold"
                           >
                             ملف الكابتن ←
                           </Link>
@@ -1135,7 +1136,7 @@ export default function FacilityDashboardPage() {
                           {coach.badges.map((b) => (
                             <span
                               key={b.code}
-                              className="px-2.5 py-1 rounded-lg bg-white border border-sand-border text-[11px] font-bold text-[#1D6E7D]"
+                              className="px-2.5 py-1 rounded-lg bg-white border border-sand-border text-[11px] font-bold text-primary"
                             >
                               {b.titleAr}
                             </span>

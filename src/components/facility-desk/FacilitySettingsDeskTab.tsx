@@ -412,12 +412,23 @@ export function FacilitySettingsDeskTab({
       {/* Sub-navigation bar inside Screen 4 */}
       <div className="rounded-3xl bg-white border border-sand-border p-4 md:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-soft-luxury">
         <div>
-          <span className="text-[11px] font-bold text-[#1D6E7D] uppercase tracking-wider">
+          <span className="text-[11px] font-bold text-primary uppercase tracking-wider">
             إدارة اقتصاد المنشأة وحوكمة الميدان
           </span>
-          <h2 className="text-xl font-black text-[#0F4C5C] mt-0.5">
+          <h2 className="text-xl font-black text-on-surface mt-0.5">
             التسعير الديناميكي، الخصومات، الأكاديميات وصلاحيات مسح الكباتن
           </h2>
+          <div className="mt-2 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-canvas-alabaster border border-outline-variant text-[11px] font-bold text-on-surface">
+            <Icon name="verified" size={14} className="text-primary" />
+            <span>
+              الباقة الحالية:{" "}
+              {facility.subscriptionTier === "facility_pro"
+                ? "باقة المنشآت الاحترافية (Facility Pro)"
+                : facility.subscriptionTier === "prepaid_leads"
+                  ? "باقة الاستفسارات المسبقة"
+                  : "الباقة التأسيسية المجانية — 0% عمولة"}
+            </span>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -440,8 +451,8 @@ export function FacilitySettingsDeskTab({
                 onClick={() => setSectionFilter(tab.id)}
                 className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                   active
-                    ? "bg-[#0F4C5C] text-white shadow-soft-luxury"
-                    : "bg-[#F7F9FA] text-ink-slate hover:bg-[#EAF4F8] hover:text-[#0F4C5C]"
+                    ? "bg-primary text-white shadow-soft-luxury"
+                    : "bg-canvas-alabaster text-ink-slate hover:bg-lime-tint hover:text-on-surface"
                 }`}
               >
                 {tab.label}
@@ -450,7 +461,7 @@ export function FacilitySettingsDeskTab({
           })}
           <Link
             href="/dashboard/facility/gate"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#EAF4F8] text-[#0F4C5C] hover:bg-[#d7ebf3] text-xs font-black transition-all"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-lime-tint text-on-surface hover:bg-lime-tint/80 text-xs font-black transition-all"
           >
             <Icon name="qr_code_scanner" size={16} />
             فتح كشك البوابة
@@ -493,7 +504,7 @@ export function FacilitySettingsDeskTab({
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EAF4F8] text-[#0F4C5C] text-[11px] font-black mb-2">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-lime-tint text-on-surface text-[11px] font-black mb-2">
                   <Icon name="water_drop" size={14} />
                   سعر المية الديناميكي لكل منشأة
                 </span>
@@ -507,8 +518,8 @@ export function FacilitySettingsDeskTab({
               </div>
             </div>
 
-            <div className="rounded-2xl bg-[#F7F9FA] border border-sand-border p-4 space-y-3">
-              <label className="block text-xs font-black text-[#0F4C5C]">
+            <div className="rounded-2xl bg-canvas-alabaster border border-sand-border p-4 space-y-3">
+              <label className="block text-xs font-black text-on-surface">
                 مقابل المية للحصة الواحدة (جنيه مصري / حصة)
               </label>
               <div className="flex flex-wrap items-center gap-2">
@@ -519,7 +530,7 @@ export function FacilitySettingsDeskTab({
                   disabled={!canManagePricing}
                   value={waterFeeInput}
                   onChange={(e) => setWaterFeeInput(Math.max(0, Number(e.target.value) || 0))}
-                  className="w-36 rounded-xl border border-sand-border bg-white px-4 py-2.5 text-lg font-black text-[#0F4C5C] tabular-nums"
+                  className="w-36 rounded-xl border border-sand-border bg-white px-4 py-2.5 text-lg font-black text-on-surface tabular-nums"
                 />
                 {[-10, -5, 5, 10, 20].map((delta) => (
                   <button
@@ -527,7 +538,7 @@ export function FacilitySettingsDeskTab({
                     type="button"
                     disabled={!canManagePricing}
                     onClick={() => setWaterFeeInput((prev) => Math.max(0, prev + delta))}
-                    className="px-3 py-2 rounded-xl bg-white border border-sand-border text-xs font-bold text-ink-deep hover:border-[#1D6E7D] hover:text-[#0F4C5C] cursor-pointer disabled:opacity-50"
+                    className="px-3 py-2 rounded-xl bg-white border border-sand-border text-xs font-bold text-ink-deep hover:border-primary hover:text-on-surface cursor-pointer disabled:opacity-50"
                   >
                     {delta > 0 ? `+${delta}` : delta} ج
                   </button>
@@ -535,16 +546,16 @@ export function FacilitySettingsDeskTab({
               </div>
               <p className="text-[11px] text-ink-muted">
                 القيمة المسجلة حالياً في قاعدة المنشأة:{" "}
-                <strong className="text-[#0F4C5C] tabular-nums">
+                <strong className="text-on-surface tabular-nums">
                   {poolConfig.waterFeePerSessionEgp} ج.م / حصة
                 </strong>
               </p>
             </div>
 
             {/* Deep Ocean Live 12-Session Invoice Preview Card */}
-            <div className="rounded-2xl bg-[#0F4C5C] text-white p-5 space-y-3 relative overflow-hidden">
+            <div className="rounded-2xl bg-primary text-white p-5 space-y-3 relative overflow-hidden">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold text-[#EAF4F8]">
+                <span className="text-[11px] font-bold text-lime-tint">
                   معاينة فاتورة باقة 12 حصة (مدارس / تأسيس)
                 </span>
                 <span className="px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-bold">
@@ -554,13 +565,13 @@ export function FacilitySettingsDeskTab({
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs pt-1">
                 <div className="rounded-xl bg-white/10 p-3">
-                  <div className="text-[#EAF4F8]/80 mb-1">حساب المية (12 × {waterFeeInput})</div>
+                  <div className="text-lime-tint/80 mb-1">حساب المية (12 × {waterFeeInput})</div>
                   <div className="text-base font-black tabular-nums">
                     {previewSample.waterTotalEgp} ج.م
                   </div>
                 </div>
                 <div className="rounded-xl bg-white/10 p-3">
-                  <div className="text-[#EAF4F8]/80 mb-1">مقابل التدريب (للمعاينة)</div>
+                  <div className="text-lime-tint/80 mb-1">مقابل التدريب (للمعاينة)</div>
                   <input
                     type="number"
                     min={0}
@@ -570,8 +581,8 @@ export function FacilitySettingsDeskTab({
                     className="w-full rounded-lg bg-white/15 border border-white/25 px-2 py-1 text-sm font-black text-white tabular-nums"
                   />
                 </div>
-                <div className="rounded-xl bg-[#1D6E7D] border border-white/20 p-3">
-                  <div className="text-[#EAF4F8] mb-1">إجمالي الفاتورة الصافي</div>
+                <div className="rounded-xl bg-primary border border-white/20 p-3">
+                  <div className="text-lime-tint mb-1">إجمالي الفاتورة الصافي</div>
                   <div className="text-lg font-black tabular-nums">
                     {previewSample.netTotalEgp} ج.م
                   </div>
@@ -595,7 +606,7 @@ export function FacilitySettingsDeskTab({
                   checked={allowOpenDiscount}
                   disabled={!canManagePricing}
                   onChange={(e) => setAllowOpenDiscount(e.target.checked)}
-                  className="w-5 h-5 accent-[#0F4C5C] rounded"
+                  className="w-5 h-5 accent-primary rounded"
                 />
               </label>
 
@@ -606,7 +617,7 @@ export function FacilitySettingsDeskTab({
                     {reasonsList.map((reason) => (
                       <span
                         key={reason}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#EAF4F8] text-[#0F4C5C] text-[11px] font-bold"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-lime-tint text-on-surface text-[11px] font-bold"
                       >
                         {reason}
                         {canManagePricing && (
@@ -631,12 +642,12 @@ export function FacilitySettingsDeskTab({
                         value={customReasonDraft}
                         onChange={(e) => setCustomReasonDraft(e.target.value)}
                         placeholder="أضف سبب خصم جديد (مثال: خصم أوائل الجمهورية)"
-                        className="flex-1 rounded-xl border border-sand-border bg-[#F7F9FA] px-3 py-1.5 text-xs"
+                        className="flex-1 rounded-xl border border-sand-border bg-canvas-alabaster px-3 py-1.5 text-xs"
                       />
                       <button
                         type="button"
                         onClick={handleAddReason}
-                        className="px-3 py-1.5 rounded-xl bg-[#EAF4F8] text-[#0F4C5C] text-xs font-bold hover:bg-[#d8ebf2] cursor-pointer"
+                        className="px-3 py-1.5 rounded-xl bg-lime-tint text-on-surface text-xs font-bold hover:bg-lime-tint/80 cursor-pointer"
                       >
                         + إضافة
                       </button>
@@ -649,7 +660,7 @@ export function FacilitySettingsDeskTab({
             <button
               type="submit"
               disabled={!canManagePricing}
-              className="w-full py-3 rounded-xl bg-[#0F4C5C] text-white font-black text-sm hover:bg-[#1D6E7D] transition-all cursor-pointer disabled:opacity-50"
+              className="w-full py-3 rounded-xl bg-primary text-white font-black text-sm hover:bg-primary transition-all cursor-pointer disabled:opacity-50"
             >
               حفظ تسعير المية وإعدادات الخصم المفتوح
             </button>
@@ -658,7 +669,7 @@ export function FacilitySettingsDeskTab({
           {/* Card 2: Promo Codes Engine */}
           <div className="lg:col-span-6 rounded-3xl bg-white border border-sand-border p-5 md:p-6 space-y-5 shadow-soft-luxury">
             <div>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EAF4F8] text-[#0F4C5C] text-[11px] font-black mb-2">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-lime-tint text-on-surface text-[11px] font-black mb-2">
                 <Icon name="confirmation_number" size={14} />
                 كوبونات وأكواد الخصم
               </span>
@@ -671,7 +682,7 @@ export function FacilitySettingsDeskTab({
             {canManagePricing && (
               <form
                 onSubmit={handleCreatePromo}
-                className="rounded-2xl bg-[#F7F9FA] border border-sand-border p-4 space-y-3"
+                className="rounded-2xl bg-canvas-alabaster border border-sand-border p-4 space-y-3"
               >
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <div>
@@ -777,7 +788,7 @@ export function FacilitySettingsDeskTab({
                         }}
                         aria-label="اختيار تاريخ الانتهاء من التقويم"
                         title="اختيار من التقويم"
-                        className="absolute left-2 w-6 h-6 rounded-lg bg-[#EAF4F8] text-[#1D6E7D] hover:bg-[#1D6E7D] hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                        className="absolute left-2 w-6 h-6 rounded-lg bg-lime-tint text-primary hover:bg-primary hover:text-white flex items-center justify-center transition-colors cursor-pointer"
                       >
                         <Icon name="calendar_today" size={13} />
                       </button>
@@ -821,7 +832,7 @@ export function FacilitySettingsDeskTab({
 
                 <button
                   type="submit"
-                  className="w-full py-2.5 rounded-xl bg-[#1D6E7D] text-white text-xs font-black hover:bg-[#0F4C5C] transition-all cursor-pointer"
+                  className="w-full py-2.5 rounded-xl bg-primary text-white text-xs font-black hover:bg-primary transition-all cursor-pointer"
                 >
                   + إنشاء وحفظ كود الخصم
                 </button>
@@ -849,7 +860,7 @@ export function FacilitySettingsDeskTab({
                       <div className="flex items-center gap-2">
                         <span
                           dir="ltr"
-                          className="px-2.5 py-0.5 rounded-lg bg-[#EAF4F8] text-[#0F4C5C] font-mono text-xs font-black"
+                          className="px-2.5 py-0.5 rounded-lg bg-lime-tint text-on-surface font-mono text-xs font-black"
                         >
                           {promo.code}
                         </span>
@@ -898,7 +909,7 @@ export function FacilitySettingsDeskTab({
                         <button
                           type="button"
                           onClick={() => onTogglePromoCode(promo.id)}
-                          className="px-2.5 py-1.5 rounded-lg bg-[#F7F9FA] text-ink-slate hover:bg-[#EAF4F8] hover:text-[#0F4C5C] text-[11px] font-bold cursor-pointer"
+                          className="px-2.5 py-1.5 rounded-lg bg-canvas-alabaster text-ink-slate hover:bg-lime-tint hover:text-on-surface text-[11px] font-bold cursor-pointer"
                         >
                           {promo.isActive ? "إيقاف" : "تفعيل"}
                         </button>
@@ -924,7 +935,7 @@ export function FacilitySettingsDeskTab({
         <div className="rounded-3xl bg-white border border-sand-border p-5 md:p-6 space-y-6 shadow-soft-luxury">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EAF4F8] text-[#0F4C5C] text-[11px] font-black mb-2">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-lime-tint text-on-surface text-[11px] font-black mb-2">
                 <Icon name="hub" size={14} />
                 الربط الثنائي للأكاديميات والكباتن + حوكمة مسح QR
               </span>
@@ -941,7 +952,7 @@ export function FacilitySettingsDeskTab({
               <button
                 type="button"
                 onClick={() => setShowAddLinkForm((prev) => !prev)}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0F4C5C] text-white text-xs font-black hover:bg-[#1D6E7D] transition-all cursor-pointer shrink-0"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-white text-xs font-black hover:bg-primary transition-all cursor-pointer shrink-0"
               >
                 <Icon name={showAddLinkForm ? "close" : "add_business"} size={17} />
                 {showAddLinkForm ? "إغلاق نموذج الإضافة" : "+ إضافة أكاديمية أو كابتن يدوياً"}
@@ -972,7 +983,7 @@ export function FacilitySettingsDeskTab({
                           <div className="text-[11px] text-ink-muted flex flex-wrap gap-2 mt-0.5">
                             <span>{req.entityKind === "academy" ? "أكاديمية" : "كابتن"}</span>
                             {req.linkedMemberCode && (
-                              <span className="font-mono text-[#0F4C5C]">{req.linkedMemberCode}</span>
+                              <span className="font-mono text-on-surface">{req.linkedMemberCode}</span>
                             )}
                             {req.groupLabelAr && <span>• {req.groupLabelAr}</span>}
                             {req.swimmersCountEstimate ? (
@@ -995,13 +1006,13 @@ export function FacilitySettingsDeskTab({
                               [req.id]: e.target.value as AcademyAgreementType,
                             }))
                           }
-                          className="rounded-xl border border-sand-border bg-[#F7F9FA] px-2.5 py-2 text-xs font-bold disabled:opacity-60"
+                          className="rounded-xl border border-sand-border bg-canvas-alabaster px-2.5 py-2 text-xs font-bold disabled:opacity-60"
                         >
                           <option value="per_swimmer_water">حسب استهلاك المية للحصة</option>
                           <option value="fixed_monthly">اتفاق شهري ثابت للمجموعة</option>
                         </select>
 
-                        <label className="flex items-center gap-2 rounded-xl border border-sand-border bg-[#F7F9FA] px-2.5 py-2 cursor-pointer">
+                        <label className="flex items-center gap-2 rounded-xl border border-sand-border bg-canvas-alabaster px-2.5 py-2 cursor-pointer">
                           <input
                             type="checkbox"
                             checked={chosenScan}
@@ -1012,7 +1023,7 @@ export function FacilitySettingsDeskTab({
                                 [req.id]: e.target.checked,
                               }))
                             }
-                            className="accent-[#0F4C5C] disabled:opacity-60"
+                            className="accent-primary disabled:opacity-60"
                           />
                           <span className="text-[11px] font-bold text-ink-deep">
                             منح صلاحية مسح QR
@@ -1035,7 +1046,7 @@ export function FacilitySettingsDeskTab({
                               text: res.messageAr,
                             });
                           }}
-                          className="flex-1 py-2 rounded-xl bg-[#0F4C5C] text-white text-xs font-black hover:bg-[#1D6E7D] cursor-pointer disabled:opacity-50"
+                          className="flex-1 py-2 rounded-xl bg-primary text-white text-xs font-black hover:bg-primary cursor-pointer disabled:opacity-50"
                         >
                           موافقة واعتماد الربط
                         </button>
@@ -1068,9 +1079,9 @@ export function FacilitySettingsDeskTab({
           {showAddLinkForm && canManagePermissions && (
             <form
               onSubmit={handleAddDirectLink}
-              className="rounded-2xl bg-[#F7F9FA] border border-[#1D6E7D]/30 p-4 md:p-5 space-y-4"
+              className="rounded-2xl bg-canvas-alabaster border border-primary/30 p-4 md:p-5 space-y-4"
             >
-              <div className="text-sm font-black text-[#0F4C5C]">
+              <div className="text-sm font-black text-on-surface">
                 إضافة أكاديمية مستأجرة أو كابتن متعاقد داخل المنشأة
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -1199,7 +1210,7 @@ export function FacilitySettingsDeskTab({
                   type="checkbox"
                   checked={linkCanScanQr}
                   onChange={(e) => setLinkCanScanQr(e.target.checked)}
-                  className="w-4 h-4 accent-[#0F4C5C]"
+                  className="w-4 h-4 accent-primary"
                 />
                 <span className="text-xs font-bold text-ink-deep">
                   تفويض مسح QR للمجموعة (مقفل افتراضياً للأمان — يُفتح فقط لمن تثق المنشأة بتسجيله للحصص من
@@ -1211,7 +1222,7 @@ export function FacilitySettingsDeskTab({
                 <button
                   type="submit"
                   disabled={linkSaving}
-                  className="px-5 py-2.5 rounded-xl bg-[#0F4C5C] text-white text-xs font-black hover:bg-[#1D6E7D] cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-black hover:bg-primary cursor-pointer disabled:opacity-50"
                 >
                   {linkSaving ? "جاري الحفظ..." : "اعتماد وإضافة للجدول المالي"}
                 </button>
@@ -1243,14 +1254,14 @@ export function FacilitySettingsDeskTab({
                 return (
                   <div
                     key={link.id}
-                    className="rounded-2xl border border-sand-border bg-[#F7F9FA]/70 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                    className="rounded-2xl border border-sand-border bg-canvas-alabaster/70 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
                   >
                     <div className="space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-black text-sm text-[#0F4C5C]">
+                        <span className="font-black text-sm text-on-surface">
                           {link.displayNameAr}
                         </span>
-                        <span className="px-2 py-0.5 rounded-full bg-[#EAF4F8] text-[#0F4C5C] text-[10px] font-bold">
+                        <span className="px-2 py-0.5 rounded-full bg-lime-tint text-on-surface text-[10px] font-bold">
                           {link.entityKind === "academy" ? "أكاديمية مستأجرة" : "كابتن"}
                         </span>
                         <span
@@ -1271,7 +1282,7 @@ export function FacilitySettingsDeskTab({
                         {link.ownerNameAr && <span>المسؤول: {link.ownerNameAr}</span>}
                         {link.groupLabelAr && <span>المجموعة: {link.groupLabelAr}</span>}
                         {link.linkedMemberCode && (
-                          <span dir="ltr" className="font-mono text-[#0F4C5C]">
+                          <span dir="ltr" className="font-mono text-on-surface">
                             {link.linkedMemberCode}
                           </span>
                         )}
@@ -1294,7 +1305,7 @@ export function FacilitySettingsDeskTab({
                               [link.id]: e.target.value,
                             }))
                           }
-                          className="w-20 text-xs font-black text-[#0F4C5C] tabular-nums bg-transparent focus:outline-none disabled:opacity-60"
+                          className="w-20 text-xs font-black text-on-surface tabular-nums bg-transparent focus:outline-none disabled:opacity-60"
                         />
                         {canEditLinkedCollections ? (
                           <button
@@ -1308,7 +1319,7 @@ export function FacilitySettingsDeskTab({
                                 text: res.messageAr,
                               });
                             }}
-                            className="px-2 py-1 rounded-lg bg-[#EAF4F8] text-[#0F4C5C] text-[10px] font-black hover:bg-[#d7ebf3] cursor-pointer"
+                            className="px-2 py-1 rounded-lg bg-lime-tint text-on-surface text-[10px] font-black hover:bg-lime-tint/80 cursor-pointer"
                           >
                             حفظ
                           </button>
@@ -1340,7 +1351,7 @@ export function FacilitySettingsDeskTab({
                               text: res.messageAr,
                             });
                           }}
-                          className="px-3 py-2 rounded-xl bg-white border border-sand-border text-[11px] font-bold text-ink-slate hover:border-[#1D6E7D] hover:text-[#0F4C5C] cursor-pointer"
+                          className="px-3 py-2 rounded-xl bg-white border border-sand-border text-[11px] font-bold text-ink-slate hover:border-primary hover:text-on-surface cursor-pointer"
                         >
                           تبديل نوع الاتفاق
                         </button>
@@ -1381,7 +1392,7 @@ export function FacilitySettingsDeskTab({
           </div>
 
           {facilityCoachList.length > 0 && (
-            <div className="rounded-2xl bg-[#EAF4F8]/60 border border-[#1D6E7D]/20 p-3.5 text-xs text-[#0F4C5C] flex items-center gap-2">
+            <div className="rounded-2xl bg-lime-tint/60 border border-primary/20 p-3.5 text-xs text-on-surface flex items-center gap-2">
               <Icon name="info" size={16} />
               <span>
                 يوجد أيضاً <strong>{facilityCoachList.length}</strong> مدرب مسجل ضمن طاقم المنشأة
@@ -1414,7 +1425,7 @@ export function FacilitySettingsDeskTab({
                             canScanGroupQr: false,
                           })
                         }
-                        className="px-2.5 py-1 rounded-lg bg-[#EAF4F8] text-[#0F4C5C] font-bold cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg bg-lime-tint text-on-surface font-bold cursor-pointer"
                       >
                         إعادة التفعيل والاعتماد
                       </button>
@@ -1432,7 +1443,7 @@ export function FacilitySettingsDeskTab({
         <div className="rounded-3xl bg-white border border-sand-border p-5 md:p-6 space-y-5 shadow-soft-luxury">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EAF4F8] text-[#0F4C5C] text-[11px] font-black mb-2">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-lime-tint text-on-surface text-[11px] font-black mb-2">
                 <Icon name="badge" size={14} />
                 طاقم العمل ومشغلو البوابة
               </span>
@@ -1449,7 +1460,7 @@ export function FacilitySettingsDeskTab({
           {canManageStaff && onAddStaffMember ? (
             <form
               onSubmit={handleAssignStaff}
-              className="rounded-2xl bg-[#F7F9FA] border border-sand-border p-4 space-y-3"
+              className="rounded-2xl bg-canvas-alabaster border border-sand-border p-4 space-y-3"
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <div>
@@ -1508,7 +1519,7 @@ export function FacilitySettingsDeskTab({
                       type="button"
                       onClick={handleSearchStaff}
                       disabled={staffSearching || !staffSearchQuery.trim()}
-                      className="px-3 py-2 rounded-xl bg-[#EAF4F8] text-[#0F4C5C] text-xs font-black hover:bg-[#d7ebf3] cursor-pointer disabled:opacity-50 shrink-0"
+                      className="px-3 py-2 rounded-xl bg-lime-tint text-on-surface text-xs font-black hover:bg-lime-tint/80 cursor-pointer disabled:opacity-50 shrink-0"
                     >
                       {staffSearching ? "..." : "بحث"}
                     </button>
@@ -1532,9 +1543,9 @@ export function FacilitySettingsDeskTab({
                           text: `تم اختيار الحساب «${cand.fullNameAr}» (${cand.memberCode}) — اضغط اعتماد التعيين.`,
                         });
                       }}
-                      className="px-3 py-1.5 rounded-xl text-xs font-bold border bg-white text-ink-deep border-[#1D6E7D]/40 hover:bg-[#EAF4F8] cursor-pointer"
+                      className="px-3 py-1.5 rounded-xl text-xs font-bold border bg-white text-ink-deep border-primary/40 hover:bg-lime-tint cursor-pointer"
                     >
-                      {cand.fullNameAr} — <span className="font-mono text-[#0F4C5C]">{cand.memberCode}</span>
+                      {cand.fullNameAr} — <span className="font-mono text-on-surface">{cand.memberCode}</span>
                       {cand.city ? ` (${cand.city})` : ""}
                     </button>
                   ))}
@@ -1544,7 +1555,7 @@ export function FacilitySettingsDeskTab({
               <div className="flex justify-end">
                 <button
                   type="submit"
-                  className="px-5 py-2.5 rounded-xl bg-[#0F4C5C] text-white text-xs font-black hover:bg-[#1D6E7D] cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl bg-primary text-white text-xs font-black hover:bg-primary cursor-pointer"
                 >
                   + اعتماد تعيين الموظف وتفعيل صلاحيته
                 </button>
@@ -1570,11 +1581,11 @@ export function FacilitySettingsDeskTab({
               facilityStaffList.map((st) => (
                 <div
                   key={st.id}
-                  className="rounded-2xl border border-sand-border bg-[#F7F9FA] p-4 flex flex-col justify-between gap-3"
+                  className="rounded-2xl border border-sand-border bg-canvas-alabaster p-4 flex flex-col justify-between gap-3"
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <div className="font-black text-sm text-[#0F4C5C]">{st.fullNameAr}</div>
+                      <div className="font-black text-sm text-on-surface">{st.fullNameAr}</div>
                       {st.hasAccount && (
                         <span
                           className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
@@ -1598,7 +1609,7 @@ export function FacilitySettingsDeskTab({
                     <div className="text-[11px] text-ink-muted font-mono mt-0.5">
                       {st.linkedMemberCode || st.email || "موظف مسجل إدارياً"}
                     </div>
-                    <span className="inline-block mt-2 px-2.5 py-0.5 rounded-full bg-[#EAF4F8] text-[#0F4C5C] text-[10px] font-black">
+                    <span className="inline-block mt-2 px-2.5 py-0.5 rounded-full bg-lime-tint text-on-surface text-[10px] font-black">
                       {st.roleTitleAr}
                     </span>
                   </div>
@@ -1609,7 +1620,7 @@ export function FacilitySettingsDeskTab({
                         <button
                           type="button"
                           onClick={() => onSwitchToStaffMode(st.id)}
-                          className="flex-1 py-1.5 rounded-xl bg-[#0F4C5C] text-white text-[11px] font-black hover:bg-[#1D6E7D] cursor-pointer"
+                          className="flex-1 py-1.5 rounded-xl bg-primary text-white text-[11px] font-black hover:bg-primary cursor-pointer"
                         >
                           معاينة واجهة الموظف
                         </button>
