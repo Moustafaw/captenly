@@ -8,12 +8,13 @@ import { useCaptenly } from "@/context/CaptenlyContext";
 import { FacilityCard } from "@/components/editorial/FacilityCard";
 import { ShareButton } from "@/components/editorial/ShareButton";
 import { CaptenlyImage } from "@/components/CaptenlyImage";
+import { ScreenEmptyState, ScreenLoadingSkeleton } from "@/components/editorial/ScreenStatePrimitives";
 
 function renderInlineBold(line: string): React.ReactNode {
   const parts = line.split(/(\*\*[^*]+\*\*)/g);
   return parts.map((part, idx) =>
     part.startsWith("**") && part.endsWith("**") && part.length > 4 ? (
-      <strong key={idx} className="font-black text-[#0B1C2E]">
+      <strong key={idx} className="font-black text-dark-slate">
         {part.slice(2, -2)}
       </strong>
     ) : (
@@ -79,11 +80,11 @@ export default function Desktop6() {
       ? params.slug[0]
       : "";
 
-  const { articles, facilities, isFavorite, toggleFavorite } = useCaptenly();
+  const { articles, facilities, isFavorite, toggleFavorite, publicSupplyHydrated } = useCaptenly();
   const [scrollPct, setScrollPct] = useState(0);
 
   const article = useMemo(
-    () => articles.find((a) => a.slug === slug || a.id === slug) || articles[0],
+    () => (slug ? articles.find((a) => a.slug === slug || a.id === slug) : articles[0]),
     [articles, slug]
   );
 
@@ -96,7 +97,27 @@ export default function Desktop6() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  if (!article) return null;
+  if (!article) {
+    return (
+      <div className="screen-root bg-canvas-alabaster font-body-default min-h-screen pt-8 pb-20 px-margin lg:px-margin-desktop">
+        <div className="max-w-[960px] mx-auto">
+          {!publicSupplyHydrated ? (
+            <ScreenLoadingSkeleton cards={1} columnsClass="grid-cols-1" label="جاري تحميل المقال..." />
+          ) : (
+            <ScreenEmptyState
+              icon="menu_book"
+              titleAr="المقال المطلوب غير متوفر"
+              descriptionAr="لم نتمكن من العثور على هذا المقال في مجلة كابتنلي. يمكنك استعراض جميع الأدلة المتاحة الآن."
+              actionLabelAr="العودة للمجلة الرياضية"
+              actionHref="/magazine"
+              secondaryLabelAr="تصفح الدليل المعتمد"
+              secondaryHref="/explore"
+            />
+          )}
+        </div>
+      </div>
+    );
+  }
 
   const saved = isFavorite(article.id);
   const recommendedFacilities = facilities.filter((f) =>
@@ -117,38 +138,38 @@ export default function Desktop6() {
       : null;
 
   return (
-    <div className="screen-root bg-[#F7F9FA] font-body-default text-body-default text-[#0B1C2E] antialiased min-h-screen pt-4 md:pt-6 pb-24 lg:pb-16">
-      {/* Option B Top Reading Progress Bar */}
-      <div className="fixed top-0 left-0 right-0 h-[3px] bg-[#E2E8F0] z-[60]">
+    <div className="screen-root bg-canvas-alabaster font-body-default text-body-default text-dark-slate antialiased min-h-screen pt-4 md:pt-6 pb-24 lg:pb-16">
+      {/* Top Reading Progress Bar */}
+      <div className="fixed top-0 left-0 right-0 h-[3px] bg-border-hairline z-[60]">
         <div
-          className="h-full bg-gradient-to-l from-[#00ACC1] to-[#1D6E7D] transition-all duration-150"
+          className="h-full bg-primary transition-all duration-150"
           style={{ width: `${scrollPct}%` }}
         />
       </div>
 
       <article className="max-w-[960px] mx-auto px-margin lg:px-margin-desktop py-space-md flex flex-col gap-6">
         {/* Breadcrumb */}
-        <nav className="flex items-center gap-2 text-xs text-[#64748B] font-semibold flex-wrap">
-          <Link href="/" className="hover:text-[#1D6E7D] transition">
+        <nav className="flex items-center gap-2 text-xs text-outline font-semibold flex-wrap">
+          <Link href="/" className="hover:text-primary transition">
             الرئيسية
           </Link>
           <span>/</span>
-          <Link href="/magazine" className="hover:text-[#1D6E7D] transition">
+          <Link href="/magazine" className="hover:text-primary transition">
             المجلة الرياضية
           </Link>
           <span>/</span>
-          <span className="text-[#1D6E7D] font-bold">{article.categoryAr}</span>
+          <span className="text-primary font-bold">{article.categoryAr}</span>
         </nav>
 
         {/* Article Header */}
         <header className="flex flex-col gap-4">
           <div className="flex items-center justify-between flex-wrap gap-2.5">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="px-3 py-1 rounded-full bg-[#EAF4F8] border border-[#00ACC1]/20 text-[#1D6E7D] font-bold text-xs">
+              <span className="px-3 py-1 rounded-full bg-lime-tint border border-primary/20 text-primary font-bold text-xs">
                 {article.categoryAr}
               </span>
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#64748B]">
-                <Icon name="schedule" className="text-[14px] text-[#00ACC1]" />
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-outline">
+                <Icon name="schedule" className="text-[14px] text-primary" />
                 <span>{article.readingMinutes} دقائق قراءة</span>
               </span>
             </div>
@@ -165,8 +186,8 @@ export default function Desktop6() {
                 onClick={() => toggleFavorite(article.id)}
                 className={`px-4 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 border transition cursor-pointer ${
                   saved
-                    ? "bg-[#1D6E7D] text-white border-[#1D6E7D] shadow-sm"
-                    : "bg-white text-[#0B1C2E] border-[#E2E8F0] shadow-sm hover:bg-[#EAF4F8]"
+                    ? "bg-primary text-on-primary border-primary shadow-sm"
+                    : "bg-surface-card text-dark-slate border-border-hairline shadow-sm hover:bg-lime-tint"
                 }`}
               >
                 <Icon name={saved ? "bookmark" : "bookmark_border"} className="text-[16px]" />
@@ -175,21 +196,21 @@ export default function Desktop6() {
             </div>
           </div>
 
-          <h1 className="font-hero-headline text-[24px] sm:text-[30px] md:text-[36px] font-black text-[#0B1C2E] leading-snug">
+          <h1 className="font-hero-headline text-[24px] sm:text-[30px] md:text-[36px] font-black text-dark-slate leading-snug">
             {article.titleAr}
           </h1>
 
           {/* Author Strip */}
-          <div className="bg-white rounded-2xl border border-[#E2E8F0] px-4 py-3 flex items-center justify-between flex-wrap gap-3 shadow-xs">
+          <div className="bg-surface-card rounded-2xl border border-border-hairline px-4 py-3 flex items-center justify-between flex-wrap gap-3 shadow-card">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-[#EAF4F8] text-[#1D6E7D] border border-[#00ACC1]/25 font-black text-xs flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-full bg-lime-tint text-primary border border-primary/25 font-black text-xs flex items-center justify-center shrink-0">
                 {article.authorNameAr.slice(0, 2)}
               </div>
               <div className="flex flex-col">
-                <span className="font-black text-xs sm:text-sm text-[#0B1C2E]">
+                <span className="font-black text-xs sm:text-sm text-dark-slate">
                   {article.authorNameAr}
                 </span>
-                <span className="text-[11px] text-[#64748B]">
+                <span className="text-[11px] text-outline">
                   {article.authorRoleAr} • {article.publishedDateAr}
                 </span>
               </div>
@@ -197,7 +218,7 @@ export default function Desktop6() {
             {authorHref && (
               <Link
                 href={authorHref}
-                className="text-xs font-bold text-[#1D6E7D] hover:underline inline-flex items-center gap-1"
+                className="text-xs font-bold text-primary hover:underline inline-flex items-center gap-1"
               >
                 <span>عرض ملف الكاتب</span>
                 <Icon name="arrow_back" className="text-[14px]" />
@@ -208,7 +229,7 @@ export default function Desktop6() {
 
         {/* Optional Cover Image (never renders broken/empty box when article is text-only) */}
         {article.imageUrl && (
-          <div className="relative w-full h-[220px] sm:h-[320px] md:h-[380px] rounded-3xl overflow-hidden border border-[#E2E8F0] shadow-[0_12px_36px_rgba(11,28,46,0.07)]">
+          <div className="relative w-full h-[220px] sm:h-[320px] md:h-[380px] rounded-2xl overflow-hidden border border-border-hairline shadow-card">
             <CaptenlyImage
               src={article.imageUrl}
               alt={article.titleAr}
@@ -221,28 +242,28 @@ export default function Desktop6() {
         )}
 
         {/* Natural Rich Editorial Reading Sheet */}
-        <section className="bg-white rounded-3xl border border-[#E2E8F0] p-5 sm:p-8 md:p-10 shadow-[0_8px_30px_rgba(11,28,46,0.04)] flex flex-col gap-6 leading-relaxed">
+        <section className="bg-surface-card rounded-2xl border border-border-hairline p-5 sm:p-8 md:p-10 shadow-card flex flex-col gap-6 leading-relaxed">
           {/* Article Summary Box (excerptAr) */}
           {article.excerptAr && (
-            <div className="rounded-2xl bg-[#EAF4F8]/65 border border-[#00ACC1]/20 border-r-4 border-r-[#1D6E7D] p-4 md:p-5 flex flex-col gap-1.5">
-              <div className="inline-flex items-center gap-1.5 text-xs font-black text-[#1D6E7D]">
+            <div className="rounded-2xl bg-lime-tint/65 border border-primary/20 border-r-4 border-r-primary p-4 md:p-5 flex flex-col gap-1.5">
+              <div className="inline-flex items-center gap-1.5 text-xs font-black text-primary">
                 <Icon name="menu_book" className="text-[15px]" />
                 <span>خلاصة المقال</span>
               </div>
-              <p className="text-sm sm:text-base font-bold text-[#0B1C2E] leading-relaxed">
+              <p className="text-sm sm:text-base font-bold text-dark-slate leading-relaxed">
                 {article.excerptAr}
               </p>
             </div>
           )}
 
           {/* Natural Formatted Paragraphs, Subheadings, Numbered & Bulleted Lists */}
-          <div className="flex flex-col gap-4 text-[#0B1C2E]">
+          <div className="flex flex-col gap-4 text-dark-slate">
             {blocks.map((block, i) => {
               if (block.type === "heading") {
                 return (
                   <h2
                     key={i}
-                    className="font-section-title text-lg md:text-xl font-black text-[#0B1C2E] border-r-4 border-[#1D6E7D] pr-3 pt-1 mt-2 leading-snug"
+                    className="font-section-title text-lg md:text-xl font-black text-dark-slate border-r-4 border-primary pr-3 pt-1 mt-2 leading-snug"
                   >
                     {block.text}
                   </h2>
@@ -255,9 +276,9 @@ export default function Desktop6() {
                     {block.items.map((item, idx) => (
                       <li
                         key={idx}
-                        className="flex items-start gap-3 rounded-2xl bg-[#F7F9FA] border border-[#E2E8F0] p-3.5 text-sm md:text-[15px] text-[#334155] leading-relaxed"
+                        className="flex items-start gap-3 rounded-2xl bg-surface-snow border border-border-hairline p-3.5 text-sm md:text-[15px] text-on-secondary-fixed-variant leading-relaxed"
                       >
-                        <span className="w-6 h-6 rounded-full bg-[#EAF4F8] border border-[#00ACC1]/30 text-[#1D6E7D] font-black text-xs flex items-center justify-center shrink-0 mt-0.5">
+                        <span className="w-6 h-6 rounded-full bg-lime-tint border border-primary/30 text-primary font-black text-xs flex items-center justify-center shrink-0 mt-0.5">
                           {idx + 1}
                         </span>
                         <span>{renderInlineBold(item)}</span>
@@ -273,9 +294,9 @@ export default function Desktop6() {
                     {block.items.map((item, idx) => (
                       <li
                         key={idx}
-                        className="flex items-start gap-2.5 text-sm md:text-[15px] text-[#334155] leading-relaxed"
+                        className="flex items-start gap-2.5 text-sm md:text-[15px] text-on-secondary-fixed-variant leading-relaxed"
                       >
-                        <span className="w-2 h-2 rounded-full bg-[#00ACC1] shrink-0 mt-2.5" />
+                        <span className="w-2 h-2 rounded-full bg-primary shrink-0 mt-2.5" />
                         <span>{renderInlineBold(item)}</span>
                       </li>
                     ))}
@@ -286,7 +307,7 @@ export default function Desktop6() {
               return (
                 <p
                   key={i}
-                  className="font-body-default text-[15px] md:text-base text-[#334155] leading-loose"
+                  className="font-body-default text-[15px] md:text-base text-on-secondary-fixed-variant leading-loose"
                 >
                   {renderInlineBold(block.text)}
                 </p>
@@ -296,18 +317,18 @@ export default function Desktop6() {
 
           {/* Optional Key Takeaways Box (from AuthorArticlesManager keyTakeawaysAr) */}
           {takeaways.length > 0 && (
-            <div className="rounded-2xl bg-[#F7F9FA] border border-[#E2E8F0] p-5 flex flex-col gap-3 mt-1">
-              <div className="flex items-center gap-2 text-sm font-black text-[#0B1C2E]">
-                <Icon name="check_circle" className="text-[18px] text-[#1D6E7D]" />
+            <div className="rounded-2xl bg-surface-snow border border-border-hairline p-5 flex flex-col gap-3 mt-1">
+              <div className="flex items-center gap-2 text-sm font-black text-dark-slate">
+                <Icon name="check_circle" className="text-[18px] text-primary" />
                 <span>أهم النقاط المستفادة</span>
               </div>
               <ul className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                 {takeaways.map((point, idx) => (
                   <li
                     key={idx}
-                    className="flex items-start gap-2 rounded-xl bg-white border border-[#E2E8F0] p-3 text-xs sm:text-sm font-semibold text-[#0B1C2E] leading-relaxed"
+                    className="flex items-start gap-2 rounded-xl bg-surface-card border border-border-hairline p-3 text-xs sm:text-sm font-semibold text-dark-slate leading-relaxed"
                   >
-                    <Icon name="check" className="text-[15px] text-[#00ACC1] shrink-0 mt-0.5" />
+                    <Icon name="check" className="text-[15px] text-primary shrink-0 mt-0.5" />
                     <span>{point}</span>
                   </li>
                 ))}
@@ -316,7 +337,7 @@ export default function Desktop6() {
           )}
 
           {/* Bottom Share & Back Actions */}
-          <div className="pt-4 border-t border-[#E2E8F0] flex items-center justify-between flex-wrap gap-3">
+          <div className="pt-4 border-t border-border-hairline flex items-center justify-between flex-wrap gap-3">
             <div className="flex items-center gap-2 flex-wrap">
               <ShareButton
                 title={article.titleAr}
@@ -329,8 +350,8 @@ export default function Desktop6() {
                 onClick={() => toggleFavorite(article.id)}
                 className={`px-4 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 border transition cursor-pointer ${
                   saved
-                    ? "bg-[#1D6E7D] text-white border-[#1D6E7D]"
-                    : "bg-[#F7F9FA] text-[#0B1C2E] border-[#E2E8F0] hover:bg-[#EAF4F8]"
+                    ? "bg-primary text-on-primary border-primary"
+                    : "bg-surface-snow text-dark-slate border-border-hairline hover:bg-lime-tint"
                 }`}
               >
                 <Icon name={saved ? "bookmark" : "bookmark_border"} className="text-[15px]" />
@@ -339,7 +360,7 @@ export default function Desktop6() {
             </div>
             <Link
               href="/magazine"
-              className="text-xs font-black text-[#1D6E7D] hover:underline inline-flex items-center gap-1"
+              className="text-xs font-black text-primary hover:underline inline-flex items-center gap-1"
             >
               <span>كل مقالات المجلة</span>
               <Icon name="arrow_back" className="text-[15px]" />
@@ -350,7 +371,7 @@ export default function Desktop6() {
         {/* Linked Facilities */}
         {recommendedFacilities.length > 0 && (
           <section className="flex flex-col gap-4 pt-2">
-            <h2 className="font-section-title text-lg md:text-2xl font-black text-[#0B1C2E]">
+            <h2 className="font-section-title text-lg md:text-2xl font-black text-dark-slate">
               منشآت مرتبطة بموضوع هذا الدليل
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
