@@ -365,7 +365,7 @@ export default function SecuritySettingsPage() {
                   setConfirmDeleteChecked(false);
                   setConfirmDeleteOpen(true);
                 }}
-                className="px-4 py-2 rounded-xl bg-status-danger text-surface-white font-bold text-micro-caption hover:opacity-90 transition-opacity shrink-0"
+                className="px-4 py-2 rounded-xl bg-status-danger text-on-primary font-bold text-micro-caption hover:opacity-90 transition-opacity shrink-0"
               >
                 حذف الحساب نهائياً
               </button>
@@ -373,7 +373,7 @@ export default function SecuritySettingsPage() {
           </div>
 
           {confirmDeleteOpen && (
-            <div className="p-4 rounded-xl bg-surface-white border border-status-danger/30 space-y-3">
+            <div className="p-4 rounded-xl bg-surface-card border border-status-danger/30 space-y-3">
               <p className="text-xs font-bold text-dark-slate">
                 هل أنت متأكد؟ سيتم حذف حسابك وكل السجلات والعمليات المرتبطة به نهائياً.
               </p>
@@ -396,7 +396,7 @@ export default function SecuritySettingsPage() {
                   type="button"
                   disabled={deletingAccount || !confirmDeleteChecked}
                   onClick={handleConfirmDeleteAccount}
-                  className="px-4 py-2 rounded-xl bg-status-danger text-surface-white font-bold text-xs disabled:opacity-50 transition-opacity"
+                  className="px-4 py-2 rounded-xl bg-status-danger text-on-primary font-bold text-xs disabled:opacity-50 transition-opacity"
                 >
                   {deletingAccount
                     ? "جاري حذف الحساب..."
