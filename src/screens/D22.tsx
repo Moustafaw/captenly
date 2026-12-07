@@ -12,6 +12,7 @@ import { ContactChannelsBar } from "@/components/editorial/ContactChannelsBar";
 import { GuestFloatingAuthBar } from "@/components/auth/GuestFloatingAuthBar";
 import { ShareButton } from "@/components/editorial/ShareButton";
 import { ScreenErrorBanner } from "@/components/editorial/ScreenStatePrimitives";
+import { JoinRequestModal } from "@/components/editorial/JoinRequestModal";
 import { cleanPublicAddressAr } from "@/lib/maps";
 
 export default function Desktop22() {
@@ -45,6 +46,7 @@ export default function Desktop22() {
   const [gplaceLoading, setGplaceLoading] = useState(false);
   const [gplaceError, setGplaceError] = useState(false);
   const [gplaceRetryNonce, setGplaceRetryNonce] = useState(0);
+  const [joinModalOpen, setJoinModalOpen] = useState(false);
 
   useEffect(() => {
     if (facility || !slug || (!slug.startsWith("gplace-") && !slug.startsWith("osm-"))) return;
@@ -330,18 +332,28 @@ export default function Desktop22() {
                 />
 
                 {!isUnclaimed && (
-                  <Link
-                    href={`/booking?facility=${facility.slug}`}
-                    onClick={(e) => {
-                      if (!isAuthenticated) {
-                        e.preventDefault();
-                        openAuthGateModal("تجهيز بيانات التسجيل والحجز");
-                      }
-                    }}
-                    className="px-5 py-2.5 rounded-full bg-[#1D6E7D] hover:bg-[#155460] text-white font-card-title-sm shadow-sm transition-colors"
-                  >
-                    تجهيز الحجز والانضمام
-                  </Link>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setJoinModalOpen(true)}
+                      className="px-5 py-2.5 rounded-full bg-dark-slate hover:bg-deep-carbon text-electric-volt font-card-title-sm inline-flex items-center gap-1.5 shadow-sm transition-colors"
+                    >
+                      <Icon name="person_add" className="text-[16px]" />
+                      <span>إرسال طلب انضمام</span>
+                    </button>
+                    <Link
+                      href={`/booking?facility=${facility.slug}`}
+                      onClick={(e) => {
+                        if (!isAuthenticated) {
+                          e.preventDefault();
+                          openAuthGateModal("تجهيز بيانات التسجيل والحجز");
+                        }
+                      }}
+                      className="px-5 py-2.5 rounded-full bg-primary hover:bg-tertiary text-on-primary font-card-title-sm shadow-sm transition-colors"
+                    >
+                      تجهيز الحجز والانضمام
+                    </Link>
+                  </>
                 )}
               </div>
 
@@ -694,6 +706,14 @@ export default function Desktop22() {
                   onWhatsappClick={handleDirectWhatsapp}
                   fullWidthPrimary
                 />
+                <button
+                  type="button"
+                  onClick={() => setJoinModalOpen(true)}
+                  className="w-full py-3 rounded-full bg-dark-slate hover:bg-deep-carbon text-electric-volt font-card-title-sm inline-flex items-center justify-center gap-1.5 shadow-sm transition-colors"
+                >
+                  <Icon name="person_add" className="text-[16px]" />
+                  <span>إرسال طلب انضمام</span>
+                </button>
                 <Link
                   href={`/booking?facility=${facility.slug}`}
                   onClick={(e) => {
@@ -702,7 +722,7 @@ export default function Desktop22() {
                       openAuthGateModal("تجهيز بيانات التسجيل والحجز");
                     }
                   }}
-                  className="w-full py-3 rounded-full bg-[#1D6E7D] hover:bg-[#155460] text-white font-card-title-sm text-center shadow-sm transition-colors"
+                  className="w-full py-3 rounded-full bg-primary hover:bg-tertiary text-on-primary font-card-title-sm text-center shadow-sm transition-colors"
                 >
                   تجهيز بيانات التسجيل ←
                 </Link>
@@ -737,6 +757,15 @@ export default function Desktop22() {
         </div>
       </div>
       <GuestFloatingAuthBar contextLabelAr={`سجّل أو أنشئ حسابك على Captenly لمقارنة ${facility.nameAr} أو حفظها والتواصل المباشر`} />
+      <JoinRequestModal
+        open={joinModalOpen}
+        onClose={() => setJoinModalOpen(false)}
+        targetType="facility"
+        targetId={facility.id}
+        targetNameAr={facility.nameAr}
+        whatsappNumber={facility.whatsappNumber}
+        defaultSpecialtyAr={facility.specialtiesAr[0]}
+      />
     </div>
   );
 }

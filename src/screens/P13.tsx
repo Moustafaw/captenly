@@ -12,6 +12,7 @@ import { ContactChannelsBar } from "@/components/editorial/ContactChannelsBar";
 import { GuestFloatingAuthBar } from "@/components/auth/GuestFloatingAuthBar";
 import { ShareButton } from "@/components/editorial/ShareButton";
 import { ScreenErrorBanner } from "@/components/editorial/ScreenStatePrimitives";
+import { JoinRequestModal } from "@/components/editorial/JoinRequestModal";
 import { cleanPublicAddressAr } from "@/lib/maps";
 
 export default function Phone13() {
@@ -44,6 +45,7 @@ export default function Phone13() {
   const [gplaceLoading, setGplaceLoading] = useState(false);
   const [gplaceError, setGplaceError] = useState(false);
   const [gplaceRetryNonce, setGplaceRetryNonce] = useState(0);
+  const [joinModalOpen, setJoinModalOpen] = useState(false);
 
   useEffect(() => {
     if (facility || !slug || (!slug.startsWith("gplace-") && !slug.startsWith("osm-"))) return;
@@ -541,6 +543,14 @@ export default function Phone13() {
             onWhatsappClick={handleWhatsapp}
             fullWidthPrimary
           />
+          <button
+            type="button"
+            onClick={() => setJoinModalOpen(true)}
+            className="py-3 rounded-full bg-dark-slate hover:bg-deep-carbon text-electric-volt text-xs font-black inline-flex items-center justify-center gap-1.5 shadow-sm transition"
+          >
+            <Icon name="person_add" className="text-[16px]" />
+            <span>إرسال طلب انضمام</span>
+          </button>
           <Link
             href={`/booking?facility=${facility.slug}`}
             onClick={(e) => {
@@ -549,13 +559,22 @@ export default function Phone13() {
                 openAuthGateModal("تجهيز الحجز والتسجيل");
               }
             }}
-            className="py-3 rounded-full bg-[#1D6E7D] hover:bg-[#165966] text-white text-xs font-black text-center shadow-sm transition"
+            className="py-3 rounded-full bg-primary hover:bg-tertiary text-on-primary text-xs font-black text-center shadow-sm transition"
           >
             تجهيز الحجز ←
           </Link>
         </div>
       )}
       <GuestFloatingAuthBar contextLabelAr={`أنشئ حسابك على Captenly لحفظ ${facility.nameAr} أو مقارنتها والتواصل المباشر`} />
+      <JoinRequestModal
+        open={joinModalOpen}
+        onClose={() => setJoinModalOpen(false)}
+        targetType="facility"
+        targetId={facility.id}
+        targetNameAr={facility.nameAr}
+        whatsappNumber={facility.whatsappNumber}
+        defaultSpecialtyAr={facility.specialtiesAr[0]}
+      />
     </div>
   );
 }

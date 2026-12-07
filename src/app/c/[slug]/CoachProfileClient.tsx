@@ -12,6 +12,7 @@ import {
   ScreenLoadingSkeleton,
   ArticleCard,
 } from "@/components/editorial/ScreenStatePrimitives";
+import { JoinRequestModal } from "@/components/editorial/JoinRequestModal";
 
 export default function CoachPublicProfilePage() {
   const routeParams = useParams<{ slug?: string | string[] }>();
@@ -41,6 +42,7 @@ export default function CoachPublicProfilePage() {
   const [selectedSessions, setSelectedSessions] = useState<8 | 12>(8);
   const [selectedOfferId, setSelectedOfferId] = useState<string>("");
   const [copiedCoachId, setCopiedCoachId] = useState(false);
+  const [joinModalOpen, setJoinModalOpen] = useState(false);
 
   const handleCopyCoachId = async (code: string) => {
     try {
@@ -233,6 +235,15 @@ export default function CoachPublicProfilePage() {
               onWhatsappClick={handleWhatsappLead}
               fullWidthPrimary
             />
+
+            <button
+              type="button"
+              onClick={() => setJoinModalOpen(true)}
+              className="w-full py-2.5 px-4 rounded-full bg-dark-slate hover:bg-deep-carbon text-electric-volt text-xs font-bold text-center inline-flex items-center justify-center gap-1.5 shadow-sm transition-colors"
+            >
+              <Icon name="person_add" className="text-[16px]" />
+              <span>إرسال طلب انضمام</span>
+            </button>
 
             <Link
               href={`/booking?coach=${coach.slug}`}
@@ -457,6 +468,17 @@ export default function CoachPublicProfilePage() {
         </div>
       </div>
       <GuestFloatingAuthBar contextLabelAr={`أنشئ حسابك على Captenly لحفظ الكابتن ${coach.fullNameAr} والتواصل المباشر معه`} />
+      <JoinRequestModal
+        open={joinModalOpen}
+        onClose={() => setJoinModalOpen(false)}
+        targetType="coach"
+        targetId={coach.id}
+        targetNameAr={coach.fullNameAr}
+        whatsappNumber={coach.whatsappNumber}
+        defaultPackageNameAr={`باقة تدريب خاصة (${selectedSessions} حصص)`}
+        estimatedTotalEgp={selectedSessions === 8 ? coach.privatePackage8Egp : coach.privatePackage12Egp}
+        defaultSpecialtyAr={coach.specialties[0]?.nameAr}
+      />
     </div>
   );
 }
