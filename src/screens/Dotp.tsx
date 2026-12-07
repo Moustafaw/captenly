@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Icon } from "@/components/Icon";
 import { useCaptenly } from "@/context/CaptenlyContext";
+import { CaptenlyImage } from "@/components/CaptenlyImage";
 
 function DotpInner() {
   const router = useRouter();
@@ -82,53 +83,85 @@ function DotpInner() {
   };
 
   return (
-    <div className="screen-root min-h-screen bg-canvas-alabaster flex items-center justify-center p-6">
-      <div className="max-w-[520px] w-full bg-surface-card rounded-[24px] p-8 shadow-xl flex flex-col gap-6 text-center">
-        <div className="w-14 h-14 rounded-2xl bg-lime-tint text-deep-olive flex items-center justify-center mx-auto">
-          <Icon name="verified" className="text-[28px]" />
+    <div className="screen-root min-h-screen bg-canvas-alabaster flex flex-col justify-center p-4 lg:p-6" dir="rtl">
+      <div className="max-w-[520px] w-full mx-auto flex flex-col gap-5">
+        <div className="flex items-center justify-between">
+          <Link href="/" className="flex items-center gap-2">
+            <CaptenlyImage
+              src="/images/logo/captenly-logo-horizontal-dark.png"
+              alt="كابتنلي"
+              width={148}
+              height={36}
+              className="h-9 w-auto object-contain"
+            />
+          </Link>
+          <Link
+            href="/auth/login"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-surface-card border border-outline-variant text-xs font-bold text-on-surface-variant hover:text-primary"
+          >
+            <Icon name="arrow_forward" className="text-[14px]" />
+            <span>العودة للدخول</span>
+          </Link>
         </div>
 
-        <div>
-          <h1 className="font-hero-headline text-[24px] text-dark-slate">
-            تأكيد رقم الهاتف وتفعيل كود العضوية
-          </h1>
-          <p className="font-body-compact text-text-muted mt-1">
-            أدخل رمز التحقق المكون من 6 أرقام المرسل إليك ({currentPersona.phone || "بريدك / هاتفك المسجل"}).
-          </p>
-        </div>
-
-        <div className="rounded-xl bg-surface-snow p-3 text-xs font-bold text-deep-olive">
-          كود عضويتك المخصص: <span className="font-mono text-sm">{codeParam}</span>
-        </div>
-
-        <form onSubmit={handleConfirm} className="flex flex-col gap-5">
-          <div className="flex items-center justify-center gap-2" dir="ltr">
-            {digits.map((digit, idx) => (
-              <input
-                key={idx}
-                type="text"
-                inputMode="numeric"
-                maxLength={1}
-                value={digit}
-                onChange={(e) => handleDigit(idx, e.target.value)}
-                className="w-12 h-14 text-center text-xl font-black rounded-xl bg-surface-snow border border-surface-container focus:border-deep-olive outline-none text-dark-slate"
-              />
-            ))}
+        <div className="bg-surface-card rounded-xl border border-outline-variant p-6 lg:p-8 shadow-sm flex flex-col gap-5 text-center">
+          <div className="w-14 h-14 rounded-xl bg-lime-tint text-primary flex items-center justify-center mx-auto">
+            <Icon name="verified" className="text-[28px]" />
           </div>
 
-          {errorMsg && <div className="text-xs font-bold text-status-danger">{errorMsg}</div>}
+          <div>
+            <h1 className="font-hero-headline-mobile lg:font-hero-headline text-on-surface">
+              تأكيد رمز التحقق وتفعيل كود العضوية
+            </h1>
+            <p className="font-body-compact text-on-surface-variant mt-1">
+              أدخل رمز التحقق المكون من 6 أرقام المرسل إليك ({currentPersona.phone || "بريدك / هاتفك المسجل"}).
+            </p>
+          </div>
 
-          <button
-            type="submit"
-            className="w-full py-3.5 rounded-full bg-dark-slate text-electric-volt font-card-title shadow-md hover:opacity-95"
-          >
-            تأكيد الرمز والمتابعة ←
-          </button>
-        </form>
+          {codeParam && (
+            <div className="rounded-lg bg-surface-container-low border border-border-hairline p-3 text-xs font-bold text-primary">
+              كود عضويتك المخصص: <span className="font-mono text-sm">{codeParam}</span>
+            </div>
+          )}
 
-        <Link href="/auth/login" className="text-xs text-text-muted hover:text-dark-slate">
-          العودة لتعديل رقم الهاتف
-        </Link>
+          <form onSubmit={handleConfirm} className="flex flex-col gap-5">
+            <div className="flex items-center justify-center gap-2" dir="ltr">
+              {digits.map((digit, idx) => (
+                <input
+                  key={idx}
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={1}
+                  aria-label={`الرقم ${idx + 1} من رمز التحقق`}
+                  value={digit}
+                  onChange={(e) => handleDigit(idx, e.target.value)}
+                  className="w-11 h-14 text-center text-xl font-bold rounded-lg bg-surface-card border border-outline-variant focus:border-primary outline-none text-on-surface font-mono"
+                />
+              ))}
+            </div>
+
+            {errorMsg && (
+              <div
+                role="alert"
+                className="p-3 rounded-lg bg-error-container border border-error/25 text-on-error-container text-xs font-bold"
+              >
+                {errorMsg}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={verifying}
+              className="w-full py-3.5 rounded-full bg-primary hover:bg-tertiary text-on-primary font-card-title shadow-sm transition-colors disabled:opacity-60"
+            >
+              {verifying ? "جاري التحقق..." : "تأكيد الرمز والمتابعة"}
+            </button>
+          </form>
+
+          <Link href="/auth/login" className="text-xs font-bold text-on-surface-variant hover:text-primary">
+            العودة لتسجيل الدخول بكلمة المرور
+          </Link>
+        </div>
       </div>
     </div>
   );
