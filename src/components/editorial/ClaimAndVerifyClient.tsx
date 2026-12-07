@@ -10,6 +10,7 @@ import { EGYPT_CITY_PRESETS } from "@/lib/maps";
 import { AvatarUploader } from "@/components/editorial/AvatarUploader";
 import { GuestAccountGateScreen } from "@/components/auth/GuestAccountGateScreen";
 import { FacilityLocationsField } from "@/components/maps/FacilityLocationsField";
+import { ScreenLoadingSkeleton } from "@/components/editorial/ScreenStatePrimitives";
 import type { FacilityLocation } from "@/types/captenly";
 
 interface ClaimAndVerifyClientProps {
@@ -23,6 +24,7 @@ export function ClaimAndVerifyClient({
 }: ClaimAndVerifyClientProps) {
   const {
     isAuthenticated,
+    storageHydrated,
     currentPersona,
     facilities,
     roleClaims,
@@ -93,7 +95,15 @@ export function ClaimAndVerifyClient({
     }
     return [];
   });
-  const [managerName, setManagerName] = useState(currentPersona.fullNameAr || "");
+  const resolveAuthenticName = (name?: string) => {
+    const trimmed = (name || "").trim();
+    if (!isAuthenticated || !trimmed || trimmed === "زائر كابتنلي") return "";
+    return trimmed;
+  };
+
+  const [managerName, setManagerName] = useState(() =>
+    resolveAuthenticName(currentPersona.fullNameAr)
+  );
   const [roleTitleAr, setRoleTitleAr] = useState("");
   const [facPhone, setFacPhone] = useState(currentPersona.phone || "");
   const [facWhatsapp, setFacWhatsapp] = useState(
@@ -124,7 +134,9 @@ export function ClaimAndVerifyClient({
 
   // Coach verification state
   const [coachAvatarUrl, setCoachAvatarUrl] = useState<string>(currentPersona.avatarUrl || "");
-  const [coachName, setCoachName] = useState(currentPersona.fullNameAr || "");
+  const [coachName, setCoachName] = useState(() =>
+    resolveAuthenticName(currentPersona.fullNameAr)
+  );
   const [coachTitle, setCoachTitle] = useState("");
   const [coachPhone, setCoachPhone] = useState(currentPersona.phone || "");
   const [coachWhatsapp, setCoachWhatsapp] = useState("");
@@ -201,27 +213,46 @@ export function ClaimAndVerifyClient({
   }, [linkedExistingFacility, currentPersona.memberCode]);
 
   useEffect(() => {
-    if (currentPersona.fullNameAr) {
-      setManagerName((prev) => prev || currentPersona.fullNameAr);
-      setCoachName((prev) => prev || currentPersona.fullNameAr);
-    }
-    if (currentPersona.phone) {
+    const safeName =
+      isAuthenticated &&
+      currentPersona.fullNameAr &&
+      currentPersona.fullNameAr.trim() !== "زائر كابتنلي"
+        ? currentPersona.fullNameAr.trim()
+        : "";
+    setManagerName((prev) =>
+      prev.trim() === "زائر كابتنلي" ? safeName : prev || safeName
+    );
+    setCoachName((prev) =>
+      prev.trim() === "زائر كابتنلي" ? safeName : prev || safeName
+    );
+    if (isAuthenticated && currentPersona.phone) {
       setFacPhone((prev) => prev || currentPersona.phone);
       setCoachPhone((prev) => prev || currentPersona.phone);
     }
-    if (currentPersona.avatarUrl) {
+    if (isAuthenticated && currentPersona.avatarUrl) {
       setCoachAvatarUrl((prev) => prev || currentPersona.avatarUrl || "");
     }
     if (currentPersona.city && currentPersona.city !== "كل مصر") {
       setCoachCity((prev) => prev || currentPersona.city);
     }
   }, [
+    isAuthenticated,
     currentPersona.id,
     currentPersona.fullNameAr,
     currentPersona.phone,
     currentPersona.avatarUrl,
     currentPersona.city,
   ]);
+
+  if (!storageHydrated) {
+    return (
+      <div className="min-h-screen bg-canvas-alabaster pt-8 pb-16 px-margin lg:px-margin-desktop">
+        <div className="max-w-[1120px] mx-auto">
+          <ScreenLoadingSkeleton cards={3} label="جاري تحميل بوابة التوثيق والمطالبة..." />
+        </div>
+      </div>
+    );
+  }
 
   if (!isAuthenticated) {
     return (
@@ -285,7 +316,9 @@ export function ClaimAndVerifyClient({
         publicDescriptionAr: facilityDescAr.trim() || undefined,
         isAcademyInHostClubs: isAcademyMode,
         locations: facilityLocations,
-        managerName: managerName.trim() || currentPersona.fullNameAr,
+        managerName:
+          managerName.trim() ||
+          (currentPersona.fullNameAr !== "زائر كابتنلي" ? currentPersona.fullNameAr : ""),
         roleTitleAr: roleTitleAr.trim() || "إدارة المنشأة",
         phone: facPhone.trim(),
         whatsappNumber: facWhatsapp.trim() || undefined,
@@ -426,12 +459,24 @@ export function ClaimAndVerifyClient({
               {myClaims.map((claim) => {
                 const badge =
                   claim.status === "approved"
-                    ? { text: "معتمد ومفعل ✓", cls: "bg-lime-tint text-deep-olive" }
+                    ? {
+                        text: "موثق رسمياً ✓",
+                        cls: "bg-lime-tint text-primary border border-primary/25",
+                      }
                     : claim.status === "rejected"
-                    ? { text: "مرفوض — راجع الملاحظة", cls: "bg-red-50 text-status-danger" }
+                    ? {
+                        text: "مرفوض — راجع الملاحظة",
+                        cls: "bg-error-container text-on-error-container border border-error/25",
+                      }
                     : claim.status === "withdrawn"
-                    ? { text: "تم سحب الطلب", cls: "bg-surface-container text-text-muted" }
-                    : { text: "قيد المراجعة الإدارية ⏳", cls: "bg-amber-50 text-amber-900" };
+                    ? {
+                        text: "تم سحب الطلب",
+                        cls: "bg-surface-container text-on-surface-variant border border-outline-variant",
+                      }
+                    : {
+                        text: "قيد المراجعة ⏳",
+                        cls: "bg-amber-50 text-status-warning border border-amber-200",
+                      };
                 return (
                   <div
                     key={claim.id}
@@ -488,8 +533,8 @@ export function ClaimAndVerifyClient({
               <div>
                 <p className="font-card-title-sm text-card-title-sm">{statusFeedback.msg}</p>
                 {statusFeedback.ok && effectiveMode === "coach" && (
-                  <p className="text-xs text-deep-olive mt-1 font-bold">
-                    حالة الطلب: ⏳ قيد المراجعة — حساب السبّاح/ولي الأمر ({currentPersona.memberCode}) مستمر بالعمل دون انقطاع.
+                  <p className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-status-warning text-xs mt-1 font-bold w-fit">
+                    <span>حالة الطلب: ⏳ قيد المراجعة — حساب السبّاح/ولي الأمر ({currentPersona.memberCode}) مستمر بالعمل دون انقطاع.</span>
                   </p>
                 )}
               </div>
@@ -823,7 +868,7 @@ export function ClaimAndVerifyClient({
                     required
                     value={coachName}
                     onChange={(e) => setCoachName(e.target.value)}
-                    placeholder="كابتن أحمد الشناوي"
+                    placeholder="الاسم الثلاثي للكابتن كما في البطاقة"
                     className="rounded-xl bg-surface-snow px-4 py-3 text-dark-slate outline-none border border-surface-container focus:border-deep-olive"
                   />
                 </div>
@@ -1072,7 +1117,7 @@ export function ClaimAndVerifyClient({
                 <ul className="flex flex-col gap-2 font-body-compact text-text-muted">
                   <li className="flex items-start gap-2">
                     <Icon name="pending_actions" className="text-[18px] text-deep-olive shrink-0" />
-                    <span>يبقى حساب السبّاح/ولي الأمر مفعلاً لديك خلال فترة المراجعة (24–48 ساعة).</span>
+                    <span>يبقى حساب السبّاح/ولي الأمر مفعلاً لديك خلال فترة المراجعة الإدارية.</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <Icon name="verified" className="text-[18px] text-deep-olive shrink-0" />
