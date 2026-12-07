@@ -13,6 +13,10 @@ import { QrCameraScannerModal } from "@/components/qr/QrCameraScannerModal";
 import { FacilityOpsAuditTab } from "@/components/facility-desk/FacilityOpsAuditTab";
 import { FacilitySubscribersTab } from "@/components/facility-desk/FacilitySubscribersTab";
 import { FacilitySettingsDeskTab } from "@/components/facility-desk/FacilitySettingsDeskTab";
+import {
+  ScreenEmptyState,
+  ScreenLoadingSkeleton,
+} from "@/components/editorial/ScreenStatePrimitives";
 import type { FacilityStaffRole } from "@/types/captenly";
 
 type FacilitySectionTab =
@@ -21,7 +25,9 @@ type FacilitySectionTab =
   | "desk_settings"
   | "schedules"
   | "coaches"
-  | "articles";
+  | "articles"
+  | "reports"
+  | "complaints";
 
 const TRACK_LABELS: Record<"school" | "buds" | "prep" | "team" | "ladies", string> = {
   school: "مدارس السباحة",
@@ -53,6 +59,7 @@ export default function FacilityDashboardPage() {
     confirmReceiptByProviderAsync,
     currentPersona,
     isAuthenticated,
+    storageHydrated,
     effectiveOffline,
     offlineQueue,
     syncStatusSummary,
@@ -119,6 +126,8 @@ export default function FacilityDashboardPage() {
       { id: "schedules", labelAr: "بطاقات المواعيد والأسعار", icon: "schedule" },
       { id: "coaches", labelAr: "كباتن الأكاديمية والشهادات", icon: "sports" },
       { id: "articles", labelAr: "مقالات ومنشورات المنشأة", icon: "article" },
+      { id: "reports", labelAr: "التقارير المالية", icon: "bar_chart" },
+      { id: "complaints", labelAr: "الشكاوى والبلاغات", icon: "warning" },
     ];
     if (isStaffMode && staffRole === "subscriptions_manager") {
       return all.filter((t) => t.id === "ops" || t.id === "subscribers");
@@ -147,7 +156,9 @@ export default function FacilityDashboardPage() {
       qTab === "desk_settings" ||
       qTab === "schedules" ||
       qTab === "coaches" ||
-      qTab === "articles"
+      qTab === "articles" ||
+      qTab === "reports" ||
+      qTab === "complaints"
     ) {
       setActiveTab(qTab);
     }
@@ -188,6 +199,16 @@ export default function FacilityDashboardPage() {
 
   const pendingOfflineCount = offlineQueue.filter((q) => !q.synced).length;
 
+  if (!storageHydrated) {
+    return (
+      <div className="min-h-screen bg-canvas-alabaster pt-8 pb-20 px-4 md:px-6" dir="rtl">
+        <div className="max-w-[1280px] mx-auto">
+          <ScreenLoadingSkeleton cards={4} label="جاري تحميل لوحة إدارة المنشأة..." />
+        </div>
+      </div>
+    );
+  }
+
   if (!isAuthenticated) {
     return (
       <GuestAccountGateScreen
@@ -215,18 +236,18 @@ export default function FacilityDashboardPage() {
     );
 
     return (
-      <div className="min-h-screen bg-[#F7F9FA] pt-8 pb-20" dir="rtl">
-        <div className="max-w-3xl mx-auto px-4 flex flex-col gap-6 animate-captenly-enter">
-          <div className="rounded-3xl bg-white p-6 md:p-8 shadow-soft-luxury border border-sand-border flex flex-col gap-5">
+      <div className="min-h-screen bg-canvas-alabaster pt-8 pb-20" dir="rtl">
+        <div className="max-w-3xl mx-auto px-4 flex flex-col gap-6">
+          <div className="rounded-3xl bg-surface-card p-6 md:p-8 shadow-sm border border-outline-variant flex flex-col gap-5">
             <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-2xl bg-[#0F4C5C] text-white flex items-center justify-center">
+              <div className="w-12 h-12 rounded-2xl bg-deep-carbon text-on-primary flex items-center justify-center">
                 <Icon name="pool" size={24} />
               </div>
               <div>
-                <h1 className="text-xl font-black text-[#0F4C5C]">
+                <h1 className="text-xl font-black text-on-surface">
                   لا توجد منشأة مرتبطة بحسابك حتى الآن
                 </h1>
-                <p className="text-xs text-ink-muted mt-0.5">
+                <p className="text-xs text-on-surface-variant mt-0.5">
                   أضف اسم منشأتك أو أكاديميتك وحدد موقعها الدقيق عبر الخريطة لتُفتح لك لوحة
                   الإدارة مباشرة، أو اقبل دعوة وظيفية من منشأة قائمة.
                 </p>
@@ -234,9 +255,9 @@ export default function FacilityDashboardPage() {
             </div>
 
             {latestFacilityClaim && (
-              <div className="rounded-2xl bg-[#EAF4F8] p-4 border border-[#1D6E7D]/25 flex flex-col gap-1.5">
+              <div className="rounded-2xl bg-lime-tint p-4 border border-primary/25 flex flex-col gap-1.5">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <span className="font-bold text-xs text-[#0F4C5C]">
+                  <span className="font-bold text-xs text-on-surface">
                     حالة طلبك:{" "}
                     {latestFacilityClaim.targetFacilityNameAr ||
                       (typeof latestFacilityClaim.proposedPayload?.nameAr === "string"
@@ -247,32 +268,32 @@ export default function FacilityDashboardPage() {
                   <span
                     className={`px-2.5 py-0.5 rounded-full text-[11px] font-black ${
                       latestFacilityClaim.status === "pending_review"
-                        ? "bg-amber-100 text-amber-900"
+                        ? "bg-amber-50 text-status-warning border border-amber-200"
                         : latestFacilityClaim.status === "rejected"
-                          ? "bg-rose-100 text-rose-800"
+                          ? "bg-error-container text-on-error-container"
                           : latestFacilityClaim.status === "withdrawn"
-                            ? "bg-slate-200 text-slate-700"
-                            : "bg-[#0F4C5C] text-white"
+                            ? "bg-surface-container text-on-surface-variant"
+                            : "bg-primary text-on-primary"
                     }`}
                   >
                     {latestFacilityClaim.status === "pending_review"
-                      ? "⏳ قيد مراجعة الإدارة"
+                      ? "⏳ قيد المراجعة"
                       : latestFacilityClaim.status === "rejected"
                         ? "مرفوض"
                         : latestFacilityClaim.status === "withdrawn"
                           ? "تم سحب الطلب"
-                          : "معتمد"}
+                          : "موثق رسمياً ✓"}
                   </span>
                 </div>
                 {latestFacilityClaim.reviewerNoteAr && (
-                  <p className="text-xs text-ink-muted">{latestFacilityClaim.reviewerNoteAr}</p>
+                  <p className="text-xs text-on-surface-variant">{latestFacilityClaim.reviewerNoteAr}</p>
                 )}
               </div>
             )}
 
             {acceptedStaffInvites.length > 0 && (
-              <div className="rounded-2xl bg-[#F7F9FA] p-4 border border-sand-border flex flex-col gap-2.5">
-                <span className="text-xs font-bold text-[#0F4C5C]">
+              <div className="rounded-2xl bg-canvas-alabaster p-4 border border-outline-variant flex flex-col gap-2.5">
+                <span className="text-xs font-bold text-on-surface">
                   منشآت لديك فيها صلاحية موظف مفعّلة:
                 </span>
                 <div className="flex flex-wrap gap-2">
@@ -281,7 +302,7 @@ export default function FacilityDashboardPage() {
                       key={st.id}
                       type="button"
                       onClick={() => switchToStaffMode(st.id)}
-                      className="px-4 py-2 rounded-full bg-[#0F4C5C] text-white text-xs font-bold hover:bg-[#1D6E7D] cursor-pointer"
+                      className="px-4 py-2 rounded-full bg-primary text-on-primary text-xs font-bold hover:bg-tertiary cursor-pointer"
                     >
                       الدخول كـ {st.roleTitleAr} في {st.facilityNameAr} ←
                     </button>
@@ -293,13 +314,13 @@ export default function FacilityDashboardPage() {
             <div className="flex flex-wrap items-center gap-3">
               <Link
                 href="/claim"
-                className="px-6 py-3 rounded-full bg-[#0F4C5C] text-white font-bold text-xs shadow-soft-luxury hover:bg-[#1D6E7D]"
+                className="px-6 py-3 rounded-full bg-primary text-on-primary font-bold text-xs shadow-sm hover:bg-tertiary transition-colors"
               >
                 أضف منشأتك / أكاديميتك وحدد موقعها الآن ←
               </Link>
               <Link
                 href="/dashboard/athlete"
-                className="px-5 py-3 rounded-full bg-[#F7F9FA] border border-sand-border text-[#0F4C5C] font-bold text-xs"
+                className="px-5 py-3 rounded-full bg-canvas-alabaster border border-outline-variant text-on-surface font-bold text-xs"
               >
                 العودة للوحة العضو
               </Link>
@@ -346,20 +367,20 @@ export default function FacilityDashboardPage() {
   const rosterCoaches = facility.coachRoster || [];
 
   return (
-    <div className="min-h-screen bg-[#F7F9FA] pt-6 pb-24" dir="rtl">
+    <div className="min-h-screen bg-canvas-alabaster pt-6 pb-24" dir="rtl">
       <div className="max-w-[1280px] mx-auto px-4 md:px-6 flex flex-col gap-6">
         {/* Staff Mode Active Banner */}
         {isStaffMode && activeStaffAssignment && (
-          <div className="rounded-2xl bg-[#EAF4F8] border-2 border-[#1D6E7D] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-soft-luxury animate-captenly-enter">
+          <div className="rounded-2xl bg-lime-tint border-2 border-primary p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[#0F4C5C] text-white flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-primary text-on-primary flex items-center justify-center shrink-0">
                 <Icon name="badge" size={20} />
               </div>
               <div>
-                <div className="text-xs font-black text-[#0F4C5C]">
+                <div className="text-xs font-black text-on-surface">
                   وضع تبديل الحساب الوظيفي نشط — {activeStaffAssignment.roleTitleAr}
                 </div>
-                <p className="text-xs text-ink-slate mt-0.5">
+                <p className="text-xs text-on-surface-variant mt-0.5">
                   أنت تتصفح الآن واجهة <strong>{facility.nameAr}</strong> بصلاحيات محددة لوظيفتك (
                   {activeStaffAssignment.roleTitleAr}) فقط.
                 </p>
@@ -368,15 +389,15 @@ export default function FacilityDashboardPage() {
             <button
               type="button"
               onClick={() => switchToStaffMode(null)}
-              className="px-4 py-2 rounded-full bg-[#0F4C5C] text-white text-xs font-bold shrink-0 hover:bg-[#1D6E7D] cursor-pointer"
+              className="px-4 py-2 rounded-full bg-primary text-on-primary text-xs font-bold shrink-0 hover:bg-tertiary cursor-pointer"
             >
               إنهاء وضع الموظف والعودة لحسابي الشخصي ↩
             </button>
           </div>
         )}
 
-        {/* Option B Deep Ocean Hero Bar */}
-        <section className="rounded-3xl bg-[#0F4C5C] text-white p-6 md:p-8 shadow-soft-luxury flex flex-col lg:flex-row lg:items-center justify-between gap-6 border border-[#1D6E7D]/40">
+        {/* Facility Header */}
+        <section className="rounded-3xl bg-deep-carbon text-on-primary p-6 md:p-8 shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-6 border border-primary/40">
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
             {!isStaffMode || staffRole === "general_staff" ? (
               <AvatarUploader
@@ -389,7 +410,7 @@ export default function FacilityDashboardPage() {
                 onLocalSelect={(dataUrl) => updateFacilityHeroImage(facility.id, dataUrl)}
               />
             ) : (
-              <div className="w-20 h-20 rounded-2xl overflow-hidden bg-white/10 border-2 border-white/25 flex items-center justify-center shrink-0">
+              <div className="w-20 h-20 rounded-2xl overflow-hidden bg-surface-card/10 border-2 border-surface-card/25 flex items-center justify-center shrink-0">
                 {facility.heroImage ? (
                   <img
                     src={facility.heroImage}
@@ -410,7 +431,7 @@ export default function FacilityDashboardPage() {
                       ? "bg-amber-400/20 text-amber-200"
                       : facility.supplyStatus === "verified_active"
                         ? "bg-emerald-400/20 text-emerald-100 border border-emerald-300/30"
-                        : "bg-white/15 text-white"
+                        : "bg-surface-card/15 text-on-primary"
                   }`}
                 >
                   {isUnclaimed
@@ -419,7 +440,7 @@ export default function FacilityDashboardPage() {
                       ? "✓ منشأة موثقة رسمياً بالشارة الخضراء"
                       : "✓ منشأة منشورة وتُدار عبر حسابك"}
                 </span>
-                <span className="text-xs text-[#EAF4F8]/90">
+                <span className="text-xs text-lime-tint/90">
                   {facility.city}
                   {facility.district ? ` • ${facility.district}` : ""}
                   {facility.locations && facility.locations.length > 1
@@ -429,8 +450,8 @@ export default function FacilityDashboardPage() {
                 <span
                   className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
                     effectiveOffline
-                      ? "bg-amber-400 text-[#0F4C5C]"
-                      : "bg-white/15 text-[#EAF4F8]"
+                      ? "bg-amber-400 text-deep-carbon"
+                      : "bg-surface-card/15 text-lime-tint"
                   }`}
                 >
                   {effectiveOffline
@@ -439,12 +460,12 @@ export default function FacilityDashboardPage() {
                 </span>
               </div>
 
-              <h1 className="text-2xl md:text-3xl font-black text-white">
+              <h1 className="text-2xl md:text-3xl font-black text-on-primary">
                 {isStaffMode && activeStaffAssignment
                   ? `${facility.nameAr} — (${activeStaffAssignment.roleTitleAr})`
                   : `غرفة عمليات وإدارة المنشأة: ${facility.nameAr}`}
               </h1>
-              <p className="text-xs md:text-sm text-[#EAF4F8]/85 max-w-2xl leading-relaxed">
+              <p className="text-xs md:text-sm text-lime-tint/85 max-w-2xl leading-relaxed">
                 بوابة QR ميدانية أوفلاين، رقابة حضور اليوم، تسعير مية ديناميكي لكل منشأة مع
                 الخصومات، ربط الأكاديميات وصلاحيات مسح الكباتن.
               </p>
@@ -480,8 +501,8 @@ export default function FacilityDashboardPage() {
                 }}
                 className={`px-4 py-2.5 rounded-full text-xs font-black cursor-pointer ${
                   (syncStatusSummary?.failedCount ?? 0) > 0
-                    ? "bg-rose-500 text-white hover:bg-rose-600"
-                    : "bg-amber-400 text-[#0F4C5C] hover:bg-amber-300"
+                    ? "bg-error text-on-primary hover:opacity-90"
+                    : "bg-amber-400 text-deep-carbon hover:bg-amber-300"
                 }`}
               >
                 {(syncStatusSummary?.failedCount ?? 0) > 0
@@ -496,7 +517,7 @@ export default function FacilityDashboardPage() {
               <>
                 <Link
                   href="/dashboard/facility/gate"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white text-[#0F4C5C] font-black text-xs hover:bg-[#EAF4F8] shadow-soft-luxury transition-all"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-surface-card text-deep-carbon font-black text-xs hover:bg-lime-tint shadow-sm transition-all"
                 >
                   <Icon name="qr_code_scanner" size={18} />
                   <span>فتح كشك البوابة QR</span>
@@ -504,7 +525,7 @@ export default function FacilityDashboardPage() {
                 <button
                   type="button"
                   onClick={() => setScannerOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#1D6E7D] text-white font-bold text-xs hover:bg-[#237f90] border border-white/20 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-primary text-on-primary font-bold text-xs hover:bg-tertiary border border-surface-card/20 cursor-pointer"
                 >
                   <Icon name="photo_camera" size={16} />
                   <span>مسح سريع من اللوحة</span>
@@ -514,13 +535,13 @@ export default function FacilityDashboardPage() {
 
             <Link
               href="/claim"
-              className="px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold text-xs text-center border border-white/15"
+              className="px-4 py-2.5 rounded-full bg-surface-card/10 hover:bg-surface-card/20 text-on-primary font-bold text-xs text-center border border-surface-card/15"
             >
               تعديل المواقع والفروع
             </Link>
             <Link
               href={`/academy/${facility.slug}`}
-              className="px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold text-xs text-center border border-white/15"
+              className="px-4 py-2.5 rounded-full bg-surface-card/10 hover:bg-surface-card/20 text-on-primary font-bold text-xs text-center border border-surface-card/15"
             >
               معاينة صفحة المنشأة العامة ←
             </Link>
@@ -530,10 +551,10 @@ export default function FacilityDashboardPage() {
         {/* Feedback Alert */}
         {feedback && (
           <div
-            className={`rounded-2xl p-4 flex items-center justify-between border animate-captenly-enter ${
+            className={`rounded-2xl p-4 flex items-center justify-between border ${
               feedback.ok
-                ? "bg-emerald-50 border-emerald-200 text-emerald-900"
-                : "bg-rose-50 border-rose-200 text-rose-900"
+                ? "bg-emerald-50 border-emerald-200 text-status-success"
+                : "bg-error-container border-error/25 text-on-error-container"
             }`}
           >
             <div className="flex items-center gap-2 font-bold text-xs sm:text-sm">
@@ -550,38 +571,38 @@ export default function FacilityDashboardPage() {
           </div>
         )}
 
-        {/* Option B KPI Metrics Row */}
+        {/* Real KPI Metrics Row */}
         {(!isStaffMode || staffRole === "accounts_manager" || staffRole === "general_staff") && (
           <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-soft-luxury border border-sand-border">
-              <span className="text-xs text-ink-muted">المشتركون والدفاتر النشطة</span>
-              <div className="text-2xl sm:text-3xl font-black text-[#0F4C5C] mt-1 tabular-nums">
+            <div className="bg-surface-card rounded-2xl p-4 sm:p-5 shadow-sm border border-outline-variant">
+              <span className="text-xs text-on-surface-variant">المشتركون والدفاتر النشطة</span>
+              <div className="text-2xl sm:text-3xl font-black text-on-surface mt-1 tabular-nums">
                 {facilityLedgers.length}
               </div>
             </div>
-            <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-soft-luxury border border-sand-border">
-              <span className="text-xs text-ink-muted">الأكاديميات والكباتن المرتبطون</span>
-              <div className="text-2xl sm:text-3xl font-black text-[#1D6E7D] mt-1 tabular-nums">
+            <div className="bg-surface-card rounded-2xl p-4 sm:p-5 shadow-sm border border-outline-variant">
+              <span className="text-xs text-on-surface-variant">الأكاديميات والكباتن المرتبطون</span>
+              <div className="text-2xl sm:text-3xl font-black text-primary mt-1 tabular-nums">
                 {scopedLinks.filter((l) => l.status === "approved").length}
               </div>
             </div>
-            <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-soft-luxury border border-sand-border">
-              <span className="text-xs text-ink-muted">الكباتن المسجلون بصفحة المنشأة</span>
-              <div className="text-2xl sm:text-3xl font-black text-[#0F4C5C] mt-1 tabular-nums">
+            <div className="bg-surface-card rounded-2xl p-4 sm:p-5 shadow-sm border border-outline-variant">
+              <span className="text-xs text-on-surface-variant">الكباتن المسجلون بصفحة المنشأة</span>
+              <div className="text-2xl sm:text-3xl font-black text-on-surface mt-1 tabular-nums">
                 {affiliatedRegisteredCoaches.length + rosterCoaches.length}
               </div>
             </div>
-            <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-soft-luxury border border-sand-border">
-              <span className="text-xs text-ink-muted">استفسارات واتساب الموثقة</span>
-              <div className="text-2xl sm:text-3xl font-black text-emerald-600 mt-1 tabular-nums">
+            <div className="bg-surface-card rounded-2xl p-4 sm:p-5 shadow-sm border border-outline-variant">
+              <span className="text-xs text-on-surface-variant">استفسارات واتساب الموثقة</span>
+              <div className="text-2xl sm:text-3xl font-black text-status-success mt-1 tabular-nums">
                 {facilityLeads.length || facility.monthlyMetrics.verifiedWhatsappLeads}
               </div>
             </div>
           </section>
         )}
 
-        {/* Option B Navigation Tabs */}
-        <nav className="flex items-center gap-2 overflow-x-auto no-scrollbar bg-white p-2 rounded-2xl border border-sand-border shadow-soft-luxury">
+        {/* Mobile Tab Switcher (< 1024px) */}
+        <nav className="flex lg:hidden items-center gap-2 overflow-x-auto no-scrollbar bg-surface-card p-2 rounded-2xl border border-outline-variant shadow-sm">
           {allowedTabs.map((tab) => {
             const active = activeTab === tab.id;
             return (
@@ -594,8 +615,8 @@ export default function FacilityDashboardPage() {
                 }}
                 className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black whitespace-nowrap transition-all cursor-pointer ${
                   active
-                    ? "bg-[#0F4C5C] text-white shadow-soft-luxury"
-                    : "text-ink-slate hover:text-[#0F4C5C] hover:bg-[#EAF4F8]"
+                    ? "bg-primary text-on-primary shadow-sm"
+                    : "text-on-surface-variant hover:text-primary hover:bg-lime-tint"
                 }`}
               >
                 <Icon name={tab.icon} size={17} />
@@ -604,6 +625,45 @@ export default function FacilityDashboardPage() {
             );
           })}
         </nav>
+
+        {/* Desktop Sidebar + Workspace Split (>= 1024px) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <aside className="hidden lg:flex lg:col-span-3 flex-col gap-2 bg-surface-card p-3 rounded-3xl border border-outline-variant shadow-sm sticky top-20">
+            <div className="px-3 py-2 text-[11px] font-black text-on-surface-variant">
+              أقسام إدارة المنشأة
+            </div>
+            {allowedTabs.map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    if (tab.id === "desk_settings") setDeskFocusSection("all");
+                    setActiveTab(tab.id);
+                  }}
+                  className={`w-full flex items-center gap-2.5 px-3.5 py-3 rounded-2xl text-xs font-black text-right transition-all cursor-pointer ${
+                    active
+                      ? "bg-primary text-on-primary shadow-sm"
+                      : "text-on-surface-variant hover:text-primary hover:bg-lime-tint"
+                  }`}
+                >
+                  <Icon name={tab.icon} size={18} />
+                  <span>{tab.labelAr}</span>
+                </button>
+              );
+            })}
+            <div className="border-t border-outline-variant my-1" />
+            <Link
+              href="/dashboard/facility/gate"
+              className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl text-xs font-bold text-primary hover:bg-lime-tint transition-colors"
+            >
+              <Icon name="qr_code_scanner" size={18} />
+              <span>كشك البوابة المباشر QR</span>
+            </Link>
+          </aside>
+
+          <div className="lg:col-span-9 flex flex-col gap-6 min-w-0">
 
         {/* SCREEN 2: عمليات اليوم والرقابة الميدانية */}
         {activeTab === "ops" && (
@@ -1068,7 +1128,7 @@ export default function FacilityDashboardPage() {
 
         {/* TAB 6: مقالات ومنشورات المنشأة (للمالك فقط) */}
         {activeTab === "articles" && !isStaffMode && (
-          <section className="bg-white rounded-3xl p-6 shadow-soft-luxury border border-sand-border">
+          <section className="bg-surface-card rounded-3xl p-6 shadow-sm border border-outline-variant">
             <AuthorArticlesManager
               authorType="facility"
               authorEntityId={facility.id}
@@ -1079,6 +1139,38 @@ export default function FacilityDashboardPage() {
             />
           </section>
         )}
+
+        {/* F09 Reserved Navigation Tab — Financial Reports (Upcoming Roadmap Phase) */}
+        {activeTab === "reports" && (
+          <section className="bg-surface-card rounded-3xl p-6 shadow-sm border border-outline-variant">
+            <ScreenEmptyState
+              icon="bar_chart"
+              titleAr="التقارير المالية الدورية (مرحلة قادمة)"
+              descriptionAr="يُعرض حالياً ملخص حساب المية الفعلي في غرفة عمليات اليوم وقسم المشتركين، بينما ستُفعّل تقارير التصدير الشهرية المفصلة ضمن مرحلة التوسع القادمة في خارطة الطريق."
+              actionLabelAr="عرض غرفة عمليات اليوم"
+              onAction={() => setActiveTab("ops")}
+              secondaryLabelAr="فتح سجل المشتركين"
+              onSecondaryAction={() => setActiveTab("subscribers")}
+            />
+          </section>
+        )}
+
+        {/* F12 Reserved Navigation Tab — Complaints & Moderation (Upcoming Roadmap Phase) */}
+        {activeTab === "complaints" && (
+          <section className="bg-surface-card rounded-3xl p-6 shadow-sm border border-outline-variant">
+            <ScreenEmptyState
+              icon="warning"
+              titleAr="إدارة الشكاوى والبلاغات (مرحلة قادمة)"
+              descriptionAr="قسم استقبال ومتابعة شكاوى أولياء الأمور والسباحين مخصّص ومجوز في التحديث القادم من المنصة، ويمكنك حالياً التواصل المباشر عبر الدعم الفني."
+              actionLabelAr="الانتقال لمركز الدعم"
+              actionHref="/support"
+              secondaryLabelAr="العودة لغرفة العمليات"
+              onSecondaryAction={() => setActiveTab("ops")}
+            />
+          </section>
+        )}
+          </div>
+        </div>
       </div>
 
       <QrCameraScannerModal
