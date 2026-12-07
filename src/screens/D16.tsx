@@ -6,10 +6,24 @@ import { Icon } from "@/components/Icon";
 import { useCaptenly } from "@/context/CaptenlyContext";
 import { FacilityCard } from "@/components/editorial/FacilityCard";
 import { VerifiedCoachCard } from "@/components/editorial/VerifiedCoachCard";
+import {
+  ArticleCard,
+  ScreenEmptyState,
+  ScreenLoadingSkeleton,
+} from "@/components/editorial/ScreenStatePrimitives";
 import { GuestAccountGateScreen } from "@/components/auth/GuestAccountGateScreen";
 
 export default function Desktop16() {
-  const { facilities, coaches, articles, savedFavoriteIds, toggleFavorite, isAuthenticated } = useCaptenly();
+  const {
+    facilities,
+    coaches,
+    articles,
+    savedFavoriteIds,
+    toggleFavorite,
+    isAuthenticated,
+    publicSupplyHydrated,
+    storageHydrated,
+  } = useCaptenly();
 
   if (!isAuthenticated) {
     return (
@@ -39,20 +53,25 @@ export default function Desktop16() {
           </div>
           <Link
             href="/explore"
-            className="px-5 py-2.5 rounded-full bg-dark-slate text-electric-volt text-xs font-bold w-fit"
+            className="px-5 py-2.5 rounded-full bg-dark-slate hover:bg-deep-carbon text-electric-volt text-xs font-bold w-fit inline-flex items-center gap-1.5 transition-colors"
           >
-            استكشف المزيد ←
+            <span>استكشف المزيد</span>
+            <Icon name="arrow_back" className="text-[15px]" />
           </Link>
         </div>
 
-        {totalCount === 0 ? (
-          <div className="bg-surface-card rounded-[20px] p-12 text-center shadow-sm flex flex-col items-center gap-4">
-            <Icon name="bookmark_border" className="text-[36px] text-deep-olive" />
-            <h2 className="font-section-title text-dark-slate">قائمة المفضلة فارغة حالياً</h2>
-            <p className="text-sm text-text-muted">
-              اضغط على علامة الحفظ في أي منشأة أو مقال لإضافته هنا ومقارنته لاحقاً.
-            </p>
-          </div>
+        {(!publicSupplyHydrated || !storageHydrated) && totalCount === 0 ? (
+          <ScreenLoadingSkeleton cards={3} label="جاري تحميل قائمة المحفوظات..." />
+        ) : totalCount === 0 ? (
+          <ScreenEmptyState
+            icon="bookmark_border"
+            titleAr="قائمة المفضلة فارغة حالياً"
+            descriptionAr="اضغط على علامة الحفظ في أي منشأة أو كابتن أو مقال لإضافته هنا ومقارنته والرجوع إليه لاحقاً."
+            actionLabelAr="استكشف المنشآت"
+            actionHref="/explore"
+            secondaryLabelAr="تصفح دليل الكباتن"
+            secondaryHref="/coaches"
+          />
         ) : (
           <div className="flex flex-col gap-space-xl">
             {savedFacilities.length > 0 && (
@@ -88,30 +107,12 @@ export default function Desktop16() {
                 </h2>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-desktop">
                   {savedArticles.map((art) => (
-                    <div
+                    <ArticleCard
                       key={art.id}
-                      className="bg-surface-card rounded-2xl overflow-hidden shadow-sm flex flex-col justify-between"
-                    >
-                      <div className="relative h-40">
-                        <img src={art.imageUrl} alt={art.titleAr} className="w-full h-full object-cover" />
-                        <button
-                          type="button"
-                          onClick={() => toggleFavorite(art.id)}
-                          className="absolute top-3 left-3 w-8 h-8 rounded-full bg-electric-volt text-dark-slate flex items-center justify-center shadow"
-                        >
-                          <Icon name="bookmark" className="text-[16px]" />
-                        </button>
-                      </div>
-                      <div className="p-4 flex flex-col gap-2">
-                        <span className="text-[11px] font-bold text-deep-olive">{art.categoryAr}</span>
-                        <Link
-                          href={`/magazine/${art.slug}`}
-                          className="font-card-title-sm text-dark-slate hover:text-deep-olive"
-                        >
-                          {art.titleAr}
-                        </Link>
-                      </div>
-                    </div>
+                      article={art}
+                      isSaved
+                      onToggleSave={() => toggleFavorite(art.id)}
+                    />
                   ))}
                 </div>
               </section>
