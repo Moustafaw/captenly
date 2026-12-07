@@ -52,7 +52,7 @@ export default function Phone2() {
 
   const canManageFamily = isMemberAccountRole(currentPersona.role);
   const isParentOnlyIntent = currentPersona.accountIntent === "parent_only";
-  const [tab, setTab] = useState<"ledgers" | "analytics" | "family">("ledgers");
+  const [tab, setTab] = useState<"overview" | "ledgers" | "analytics" | "family">("overview");
   const [selectedAthleteId, setSelectedAthleteId] = useState<string>(() =>
     isParentOnlyIntent && minorAthletes.length > 0 ? minorAthletes[0].id : ""
   );
@@ -338,6 +338,7 @@ export default function Phone2() {
       {/* Tabs */}
       <div className="flex gap-1.5 overflow-x-auto pb-1">
         {[
+          { key: "overview", label: "الكل" },
           { key: "ledgers", label: `حصصي QR (${myLedgers.length})` },
           { key: "analytics", label: "الأرقام والأداء" },
           ...(canManageFamily ? [{ key: "family", label: `الأبناء والأسرة (${minorAthletes.length})` }] : []),
@@ -357,7 +358,7 @@ export default function Phone2() {
         ))}
       </div>
 
-      {tab === "ledgers" && (
+      {(tab === "overview" || tab === "ledgers") && (
         <section className="bg-surface-card rounded-xl p-4 flex flex-col gap-3 border border-outline-variant">
           <div className="flex items-center justify-between">
             <span className="font-card-title-sm text-on-surface">دفاتر الحصص وأكواد الاشتراك</span>
@@ -414,7 +415,7 @@ export default function Phone2() {
         </section>
       )}
 
-      {tab === "analytics" && (
+      {(tab === "overview" || tab === "analytics") && (
         <>
           {canManageFamily && minorAthletes.length > 0 && (
             <div className="flex gap-1.5 overflow-x-auto pb-1">

@@ -16,7 +16,7 @@ export function ScreenLoadingSkeleton({
   label?: string;
 }) {
   return (
-    <div aria-busy="true" aria-label={label} className="flex flex-col gap-3">
+    <div role="status" aria-busy="true" aria-label={label} className="flex flex-col gap-3">
       <div className={`grid ${columnsClass} gap-4`}>
         {Array.from({ length: cards }).map((_, idx) => (
           <article

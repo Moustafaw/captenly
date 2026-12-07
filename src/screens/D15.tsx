@@ -53,7 +53,7 @@ export default function Desktop15() {
 
   const canManageFamily = isMemberAccountRole(currentPersona.role);
   const isParentOnlyIntent = currentPersona.accountIntent === "parent_only";
-  const [activeTab, setActiveTab] = useState<"ledgers" | "analytics" | "family">("ledgers");
+  const [activeTab, setActiveTab] = useState<"overview" | "ledgers" | "analytics" | "family">("overview");
   const [selectedAthleteId, setSelectedAthleteId] = useState<string>(() =>
     isParentOnlyIntent && minorAthletes.length > 0 ? minorAthletes[0].id : ""
   );
@@ -475,6 +475,7 @@ export default function Desktop15() {
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-hairline pb-3">
               <div className="flex flex-wrap gap-2" role="tablist">
                 {[
+                  { key: "overview", label: "نظرة شاملة", icon: "home" },
                   { key: "ledgers", label: `حصصي QR (${myLedgers.length})`, icon: "qr_code_2" },
                   { key: "analytics", label: "أرقامي وتحليل الأداء", icon: "monitoring" },
                   ...(canManageFamily
@@ -562,7 +563,7 @@ export default function Desktop15() {
             )}
 
             {/* Tab: QR Ledgers */}
-            {activeTab === "ledgers" && (
+            {(activeTab === "overview" || activeTab === "ledgers") && (
               <div className="flex flex-col gap-4">
                 {myLedgers.length > 0 ? (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -642,7 +643,7 @@ export default function Desktop15() {
             )}
 
             {/* Tab: Analytics & PB */}
-            {activeTab === "analytics" && (
+            {(activeTab === "overview" || activeTab === "analytics") && (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
                 <div className="lg:col-span-7 flex flex-col gap-4">
                   <div className="flex items-center justify-between flex-wrap gap-2">
