@@ -3,6 +3,11 @@
 import React, { useMemo, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { getFacilityPoolDeskConfig } from "@/lib/poolDeskPricing";
+import {
+  ScreenEmptyState,
+  ScreenErrorBanner,
+  ScreenLoadingSkeleton,
+} from "@/components/editorial/ScreenStatePrimitives";
 import type {
   AcademyAgreementType,
   Facility,
@@ -16,6 +21,9 @@ interface CoachHostLinksPanelProps {
   coachMemberCode?: string;
   coachNameAr: string;
   compact?: boolean;
+  isLoading?: boolean;
+  errorAr?: string | null;
+  onRetry?: () => void;
   onRequestHostLink: (payload: {
     facilityId: string;
     facilityNameAr: string;
@@ -40,10 +48,14 @@ export function CoachHostLinksPanel({
   coachMemberCode,
   coachNameAr,
   compact = false,
+  isLoading = false,
+  errorAr = null,
+  onRetry,
   onRequestHostLink,
   onFeedback,
 }: CoachHostLinksPanelProps) {
   const [showRequestForm, setShowRequestForm] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<"all" | "approved" | "pending">("all");
   const [targetFacilityId, setTargetFacilityId] = useState(facilities[0]?.id || "");
   const [entityKind, setEntityKind] = useState<"academy" | "coach">("academy");
   const [displayNameAr, setDisplayNameAr] = useState(coachNameAr);
@@ -81,9 +93,17 @@ export function CoachHostLinksPanel({
   }, [facilities, facilityLinks, coachId, coachMemberCode, coachNameAr]);
 
   const approvedCount = myLinks.filter((l) => l.status === "approved").length;
+  const pendingCount = myLinks.filter((l) => l.status === "pending").length;
   const delegatedScanCount = myLinks.filter(
     (l) => l.status === "approved" && l.canScanGroupQr
   ).length;
+  const filteredLinks = useMemo(
+    () =>
+      statusFilter === "all"
+        ? myLinks
+        : myLinks.filter((l) => l.status === statusFilter),
+    [myLinks, statusFilter]
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -117,32 +137,37 @@ export function CoachHostLinksPanel({
 
   return (
     <section
-      className={`rounded-3xl bg-white border border-sand-border shadow-soft-luxury flex flex-col gap-4 ${
+      className={`rounded-3xl bg-surface-card border border-outline-variant shadow-[0_8px_28px_rgba(15,23,42,0.04)] flex flex-col gap-4 ${
         compact ? "p-4" : "p-5 md:p-6"
       }`}
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#EAF4F8] text-[#0F4C5C] text-[10px] font-black">
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-lime-tint text-primary text-[10px] font-black">
               <Icon name="hub" size={13} />
               الربط مع الأندية والمسابح المضيفة
             </span>
             {approvedCount > 0 && (
-              <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-black">
+              <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-status-success text-[10px] font-black">
                 {approvedCount} ارتباط معتمد
               </span>
             )}
+            {pendingCount > 0 && (
+              <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-status-warning text-[10px] font-black">
+                {pendingCount} بانتظار موافقة النادي
+              </span>
+            )}
             {delegatedScanCount > 0 && (
-              <span className="px-2.5 py-0.5 rounded-full bg-[#0F4C5C] text-white text-[10px] font-black">
+              <span className="px-2.5 py-0.5 rounded-full bg-primary text-on-primary text-[10px] font-black">
                 مفوّض بمسح QR في {delegatedScanCount} نادٍ
               </span>
             )}
           </div>
-          <h2 className="text-base md:text-lg font-black text-[#0F4C5C] mt-1">
+          <h2 className="text-base md:text-lg font-black text-on-surface mt-1">
             حالة الربط بالمسبح المضيف وصلاحية مسح الحصص
           </h2>
-          <p className="text-xs text-ink-muted mt-0.5 leading-relaxed">
+          <p className="text-xs text-on-surface-variant mt-0.5 leading-relaxed">
             بمجرد موافقة المنشأة على ربط مجموعتك أو أكاديميتك، يظهر لك سجل حضور متدربيك هنا لحظياً
             عند مسح الكارت على بوابة المسبح — ويمكن لإدارة النادي تفويضك بمسح QR لمجموعتك من المسبح.
           </p>
@@ -151,7 +176,7 @@ export function CoachHostLinksPanel({
         <button
           type="button"
           onClick={() => setShowRequestForm((prev) => !prev)}
-          className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0F4C5C] text-white text-xs font-black hover:bg-[#1D6E7D] transition-all cursor-pointer shrink-0"
+          className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-black hover:bg-tertiary transition-all cursor-pointer shrink-0"
         >
           <Icon name={showRequestForm ? "close" : "add_link"} size={17} />
           <span>{showRequestForm ? "إغلاق الطلب" : "+ طلب ربط بنادٍ مضيف"}</span>
@@ -161,17 +186,17 @@ export function CoachHostLinksPanel({
       {showRequestForm && (
         <form
           onSubmit={handleSubmit}
-          className="rounded-2xl bg-[#F7F9FA] border border-[#1D6E7D]/30 p-4 space-y-3"
+          className="rounded-2xl bg-canvas-alabaster border border-primary/25 p-4 space-y-3"
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             <div>
-              <label className="block text-[11px] font-bold text-[#0F4C5C] mb-1">
+              <label className="block text-[11px] font-bold text-primary mb-1">
                 النادي / المسبح المضيف *
               </label>
               <select
                 value={targetFacilityId}
                 onChange={(e) => setTargetFacilityId(e.target.value)}
-                className="w-full rounded-xl border border-sand-border bg-white px-3 py-2 text-xs font-bold"
+                className="w-full rounded-xl border border-outline-variant bg-surface-card px-3 py-2 text-xs font-bold text-on-surface"
               >
                 {facilities.map((f) => (
                   <option key={f.id} value={f.id}>
@@ -182,13 +207,13 @@ export function CoachHostLinksPanel({
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-[#0F4C5C] mb-1">
+              <label className="block text-[11px] font-bold text-primary mb-1">
                 صفة العمل داخل النادي
               </label>
               <select
                 value={entityKind}
                 onChange={(e) => setEntityKind(e.target.value as "academy" | "coach")}
-                className="w-full rounded-xl border border-sand-border bg-white px-3 py-2 text-xs font-bold"
+                className="w-full rounded-xl border border-outline-variant bg-surface-card px-3 py-2 text-xs font-bold text-on-surface"
               >
                 <option value="academy">أكاديمية مستأجرة / مجموعة تدريب</option>
                 <option value="coach">كابتن خاص / مدرب متعاقد</option>
@@ -196,7 +221,7 @@ export function CoachHostLinksPanel({
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-[#0F4C5C] mb-1">
+              <label className="block text-[11px] font-bold text-primary mb-1">
                 الاسم الظاهر في لوحة النادي *
               </label>
               <input
@@ -205,12 +230,12 @@ export function CoachHostLinksPanel({
                 value={displayNameAr}
                 onChange={(e) => setDisplayNameAr(e.target.value)}
                 placeholder="اسم الأكاديمية أو الكابتن"
-                className="w-full rounded-xl border border-sand-border bg-white px-3 py-2 text-xs"
+                className="w-full rounded-xl border border-outline-variant bg-surface-card px-3 py-2 text-xs text-on-surface"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-[#0F4C5C] mb-1">
+              <label className="block text-[11px] font-bold text-primary mb-1">
                 اسم المجموعة / المرحلة (اختياري)
               </label>
               <input
@@ -218,18 +243,18 @@ export function CoachHostLinksPanel({
                 value={groupLabelAr}
                 onChange={(e) => setGroupLabelAr(e.target.value)}
                 placeholder="مثال: براعم 5م - تجهيزي بطولات"
-                className="w-full rounded-xl border border-sand-border bg-white px-3 py-2 text-xs"
+                className="w-full rounded-xl border border-outline-variant bg-surface-card px-3 py-2 text-xs text-on-surface"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-[#0F4C5C] mb-1">
+              <label className="block text-[11px] font-bold text-primary mb-1">
                 نظام حساب المياه المقترح
               </label>
               <select
                 value={agreementType}
                 onChange={(e) => setAgreementType(e.target.value as AcademyAgreementType)}
-                className="w-full rounded-xl border border-sand-border bg-white px-3 py-2 text-xs font-bold"
+                className="w-full rounded-xl border border-outline-variant bg-surface-card px-3 py-2 text-xs font-bold text-on-surface"
               >
                 <option value="per_swimmer_water">مقابل مية لكل سباح / حصة</option>
                 <option value="fixed_monthly">اتفاق شهري ثابت للأكاديمية</option>
@@ -238,7 +263,7 @@ export function CoachHostLinksPanel({
 
             {agreementType === "fixed_monthly" ? (
               <div>
-                <label className="block text-[11px] font-bold text-[#0F4C5C] mb-1">
+                <label className="block text-[11px] font-bold text-primary mb-1">
                   قيمة الاتفاق الشهري المقترحة (ج.م)
                 </label>
                 <input
@@ -246,12 +271,12 @@ export function CoachHostLinksPanel({
                   min={0}
                   value={fixedMonthlyAmountEgp}
                   onChange={(e) => setFixedMonthlyAmountEgp(Math.max(0, Number(e.target.value) || 0))}
-                  className="w-full rounded-xl border border-sand-border bg-white px-3 py-2 text-xs font-black tabular-nums"
+                  className="w-full rounded-xl border border-outline-variant bg-surface-card px-3 py-2 text-xs font-black tabular-nums text-on-surface"
                 />
               </div>
             ) : (
               <div>
-                <label className="block text-[11px] font-bold text-[#0F4C5C] mb-1">
+                <label className="block text-[11px] font-bold text-primary mb-1">
                   العدد التقديري للسباحين
                 </label>
                 <input
@@ -259,7 +284,7 @@ export function CoachHostLinksPanel({
                   min={1}
                   value={swimmersCountEstimate}
                   onChange={(e) => setSwimmersCountEstimate(Math.max(1, Number(e.target.value) || 1))}
-                  className="w-full rounded-xl border border-sand-border bg-white px-3 py-2 text-xs font-black tabular-nums"
+                  className="w-full rounded-xl border border-outline-variant bg-surface-card px-3 py-2 text-xs font-black tabular-nums text-on-surface"
                 />
               </div>
             )}
@@ -269,7 +294,7 @@ export function CoachHostLinksPanel({
             <button
               type="submit"
               disabled={submitting}
-              className="px-5 py-2.5 rounded-xl bg-[#0F4C5C] text-white text-xs font-black hover:bg-[#1D6E7D] cursor-pointer disabled:opacity-50"
+              className="px-5 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-black hover:bg-tertiary cursor-pointer disabled:opacity-50 transition-colors"
             >
               {submitting ? "جاري إرسال الطلب..." : "إرسال طلب الربط لإدارة المنشأة ✓"}
             </button>
@@ -277,70 +302,109 @@ export function CoachHostLinksPanel({
         </form>
       )}
 
-      {/* Current Host Links List */}
-      {myLinks.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-sand-border bg-[#F7F9FA] p-4 text-center text-xs text-ink-muted">
-          لا توجد ارتباطات بأندية مضيفة بعد. يمكنك العمل مباشرة في حصصك الخاصة أو إرسال طلب ربط لأي
-          منشأة بالأعلى ليظهر متدربوك على نظام البوابة.
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {myLinks.map((link) => {
-            const matchedFac = facilities.find((f) => f.id === link.facilityId);
-            const facName = link.facilityNameAr || matchedFac?.nameAr || "منشأة مائية";
-            const statusBadge =
-              link.status === "approved"
-                ? { label: "مرتبط ومعتمد ✓", cls: "bg-emerald-50 text-emerald-700" }
-                : link.status === "pending"
-                  ? { label: "⏳ بانتظار موافقة المنشأة", cls: "bg-amber-50 text-amber-800" }
-                  : { label: "مرفوض", cls: "bg-rose-50 text-rose-700" };
+      {errorAr && (
+        <ScreenErrorBanner messageAr={errorAr} onRetry={onRetry} />
+      )}
 
-            return (
-              <div
-                key={link.id}
-                className="rounded-2xl border border-sand-border bg-[#F7F9FA] p-4 flex flex-col gap-2.5"
+      {isLoading ? (
+        <ScreenLoadingSkeleton cards={2} label="جاري تحميل طلبات الربط..." />
+      ) : myLinks.length === 0 ? (
+        <ScreenEmptyState
+          icon="hub"
+          titleAr="لا توجد ارتباطات بأندية مضيفة بعد"
+          descriptionAr="يمكنك العمل مباشرة في حصصك الخاصة أو إرسال طلب ربط لأي منشأة بالأعلى ليظهر متدربوك على نظام البوابة."
+          actionLabelAr="إرسال أول طلب ربط"
+          onAction={() => setShowRequestForm(true)}
+        />
+      ) : (
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {(
+              [
+                { id: "all", label: `الكل (${myLinks.length})` },
+                { id: "approved", label: `معتمد (${approvedCount})` },
+                { id: "pending", label: `بانتظار موافقة النادي (${pendingCount})` },
+              ] as const
+            ).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setStatusFilter(f.id)}
+                className={`px-3 py-1 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
+                  statusFilter === f.id
+                    ? "bg-primary text-on-primary"
+                    : "bg-canvas-alabaster border border-outline-variant text-on-surface-variant hover:border-primary/40"
+                }`}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="font-black text-sm text-[#0F4C5C]">{facName}</div>
-                    <div className="text-[11px] text-ink-muted mt-0.5">
-                      {link.displayNameAr}
-                      {link.groupLabelAr ? ` • ${link.groupLabelAr}` : ""}
+                {f.label}
+              </button>
+            ))}
+          </div>
+
+          {filteredLinks.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-outline-variant bg-canvas-alabaster p-4 text-center text-xs text-on-surface-variant font-semibold">
+              لا توجد ارتباطات مطابقة للتصفية الحالية.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {filteredLinks.map((link) => {
+                const matchedFac = facilities.find((f) => f.id === link.facilityId);
+                const facName = link.facilityNameAr || matchedFac?.nameAr || "منشأة مائية";
+                const statusBadge =
+                  link.status === "approved"
+                    ? { label: "معتمد ✓", cls: "bg-emerald-50 text-status-success" }
+                    : link.status === "pending"
+                      ? { label: "بانتظار موافقة النادي", cls: "bg-amber-50 text-status-warning" }
+                      : { label: "مرفوض / موقوف", cls: "bg-error-container text-on-error-container" };
+
+                return (
+                  <div
+                    key={link.id}
+                    className="rounded-2xl border border-outline-variant bg-canvas-alabaster p-4 flex flex-col gap-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="font-black text-sm text-on-surface">{facName}</div>
+                        <div className="text-[11px] text-on-surface-variant mt-0.5">
+                          {link.displayNameAr}
+                          {link.groupLabelAr ? ` • ${link.groupLabelAr}` : ""}
+                        </div>
+                      </div>
+                      <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black shrink-0 ${statusBadge.cls}`}>
+                        {statusBadge.label}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-outline-variant text-[11px]">
+                      <span className="px-2 py-0.5 rounded-lg bg-surface-card border border-outline-variant text-on-surface font-bold">
+                        {link.agreementType === "fixed_monthly"
+                          ? `اتفاق شهري (${link.fixedMonthlyAmountEgp ?? 0} ج.م)`
+                          : "محاسبة المية بالحصة"}
+                      </span>
+
+                      {link.status === "approved" && (
+                        <span
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg font-black ${
+                            link.canScanGroupQr
+                              ? "bg-primary text-on-primary"
+                              : "bg-surface-container text-on-surface-variant"
+                          }`}
+                        >
+                          <Icon
+                            name={link.canScanGroupQr ? "qr_code_scanner" : "lock"}
+                            size={13}
+                          />
+                          {link.canScanGroupQr
+                            ? "مفوّض بمسح QR مجموعتك بالمسبح"
+                            : "المسح مقصور على بوابة النادي"}
+                        </span>
+                      )}
                     </div>
                   </div>
-                  <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black ${statusBadge.cls}`}>
-                    {statusBadge.label}
-                  </span>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-sand-border/70 text-[11px]">
-                  <span className="px-2 py-0.5 rounded-lg bg-white border border-sand-border text-ink-slate font-bold">
-                    {link.agreementType === "fixed_monthly"
-                      ? `اتفاق شهري (${link.fixedMonthlyAmountEgp ?? 0} ج.م)`
-                      : "محاسبة المية بالحصة"}
-                  </span>
-
-                  {link.status === "approved" && (
-                    <span
-                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg font-black ${
-                        link.canScanGroupQr
-                          ? "bg-[#0F4C5C] text-white"
-                          : "bg-slate-200 text-slate-700"
-                      }`}
-                    >
-                      <Icon
-                        name={link.canScanGroupQr ? "qr_code_scanner" : "lock"}
-                        size={13}
-                      />
-                      {link.canScanGroupQr
-                        ? "مفوّض بمسح QR مجموعتك بالمسبح"
-                        : "المسح مقصور على بوابة النادي"}
-                    </span>
-                  )}
-                </div>
-              </div>
-            );
-          })}
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
     </section>
