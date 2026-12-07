@@ -5,11 +5,12 @@ import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { useCaptenly } from "@/context/CaptenlyContext";
 import { FacilityCard } from "@/components/editorial/FacilityCard";
+import { ScreenEmptyState, ScreenLoadingSkeleton } from "@/components/editorial/ScreenStatePrimitives";
 import { CaptenlyImage } from "@/components/CaptenlyImage";
 import { facilityMatchesCity } from "@/lib/maps";
 
 export default function Desktop4() {
-  const { facilities, compareFacilityIds, userLocation } = useCaptenly();
+  const { facilities, compareFacilityIds, userLocation, publicSupplyHydrated } = useCaptenly();
   const [city, setCity] = useState(
     userLocation.isSpecified && userLocation.city && userLocation.city !== "كل مصر"
       ? userLocation.city
@@ -53,24 +54,32 @@ export default function Desktop4() {
     });
   }, [facilities, city, heatedOnly, ladiesOnly, kidsOnly]);
 
+  const hasActiveFilters = city !== "الكل" || heatedOnly || ladiesOnly || kidsOnly;
+  const resetFilters = () => {
+    setCity("الكل");
+    setHeatedOnly(false);
+    setLadiesOnly(false);
+    setKidsOnly(false);
+  };
+
   return (
     <div className="screen-root bg-canvas-alabaster font-body-default text-body-default text-on-surface antialiased">
       <div className="w-full pt-6 bg-canvas-alabaster min-h-screen pb-16">
         <div className="max-w-[1280px] mx-auto px-margin lg:px-margin-desktop py-space-lg flex flex-col gap-space-lg">
           {/* Header Banner */}
-          <section className="rounded-[20px] bg-dark-slate text-surface-card p-8 shadow-lg grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <section className="rounded-2xl bg-dark-slate text-surface-card p-6 lg:p-8 shadow-card border border-deep-carbon grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
             <div className="lg:col-span-8 flex flex-col gap-3">
               <span className="px-3 py-1 rounded-full bg-deep-carbon text-electric-volt font-badge-label text-xs w-fit">
                 دليل المسابح ومدارس السباحة • {userLocation.isSpecified ? userLocation.city : "كل مصر"}
               </span>
-              <h1 className="font-hero-headline text-[28px] md:text-[34px] text-surface-card leading-tight">
+              <h1 className="font-hero-headline text-[26px] md:text-[34px] text-surface-card leading-tight">
                 مسابح أوليمبية ونصف أوليمبية ومدفأة شتاءً لتأسيس الأطفال والأبطال
               </h1>
-              <p className="font-body-default text-surface-container-high">
+              <p className="font-body-default text-surface-container-high leading-relaxed">
                 قارن نوع المسبح (50م / 25م / تعليمي)، التدفئة الشتوية، كثافة الحارة، والباقات الشهرية المتاحة قبل التسجيل.
               </p>
             </div>
-            <div className="lg:col-span-4 h-44 rounded-2xl overflow-hidden relative">
+            <div className="lg:col-span-4 h-44 rounded-2xl overflow-hidden relative border border-deep-carbon">
               <CaptenlyImage
                 src="/screens/20b781f698f9.jpg"
                 alt="مسبح مدفأ"
@@ -80,13 +89,15 @@ export default function Desktop4() {
                 className="object-cover"
               />
               <div className="absolute bottom-3 right-3 px-3 py-1 rounded-lg bg-dark-slate/90 text-electric-volt text-xs font-bold">
-                {poolFacilities.length} حمام سباحة متاح
+                {!publicSupplyHydrated && poolFacilities.length === 0
+                  ? "جاري التحميل..."
+                  : `${poolFacilities.length} حمام سباحة متاح`}
               </div>
             </div>
           </section>
 
           {/* Interactive Filters Bar */}
-          <section className="bg-surface-card rounded-2xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <section className="bg-surface-card rounded-2xl p-4 shadow-card border border-border-hairline flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               {cityTabs.map((c) => (
                 <button
@@ -96,7 +107,7 @@ export default function Desktop4() {
                   className={`px-4 py-2 rounded-full text-xs font-bold transition-colors ${
                     city === c
                       ? "bg-dark-slate text-electric-volt"
-                      : "bg-surface-snow text-text-muted hover:text-dark-slate"
+                      : "bg-surface-snow text-text-muted hover:text-dark-slate border border-border-hairline"
                   }`}
                 >
                   {c}
@@ -106,8 +117,10 @@ export default function Desktop4() {
               <button
                 type="button"
                 onClick={() => setHeatedOnly((v) => !v)}
-                className={`px-4 py-2 rounded-full text-xs font-bold transition-colors inline-flex items-center gap-1.5 ${
-                  heatedOnly ? "bg-lime-tint text-deep-olive" : "bg-surface-snow text-text-muted"
+                className={`px-4 py-2 rounded-full text-xs font-bold transition-colors inline-flex items-center gap-1.5 border ${
+                  heatedOnly
+                    ? "bg-lime-tint text-deep-olive border-primary/25"
+                    : "bg-surface-snow text-text-muted border-border-hairline hover:text-dark-slate"
                 }`}
               >
                 <Icon name="thermostat" className="text-[14px]" />
@@ -117,8 +130,10 @@ export default function Desktop4() {
               <button
                 type="button"
                 onClick={() => setLadiesOnly((v) => !v)}
-                className={`px-4 py-2 rounded-full text-xs font-bold transition-colors inline-flex items-center gap-1.5 ${
-                  ladiesOnly ? "bg-lime-tint text-deep-olive" : "bg-surface-snow text-text-muted"
+                className={`px-4 py-2 rounded-full text-xs font-bold transition-colors inline-flex items-center gap-1.5 border ${
+                  ladiesOnly
+                    ? "bg-lime-tint text-deep-olive border-primary/25"
+                    : "bg-surface-snow text-text-muted border-border-hairline hover:text-dark-slate"
                 }`}
               >
                 <Icon name="female" className="text-[14px]" />
@@ -128,8 +143,10 @@ export default function Desktop4() {
               <button
                 type="button"
                 onClick={() => setKidsOnly((v) => !v)}
-                className={`px-4 py-2 rounded-full text-xs font-bold transition-colors inline-flex items-center gap-1.5 ${
-                  kidsOnly ? "bg-lime-tint text-deep-olive" : "bg-surface-snow text-text-muted"
+                className={`px-4 py-2 rounded-full text-xs font-bold transition-colors inline-flex items-center gap-1.5 border ${
+                  kidsOnly
+                    ? "bg-lime-tint text-deep-olive border-primary/25"
+                    : "bg-surface-snow text-text-muted border-border-hairline hover:text-dark-slate"
                 }`}
               >
                 <Icon name="child_care" className="text-[14px]" />
@@ -140,7 +157,7 @@ export default function Desktop4() {
             {compareFacilityIds.length > 0 && (
               <Link
                 href="/compare"
-                className="px-4 py-2 rounded-full bg-dark-slate text-electric-volt text-xs font-bold flex items-center gap-1.5"
+                className="px-4 py-2 rounded-full bg-dark-slate text-electric-volt text-xs font-bold flex items-center gap-1.5 hover:bg-deep-carbon transition-colors"
               >
                 <Icon name="compare_arrows" className="text-[15px]" />
                 <span>جدول المقارنة ({compareFacilityIds.length} من 4)</span>
@@ -148,12 +165,35 @@ export default function Desktop4() {
             )}
           </section>
 
-          {/* Grid */}
-          <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-desktop">
-            {poolFacilities.map((fac) => (
-              <FacilityCard key={fac.id} facility={fac} />
-            ))}
-          </section>
+          {/* Grid / States */}
+          {!publicSupplyHydrated && poolFacilities.length === 0 ? (
+            <ScreenLoadingSkeleton cards={6} label="جاري تحميل دليل المسابح..." />
+          ) : poolFacilities.length === 0 ? (
+            <ScreenEmptyState
+              icon="pool"
+              titleAr={
+                hasActiveFilters
+                  ? "لا توجد مسابح مطابقة للفلاتر المختارة حالياً"
+                  : "لا توجد مسابح منشورة في الدليل حالياً"
+              }
+              descriptionAr={
+                hasActiveFilters
+                  ? "جرّب توسيع المدينة أو إزالة أحد الفلاتر للوصول إلى جميع المسابح المتاحة."
+                  : "تابع دليل الاستكشاف الشامل أو أضف منشأتك الرياضية للظهور في دليل كابتنلي."
+              }
+              actionLabelAr={hasActiveFilters ? "عرض كل المسابح" : "استكشف الخريطة والدليل"}
+              onAction={hasActiveFilters ? resetFilters : undefined}
+              actionHref={hasActiveFilters ? undefined : "/explore"}
+              secondaryLabelAr="تصفح دليل المدربين"
+              secondaryHref="/coaches"
+            />
+          ) : (
+            <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-desktop">
+              {poolFacilities.map((fac) => (
+                <FacilityCard key={fac.id} facility={fac} />
+              ))}
+            </section>
+          )}
         </div>
       </div>
     </div>
