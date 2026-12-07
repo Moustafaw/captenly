@@ -11,8 +11,12 @@ import { AuthorArticlesManager } from "@/components/editorial/AuthorArticlesMana
 import { QrCameraScannerModal } from "@/components/qr/QrCameraScannerModal";
 import { CoachHostLinksPanel } from "@/components/coach-desk/CoachHostLinksPanel";
 import { useCoachPoolsideData } from "@/components/coach-desk/useCoachPoolsideData";
+import {
+  ScreenEmptyState,
+  ScreenLoadingSkeleton,
+} from "@/components/editorial/ScreenStatePrimitives";
 
-type CoachMobileSubTab = "ops" | "hosts" | "roster" | "profile";
+type CoachMobileSubTab = "overview" | "roster" | "hosts" | "skills" | "profile";
 
 export default function Phone12() {
   const {
@@ -32,6 +36,7 @@ export default function Phone12() {
     currentPersona,
     updateCurrentPersonaProfile,
     isAuthenticated,
+    storageHydrated,
     effectiveOffline,
     syncLedgersFromServer,
   } = useCaptenly();
@@ -41,7 +46,7 @@ export default function Phone12() {
     [coaches, currentPersona.linkedCoachId]
   );
 
-  const [mobileTab, setMobileTab] = useState<CoachMobileSubTab>("ops");
+  const [mobileTab, setMobileTab] = useState<CoachMobileSubTab>("overview");
   const [rosterGroupFilter, setRosterGroupFilter] = useState<string>("all");
 
   const [manualSubCode, setManualSubCode] = useState("");
@@ -110,6 +115,14 @@ export default function Phone12() {
     [memberRegistry, memberCode]
   );
 
+  if (!storageHydrated) {
+    return (
+      <div className="screen-root bg-canvas-alabaster min-h-screen px-4 pt-6 pb-24" dir="rtl">
+        <ScreenLoadingSkeleton cards={3} label="جاري تحميل لوحة الكابتن..." />
+      </div>
+    );
+  }
+
   if (!isAuthenticated) {
     return (
       <GuestAccountGateScreen
@@ -134,37 +147,45 @@ export default function Phone12() {
     );
   }
 
+  const coachAvatarUrl = currentPersona.avatarUrl || activeCoach?.avatarUrl;
+
   return (
     <div
-      className="screen-root bg-[#F7F9FA] font-body-default min-h-screen px-4 pt-5 pb-24 flex flex-col gap-4"
+      className="screen-root bg-canvas-alabaster font-body-default min-h-screen px-4 pt-5 pb-24 flex flex-col gap-4"
       dir="rtl"
     >
-      {/* Option B Deep Ocean Coach Header */}
-      <section className="rounded-3xl bg-[#0F4C5C] text-white p-5 shadow-soft-luxury flex flex-col gap-3 border border-[#1D6E7D]/40">
+      {/* Coach Header */}
+      <section className="rounded-3xl bg-deep-carbon text-on-primary p-5 shadow-sm flex flex-col gap-3 border border-primary/40">
         {activeCoach ? (
           <>
             <div className="flex items-center gap-3">
-              <img
-                src={currentPersona.avatarUrl || activeCoach.avatarUrl || "/screens/3dff88737bec.jpg"}
-                alt={activeCoach.fullNameAr}
-                className="w-12 h-12 rounded-2xl object-cover border-2 border-[#EAF4F8]/50 shrink-0"
-              />
+              {coachAvatarUrl ? (
+                <img
+                  src={coachAvatarUrl}
+                  alt={activeCoach.fullNameAr}
+                  className="w-12 h-12 rounded-2xl object-cover border-2 border-lime-tint/50 shrink-0"
+                />
+              ) : (
+                <div className="w-12 h-12 rounded-2xl bg-primary/30 text-on-primary flex items-center justify-center font-black text-base border-2 border-lime-tint/40 shrink-0">
+                  {activeCoach.fullNameAr.slice(0, 2)}
+                </div>
+              )}
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-white/15 text-[#EAF4F8]">
+                  <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-surface-card/15 text-lime-tint">
                     {activeCoach.isVerifiedCoach
                       ? `✓ موثق (${activeCoach.SingleCoachId})`
                       : `● كابتن نشط (${activeCoach.SingleCoachId})`}
                   </span>
                   <span
                     className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                      effectiveOffline ? "bg-amber-400 text-[#0F4C5C]" : "bg-white/10 text-[#EAF4F8]"
+                      effectiveOffline ? "bg-amber-400 text-deep-carbon" : "bg-surface-card/10 text-lime-tint"
                     }`}
                   >
                     {effectiveOffline ? "أوفلاين" : "مزامن"}
                   </span>
                 </div>
-                <h1 className="font-black text-base truncate mt-1">
+                <h1 className="font-black text-base truncate mt-1 text-on-primary">
                   أهلاً كابتن {activeCoach.fullNameAr}
                 </h1>
               </div>
@@ -172,20 +193,20 @@ export default function Phone12() {
             <div className="flex flex-wrap gap-2">
               <Link
                 href={`/c/${activeCoach.slug}`}
-                className="px-3.5 py-1.5 rounded-full bg-white text-[#0F4C5C] text-xs font-black"
+                className="px-3.5 py-1.5 rounded-full bg-surface-card text-deep-carbon text-xs font-black"
               >
                 عرض ملفي العام
               </Link>
               <Link
                 href="/dashboard/athlete/settings"
-                className="px-3 py-1.5 rounded-full bg-white/15 text-white text-xs font-bold"
+                className="px-3 py-1.5 rounded-full bg-surface-card/15 text-on-primary text-xs font-bold"
               >
                 الإعدادات
               </Link>
               {!activeCoach.isVerifiedCoach && (
                 <Link
                   href="/claim?mode=coach"
-                  className="px-3 py-1.5 rounded-full bg-[#1D6E7D] text-white text-xs font-bold"
+                  className="px-3 py-1.5 rounded-full bg-primary text-on-primary text-xs font-bold"
                 >
                   توثيق اختياري ←
                 </Link>
@@ -194,22 +215,37 @@ export default function Phone12() {
           </>
         ) : (
           <div className="flex flex-col gap-2">
-            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white/15 text-[#EAF4F8] w-fit">
-              بوابة الكابتن وتفعيل السباحين
-            </span>
-            <h1 className="font-black text-base">
-              أهلاً كابتن {currentPersona.fullNameAr} — وثّق ملفك لإصدار الشارات
-            </h1>
+            <div className="flex items-center gap-3">
+              {coachAvatarUrl ? (
+                <img
+                  src={coachAvatarUrl}
+                  alt={currentPersona.fullNameAr}
+                  className="w-12 h-12 rounded-2xl object-cover border-2 border-lime-tint/50 shrink-0"
+                />
+              ) : (
+                <div className="w-12 h-12 rounded-2xl bg-primary/30 text-on-primary flex items-center justify-center font-black text-base border-2 border-lime-tint/40 shrink-0">
+                  {currentPersona.fullNameAr.slice(0, 2)}
+                </div>
+              )}
+              <div>
+                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-surface-card/15 text-lime-tint w-fit">
+                  بوابة الكابتن وتفعيل السباحين
+                </span>
+                <h1 className="font-black text-base text-on-primary mt-1">
+                  أهلاً كابتن {currentPersona.fullNameAr} — وثّق ملفك لإصدار الشارات
+                </h1>
+              </div>
+            </div>
             <div className="flex flex-wrap gap-2">
               <Link
                 href="/claim?mode=coach"
-                className="px-4 py-2 rounded-full bg-white text-[#0F4C5C] text-xs font-black"
+                className="px-4 py-2 rounded-full bg-surface-card text-deep-carbon text-xs font-black"
               >
                 وثّق حسابك ككابتن الآن ✓
               </Link>
               <Link
                 href="/dashboard/athlete/settings"
-                className="px-3.5 py-2 rounded-full bg-white/10 text-white text-xs font-bold"
+                className="px-3.5 py-2 rounded-full bg-surface-card/10 text-on-primary text-xs font-bold"
               >
                 الإعدادات والصورة
               </Link>
@@ -218,13 +254,14 @@ export default function Phone12() {
         )}
       </section>
 
-      {/* Mobile Sub-tabs (Do NOT alter SiteDock bottom navigation!) */}
-      <nav className="grid grid-cols-4 gap-1.5 bg-white p-1.5 rounded-2xl border border-sand-border shadow-soft-luxury">
+      {/* Mobile 5-Tab Switcher (Do NOT alter SiteDock bottom navigation!) */}
+      <nav className="grid grid-cols-5 gap-1 bg-surface-card p-1.5 rounded-2xl border border-outline-variant shadow-sm">
         {[
-          { id: "ops" as const, label: "الحضور", icon: "qr_code_scanner" },
-          { id: "hosts" as const, label: "الأندية", icon: "hub" },
+          { id: "overview" as const, label: "نظرة عامة", icon: "qr_code_scanner" },
           { id: "roster" as const, label: "المتدربون", icon: "groups" },
-          { id: "profile" as const, label: "الملف", icon: "tune" },
+          { id: "hosts" as const, label: "الأندية", icon: "hub" },
+          { id: "skills" as const, label: "الأرقام", icon: "trophy" },
+          { id: "profile" as const, label: "ملفي", icon: "tune" },
         ].map((t) => {
           const active = mobileTab === t.id;
           return (
@@ -232,12 +269,12 @@ export default function Phone12() {
               key={t.id}
               type="button"
               onClick={() => setMobileTab(t.id)}
-              className={`py-2 px-1 rounded-xl flex flex-col items-center gap-0.5 text-[11px] font-black transition-all cursor-pointer ${
-                active ? "bg-[#0F4C5C] text-white" : "text-ink-slate hover:bg-[#EAF4F8]"
+              className={`py-2 px-1 rounded-xl flex flex-col items-center gap-0.5 text-[10px] font-black transition-all cursor-pointer ${
+                active ? "bg-primary text-on-primary" : "text-on-surface-variant hover:bg-lime-tint"
               }`}
             >
-              <Icon name={t.icon} size={16} />
-              <span>{t.label}</span>
+              <Icon name={t.icon} size={15} />
+              <span className="truncate max-w-full">{t.label}</span>
             </button>
           );
         })}
@@ -247,8 +284,8 @@ export default function Phone12() {
         <div
           className={`p-3 rounded-2xl text-xs font-bold flex items-center justify-between border ${
             feedback.ok
-              ? "bg-emerald-50 border-emerald-200 text-emerald-900"
-              : "bg-rose-50 border-rose-200 text-rose-900"
+              ? "bg-emerald-50 border-emerald-200 text-status-success"
+              : "bg-error-container border-error/25 text-on-error-container"
           }`}
         >
           <span>{feedback.msg}</span>
@@ -262,8 +299,8 @@ export default function Phone12() {
         </div>
       )}
 
-      {/* TAB 1: Attendance Scan + New Subscriber Enrollment */}
-      {mobileTab === "ops" && (
+      {/* TAB 1: Overview — Attendance Scan + New Subscriber Enrollment */}
+      {mobileTab === "overview" && (
         <div className="flex flex-col gap-4">
           <form
             onSubmit={(e) => {
@@ -282,16 +319,16 @@ export default function Phone12() {
                 setManualSubNote("");
               }
             }}
-            className="rounded-3xl bg-[#0F4C5C] text-white p-4 flex flex-col gap-2.5 shadow-soft-luxury"
+            className="rounded-3xl bg-primary text-on-primary p-4 flex flex-col gap-2.5 shadow-sm"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-black text-white">
+              <span className="text-xs font-black text-on-primary">
                 خصم حصة بكود الاشتراك يدوياً أو بالـ QR
               </span>
               <button
                 type="button"
                 onClick={() => setScannerOpen(true)}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white text-[#0F4C5C] text-[11px] font-black cursor-pointer"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-surface-card text-deep-carbon text-[11px] font-black cursor-pointer"
               >
                 <Icon name="qr_code_scanner" size={14} />
                 <span>فتح الكاميرا</span>
@@ -301,7 +338,7 @@ export default function Phone12() {
               value={manualSubNote}
               onChange={(e) => setManualSubNote(e.target.value)}
               placeholder="ملاحظة الحصة (اختياري)"
-              className="w-full rounded-xl bg-white/10 text-white placeholder:text-white/60 px-3 py-2 text-xs border border-white/20 outline-none"
+              className="w-full rounded-xl bg-surface-card/10 text-on-primary placeholder:text-on-primary/65 px-3 py-2 text-xs border border-surface-card/20 outline-none"
             />
             <div className="flex gap-1.5">
               <input
@@ -309,11 +346,11 @@ export default function Phone12() {
                 value={manualSubCode}
                 onChange={(e) => setManualSubCode(e.target.value)}
                 placeholder="كود الاشتراك: SUB-XXXX-XX"
-                className="flex-1 min-w-0 rounded-xl bg-white/10 text-white placeholder:text-white/60 px-3 py-2 text-xs font-mono border border-white/20 outline-none"
+                className="flex-1 min-w-0 rounded-xl bg-surface-card/10 text-on-primary placeholder:text-on-primary/65 px-3 py-2 text-xs font-mono border border-surface-card/20 outline-none"
               />
               <button
                 type="submit"
-                className="px-4 py-2 rounded-xl bg-white text-[#0F4C5C] text-xs font-black shrink-0 cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-surface-card text-deep-carbon text-xs font-black shrink-0 cursor-pointer"
               >
                 خصم حصة ✓
               </button>
@@ -346,10 +383,10 @@ export default function Phone12() {
                 setPkgTitle("");
               }
             }}
-            className="bg-white rounded-3xl p-4 shadow-soft-luxury border border-sand-border flex flex-col gap-3"
+            className="bg-surface-card rounded-3xl p-4 shadow-sm border border-outline-variant flex flex-col gap-3"
           >
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-black text-sm text-[#0F4C5C]">
+              <h2 className="font-black text-sm text-on-surface">
                 إضافة مشترك وتوليد كود اشتراك (SUB-XXXX)
               </h2>
               <button
@@ -360,7 +397,7 @@ export default function Phone12() {
                   await syncLedgersFromServer();
                   setSyncingCloud(false);
                 }}
-                className="w-8 h-8 rounded-full bg-[#F7F9FA] border border-sand-border flex items-center justify-center text-[#0F4C5C] cursor-pointer"
+                className="w-8 h-8 rounded-full bg-canvas-alabaster border border-outline-variant flex items-center justify-center text-primary cursor-pointer"
               >
                 <Icon name="sync" size={15} className={syncingCloud ? "animate-spin" : ""} />
               </button>
@@ -370,18 +407,18 @@ export default function Phone12() {
               value={athleteNameInput}
               onChange={(e) => setAthleteNameInput(e.target.value)}
               placeholder={matched?.fullNameAr || "اسم السباح المتدرب *"}
-              className="rounded-xl bg-[#F7F9FA] px-3.5 py-2.5 text-xs outline-none border border-sand-border"
+              className="rounded-xl bg-canvas-alabaster px-3.5 py-2.5 text-xs outline-none border border-outline-variant"
             />
             <input
               value={memberCode}
               onChange={(e) => setMemberCode(e.target.value)}
               placeholder="كود السباح أو الابن (اختياري CAP-M-XXXX)"
-              className="rounded-xl bg-[#F7F9FA] px-3.5 py-2.5 font-mono text-xs outline-none border border-sand-border"
+              className="rounded-xl bg-canvas-alabaster px-3.5 py-2.5 font-mono text-xs outline-none border border-outline-variant"
             />
             <select
               value={facId}
               onChange={(e) => setFacId(e.target.value)}
-              className="rounded-xl bg-[#F7F9FA] px-3.5 py-2.5 text-xs outline-none border border-sand-border"
+              className="rounded-xl bg-canvas-alabaster px-3.5 py-2.5 text-xs outline-none border border-outline-variant"
             >
               {facilities.map((f) => (
                 <option key={f.id} value={f.id}>
@@ -393,13 +430,13 @@ export default function Phone12() {
               value={pkgTitle}
               onChange={(e) => setPkgTitle(e.target.value)}
               placeholder="اسم الباقة (مثلاً: باقة تأسيس 8 حصص)"
-              className="rounded-xl bg-[#F7F9FA] px-3.5 py-2.5 text-xs outline-none border border-sand-border"
+              className="rounded-xl bg-canvas-alabaster px-3.5 py-2.5 text-xs outline-none border border-outline-variant"
             />
             <div className="grid grid-cols-2 gap-2">
               <select
                 value={sessionsCount}
                 onChange={(e) => setSessionsCount(Number(e.target.value) as 8 | 12 | 24)}
-                className="rounded-xl bg-[#F7F9FA] px-3 py-2 text-xs outline-none border border-sand-border"
+                className="rounded-xl bg-canvas-alabaster px-3 py-2 text-xs outline-none border border-outline-variant"
               >
                 <option value={8}>8 حصص</option>
                 <option value={12}>12 حصة</option>
@@ -411,13 +448,13 @@ export default function Phone12() {
                 value={feeEgp}
                 onChange={(e) => setFeeEgp(e.target.value)}
                 placeholder="مقابل التدريب ج.م"
-                className="rounded-xl bg-[#F7F9FA] px-3 py-2 text-xs outline-none border border-sand-border"
+                className="rounded-xl bg-canvas-alabaster px-3 py-2 text-xs outline-none border border-outline-variant"
               />
             </div>
 
-            <div className="rounded-xl bg-[#EAF4F8] px-3 py-2 text-[11px] font-bold text-[#0F4C5C] flex items-center justify-between">
+            <div className="rounded-xl bg-lime-tint px-3 py-2 text-[11px] font-bold text-on-surface flex items-center justify-between">
               <span>مية + تدريب:</span>
-              <span className="tabular-nums font-black">
+              <span className="tabular-nums font-black text-primary">
                 {enrollPricingPreview.calc.waterTotalEgp} + {enrollPricingPreview.calc.trainingFeeEgp} ={" "}
                 {enrollPricingPreview.calc.netTotalEgp} ج.م
               </span>
@@ -425,7 +462,7 @@ export default function Phone12() {
 
             <button
               type="submit"
-              className="w-full py-3 rounded-full bg-[#0F4C5C] text-white text-xs font-black hover:bg-[#1D6E7D] cursor-pointer"
+              className="w-full py-3 rounded-full bg-primary text-on-primary text-xs font-black hover:bg-tertiary cursor-pointer"
             >
               تفعيل وإصدار كود الاشتراك والـ QR ✓
             </button>
@@ -447,285 +484,289 @@ export default function Phone12() {
         />
       )}
 
-      {/* TAB 3: Active Roster & PB Evaluation */}
+      {/* TAB 3: Active Roster */}
       {mobileTab === "roster" && (
-        <div className="flex flex-col gap-4">
-          <section className="bg-white rounded-3xl p-4 shadow-soft-luxury border border-sand-border flex flex-col gap-3">
-            <h3 className="font-black text-sm text-[#0F4C5C]">
-              قائمة المتدربين وأكواد اشتراكاتهم ({visibleLedgers.length}) • استفسارات واتساب ({verifiedLeads.length})
-            </h3>
+        <section className="bg-surface-card rounded-3xl p-4 shadow-sm border border-outline-variant flex flex-col gap-3">
+          <h3 className="font-black text-sm text-on-surface">
+            قائمة المتدربين وأكواد اشتراكاتهم ({visibleLedgers.length}) • استفسارات واتساب ({verifiedLeads.length})
+          </h3>
 
-            {myApprovedLinks.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
+          {myApprovedLinks.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => setRosterGroupFilter("all")}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer ${
+                  rosterGroupFilter === "all" ? "bg-primary text-on-primary" : "bg-canvas-alabaster text-on-surface-variant"
+                }`}
+              >
+                الكل
+              </button>
+              <button
+                type="button"
+                onClick={() => setRosterGroupFilter("private")}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer ${
+                  rosterGroupFilter === "private" ? "bg-primary text-on-primary" : "bg-canvas-alabaster text-on-surface-variant"
+                }`}
+              >
+                خاص
+              </button>
+              {myApprovedLinks.map((lnk) => (
                 <button
+                  key={lnk.id}
                   type="button"
-                  onClick={() => setRosterGroupFilter("all")}
+                  onClick={() => setRosterGroupFilter(lnk.id)}
                   className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer ${
-                    rosterGroupFilter === "all" ? "bg-[#0F4C5C] text-white" : "bg-[#F7F9FA] text-ink-slate"
+                    rosterGroupFilter === lnk.id
+                      ? "bg-primary text-on-primary"
+                      : "bg-canvas-alabaster text-on-surface-variant"
                   }`}
                 >
-                  الكل
+                  {lnk.facilityNameAr || lnk.displayNameAr}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setRosterGroupFilter("private")}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer ${
-                    rosterGroupFilter === "private" ? "bg-[#0F4C5C] text-white" : "bg-[#F7F9FA] text-ink-slate"
-                  }`}
-                >
-                  خاص
-                </button>
-                {myApprovedLinks.map((lnk) => (
-                  <button
-                    key={lnk.id}
-                    type="button"
-                    onClick={() => setRosterGroupFilter(lnk.id)}
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer ${
-                      rosterGroupFilter === lnk.id
-                        ? "bg-[#0F4C5C] text-white"
-                        : "bg-[#F7F9FA] text-ink-slate"
-                    }`}
-                  >
-                    {lnk.facilityNameAr || lnk.displayNameAr}
-                  </button>
-                ))}
-              </div>
-            )}
+              ))}
+            </div>
+          )}
 
-            {visibleLedgers.length === 0 ? (
-              <p className="text-xs text-ink-muted text-center py-3">
-                لا توجد دفاتر مسجلة بعد — امسح كود عضوية السبّاح لتفعيل أول باقة.
-              </p>
-            ) : (
-              visibleLedgers.map((l) => {
-                const isExpired = Boolean(
-                  l.isCodeExpired || l.status === "completed" || l.completedSessions >= l.totalSessions
-                );
-                const perm = getLedgerScanPermission(l);
-                const lastCheckin = l.checkins[l.checkins.length - 1];
-                return (
-                  <div
-                    key={l.id}
-                    className="rounded-2xl bg-[#F7F9FA] border border-sand-border p-3 flex items-center justify-between gap-2"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <Link
-                          href={`/dashboard/ledger?id=${l.id}`}
-                          className="font-bold text-xs text-[#0F4C5C] truncate"
-                        >
-                          {l.athleteNameAr}
-                        </Link>
-                        <span
-                          className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-black border ${
-                            isExpired
-                              ? "bg-rose-50 text-rose-700 border-rose-200 line-through"
-                              : "bg-[#EAF4F8] text-[#0F4C5C] border-[#1D6E7D]/25"
-                          }`}
-                        >
-                          {l.subscriptionCode || l.ledgerCode}
-                        </span>
-                      </div>
-                      <div className="text-[11px] text-ink-muted truncate mt-0.5">
-                        {l.facilityNameAr} • {l.completedSessions} من {l.totalSessions} حصص
-                        {lastCheckin ? ` • ${lastCheckin.dateAr}` : ""}
-                      </div>
+          {visibleLedgers.length === 0 ? (
+            <ScreenEmptyState
+              icon="groups"
+              titleAr="لا توجد دفاتر مسجلة بعد"
+              descriptionAr="امسح كود عضوية السبّاح لتفعيل أول باقة."
+              actionLabelAr="تفعيل باقة جديدة"
+              onAction={() => setMobileTab("overview")}
+            />
+          ) : (
+            visibleLedgers.map((l) => {
+              const isExpired = Boolean(
+                l.isCodeExpired || l.status === "completed" || l.completedSessions >= l.totalSessions
+              );
+              const perm = getLedgerScanPermission(l);
+              const lastCheckin = l.checkins[l.checkins.length - 1];
+              return (
+                <div
+                  key={l.id}
+                  className="rounded-2xl bg-canvas-alabaster border border-outline-variant p-3 flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <Link
+                        href={`/dashboard/ledger?id=${l.id}`}
+                        className="font-bold text-xs text-on-surface truncate"
+                      >
+                        {l.athleteNameAr}
+                      </Link>
+                      <span
+                        className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-black border ${
+                          isExpired
+                            ? "bg-error-container text-on-error-container border-error/25 line-through"
+                            : "bg-lime-tint text-primary border-primary/25"
+                        }`}
+                      >
+                        {l.subscriptionCode || l.ledgerCode}
+                      </span>
                     </div>
-                    {!isExpired ? (
-                      perm.canScan ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const res = checkInSession(
-                              l.id,
-                              l.pinCode,
-                              "qr_scan",
-                              "تأكيد حضور من موبايل الكابتن",
-                              { scanSource: "coach_poolside" }
-                            );
-                            setFeedback({ ok: res.ok, msg: res.messageAr });
-                          }}
-                          className="px-3 py-1.5 rounded-full bg-[#0F4C5C] text-white text-[11px] font-bold shrink-0 cursor-pointer"
-                        >
-                          خصم حصة ✓
-                        </button>
-                      ) : (
-                        <span className="px-2.5 py-1 rounded-full bg-slate-200 text-slate-700 text-[10px] font-bold shrink-0">
-                          عبر البوابة
-                        </span>
-                      )
-                    ) : (
+                    <div className="text-[11px] text-on-surface-variant truncate mt-0.5">
+                      {l.facilityNameAr} • {l.completedSessions} من {l.totalSessions} حصص
+                      {lastCheckin ? ` • ${lastCheckin.dateAr}` : ""}
+                    </div>
+                  </div>
+                  {!isExpired ? (
+                    perm.canScan ? (
                       <button
                         type="button"
                         onClick={() => {
-                          const res = renewSwimmerSubscription({
-                            ledgerId: l.id,
-                            totalSessions: l.totalSessions,
-                            packageTitleAr: l.packageTitleAr,
-                          });
+                          const res = checkInSession(
+                            l.id,
+                            l.pinCode,
+                            "qr_scan",
+                            "تأكيد حضور من موبايل الكابتن",
+                            { scanSource: "coach_poolside" }
+                          );
                           setFeedback({ ok: res.ok, msg: res.messageAr });
                         }}
-                        className="px-3 py-1.5 rounded-full bg-[#1D6E7D] text-white text-[11px] font-bold shrink-0 cursor-pointer"
+                        className="px-3 py-1.5 rounded-full bg-primary text-on-primary text-[11px] font-bold shrink-0 cursor-pointer"
                       >
-                        تجديد ↻
+                        خصم حصة ✓
                       </button>
-                    )}
-                  </div>
-                );
-              })
-            )}
-          </section>
-
-          {/* Record PB & 5 Skills */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const chosenSwimmer = coachSwimmers.find((s) => s.id === pbSelectedAthleteId);
-              const swimmerName = chosenSwimmer?.nameAr || pbSwimmerName.trim() || "سبّاح متدرب";
-              const targetAthleteId = chosenSwimmer?.id || `athlete-${Date.now()}`;
-              recordCoachSkillAndPB({
-                athleteId: targetAthleteId,
-                swimmerNameAr: swimmerName,
-                eventTitleAr: pbEventTitle.trim() || "سباق حر",
-                currentValue: Number(pbTimeSeconds) || 0,
-                unitAr: pbUnitAr,
-                coachNameAr: coachDisplayName,
-                facilityNameAr:
-                  facilities.find((f) => f.id === facId)?.nameAr || currentPersona.city,
-                skills: {
-                  athleteId: targetAthleteId,
-                  evaluatedDateAr: "اليوم — تقييم الكابتن",
-                  coachNameAr: coachDisplayName,
-                  metrics: [
-                    { labelAr: "التنفس والانسيابية", score: pbSkills[0] },
-                    { labelAr: "ضربة الرجلين", score: pbSkills[1] },
-                    { labelAr: "دوران الذراعين", score: pbSkills[2] },
-                    { labelAr: "الغطس والدوران", score: pbSkills[3] },
-                    { labelAr: "التحمل والسرعة", score: pbSkills[4] },
-                  ],
-                  coachFeedbackAr:
-                    pbFeedbackNote.trim() ||
-                    `تقييم موثق لقيمة ${pbTimeSeconds} ${pbUnitAr} في سباق ${pbEventTitle}.`,
-                },
-              });
-              setFeedback({
-                ok: true,
-                msg: `تم تسجيل الرقم القياسي (${pbTimeSeconds} ${pbUnitAr}) للسباح «${swimmerName}» بنجاح!`,
-              });
-              setPbSwimmerName("");
-              setPbEventTitle("");
-              setPbTimeSeconds("");
-              setPbFeedbackNote("");
-            }}
-            className="bg-white rounded-3xl p-4 shadow-soft-luxury border border-sand-border flex flex-col gap-2.5"
-          >
-            <h3 className="font-black text-sm text-[#0F4C5C]">تسجيل رقم قياسي وتقييم مهاري</h3>
-            {coachSwimmers.length > 0 && (
-              <select
-                value={pbSelectedAthleteId}
-                onChange={(e) => setPbSelectedAthleteId(e.target.value)}
-                className="rounded-xl bg-[#F7F9FA] px-3 py-2 text-xs outline-none border border-sand-border"
-              >
-                <option value="">اختر سبّاحاً من متدربيك (أو أدخل يدوياً)</option>
-                {coachSwimmers.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.nameAr}
-                  </option>
-                ))}
-              </select>
-            )}
-            <div className="grid grid-cols-2 gap-2">
-              {(!pbSelectedAthleteId || coachSwimmers.length === 0) && (
-                <input
-                  required={!pbSelectedAthleteId}
-                  value={pbSwimmerName}
-                  onChange={(e) => setPbSwimmerName(e.target.value)}
-                  placeholder="اسم السباح"
-                  className="rounded-xl bg-[#F7F9FA] px-3 py-2 text-xs outline-none border border-sand-border"
-                />
-              )}
-              <input
-                required
-                value={pbEventTitle}
-                onChange={(e) => setPbEventTitle(e.target.value)}
-                placeholder="السباق (50م حرة)"
-                className="rounded-xl bg-[#F7F9FA] px-3 py-2 text-xs outline-none border border-sand-border"
-              />
-              <div className="grid grid-cols-2 gap-1.5">
-                <input
-                  required
-                  type="number"
-                  step="0.1"
-                  value={pbTimeSeconds}
-                  onChange={(e) => setPbTimeSeconds(e.target.value)}
-                  placeholder="القيمة (31.8)"
-                  className="rounded-xl bg-[#F7F9FA] px-2.5 py-2 text-xs outline-none border border-sand-border"
-                />
-                <select
-                  value={pbUnitAr}
-                  onChange={(e) => setPbUnitAr(e.target.value)}
-                  className="rounded-xl bg-[#F7F9FA] px-2 py-2 text-xs font-bold outline-none border border-sand-border"
-                >
-                  <option value="ثانية">ثانية</option>
-                  <option value="متر">متر</option>
-                  <option value="لفة">لفة</option>
-                  <option value="تكرار">تكرار</option>
-                  <option value="نقطة">نقطة</option>
-                </select>
-              </div>
-              <select
-                value={pbRatingOverall}
-                onChange={(e) => {
-                  const v = Number(e.target.value) || 4;
-                  setPbRatingOverall(e.target.value);
-                  setPbSkills([v, v, v, v, v]);
-                }}
-                className="rounded-xl bg-[#F7F9FA] px-3 py-2 text-xs outline-none border border-sand-border"
-              >
-                <option value="5">5 / 5 ممتاز</option>
-                <option value="4">4 / 5 متقدم</option>
-                <option value="3">3 / 5 جيد</option>
-              </select>
-            </div>
-            <div className="grid grid-cols-5 gap-1">
-              {["التنفس", "الرجلين", "الذراعين", "الدوران", "التحمل"].map((label, idx) => (
-                <div key={label} className="flex flex-col gap-0.5 text-center">
-                  <span className="text-[10px] text-ink-muted">{label}</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={5}
-                    value={pbSkills[idx]}
-                    onChange={(e) => {
-                      const next = [...pbSkills] as [number, number, number, number, number];
-                      next[idx] = Math.max(1, Math.min(5, Number(e.target.value) || 3));
-                      setPbSkills(next);
-                    }}
-                    className="rounded-lg bg-[#F7F9FA] py-1 text-center text-xs font-bold border border-sand-border"
-                  />
+                    ) : (
+                      <span className="px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant text-[10px] font-bold shrink-0">
+                        عبر البوابة
+                      </span>
+                    )
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const res = renewSwimmerSubscription({
+                          ledgerId: l.id,
+                          totalSessions: l.totalSessions,
+                          packageTitleAr: l.packageTitleAr,
+                        });
+                        setFeedback({ ok: res.ok, msg: res.messageAr });
+                      }}
+                      className="px-3 py-1.5 rounded-full bg-tertiary text-on-primary text-[11px] font-bold shrink-0 cursor-pointer"
+                    >
+                      تجديد ↻
+                    </button>
+                  )}
                 </div>
-              ))}
-            </div>
-            <input
-              value={pbFeedbackNote}
-              onChange={(e) => setPbFeedbackNote(e.target.value)}
-              placeholder="ملاحظة الكابتن للسباح (اختياري)"
-              className="rounded-xl bg-[#F7F9FA] px-3 py-2 text-xs outline-none border border-sand-border"
-            />
-            <button
-              type="submit"
-              className="py-2.5 rounded-full bg-[#0F4C5C] text-white text-xs font-black hover:bg-[#1D6E7D] cursor-pointer"
-            >
-              اعتماد التوقيت والتقييم ✓
-            </button>
-          </form>
-        </div>
+              );
+            })
+          )}
+        </section>
       )}
 
-      {/* TAB 4: Coach Schedule Offers, Bio & Articles */}
+      {/* TAB 4: Record PB & 5 Skills */}
+      {mobileTab === "skills" && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const chosenSwimmer = coachSwimmers.find((s) => s.id === pbSelectedAthleteId);
+            const swimmerName = chosenSwimmer?.nameAr || pbSwimmerName.trim() || "سبّاح متدرب";
+            const targetAthleteId = chosenSwimmer?.id || `athlete-${Date.now()}`;
+            recordCoachSkillAndPB({
+              athleteId: targetAthleteId,
+              swimmerNameAr: swimmerName,
+              eventTitleAr: pbEventTitle.trim() || "سباق حر",
+              currentValue: Number(pbTimeSeconds) || 0,
+              unitAr: pbUnitAr,
+              coachNameAr: coachDisplayName,
+              facilityNameAr:
+                facilities.find((f) => f.id === facId)?.nameAr || currentPersona.city,
+              skills: {
+                athleteId: targetAthleteId,
+                evaluatedDateAr: "اليوم — تقييم الكابتن",
+                coachNameAr: coachDisplayName,
+                metrics: [
+                  { labelAr: "التنفس والانسيابية", score: pbSkills[0] },
+                  { labelAr: "ضربة الرجلين", score: pbSkills[1] },
+                  { labelAr: "دوران الذراعين", score: pbSkills[2] },
+                  { labelAr: "الغطس والدوران", score: pbSkills[3] },
+                  { labelAr: "التحمل والسرعة", score: pbSkills[4] },
+                ],
+                coachFeedbackAr:
+                  pbFeedbackNote.trim() ||
+                  `تقييم موثق لقيمة ${pbTimeSeconds} ${pbUnitAr} في سباق ${pbEventTitle}.`,
+              },
+            });
+            setFeedback({
+              ok: true,
+              msg: `تم تسجيل الرقم القياسي (${pbTimeSeconds} ${pbUnitAr}) للسباح «${swimmerName}» بنجاح!`,
+            });
+            setPbSwimmerName("");
+            setPbEventTitle("");
+            setPbTimeSeconds("");
+            setPbFeedbackNote("");
+          }}
+          className="bg-surface-card rounded-3xl p-4 shadow-sm border border-outline-variant flex flex-col gap-2.5"
+        >
+          <h3 className="font-black text-sm text-on-surface">تسجيل رقم قياسي وتقييم مهاري</h3>
+          {coachSwimmers.length > 0 && (
+            <select
+              value={pbSelectedAthleteId}
+              onChange={(e) => setPbSelectedAthleteId(e.target.value)}
+              className="rounded-xl bg-canvas-alabaster px-3 py-2 text-xs outline-none border border-outline-variant"
+            >
+              <option value="">اختر سبّاحاً من متدربيك (أو أدخل يدوياً)</option>
+              {coachSwimmers.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.nameAr}
+                </option>
+              ))}
+            </select>
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            {(!pbSelectedAthleteId || coachSwimmers.length === 0) && (
+              <input
+                required={!pbSelectedAthleteId}
+                value={pbSwimmerName}
+                onChange={(e) => setPbSwimmerName(e.target.value)}
+                placeholder="اسم السباح"
+                className="rounded-xl bg-canvas-alabaster px-3 py-2 text-xs outline-none border border-outline-variant"
+              />
+            )}
+            <input
+              required
+              value={pbEventTitle}
+              onChange={(e) => setPbEventTitle(e.target.value)}
+              placeholder="السباق (50م حرة)"
+              className="rounded-xl bg-canvas-alabaster px-3 py-2 text-xs outline-none border border-outline-variant"
+            />
+            <div className="grid grid-cols-2 gap-1.5">
+              <input
+                required
+                type="number"
+                step="0.1"
+                value={pbTimeSeconds}
+                onChange={(e) => setPbTimeSeconds(e.target.value)}
+                placeholder="القيمة (31.8)"
+                className="rounded-xl bg-canvas-alabaster px-2.5 py-2 text-xs outline-none border border-outline-variant"
+              />
+              <select
+                value={pbUnitAr}
+                onChange={(e) => setPbUnitAr(e.target.value)}
+                className="rounded-xl bg-canvas-alabaster px-2 py-2 text-xs font-bold outline-none border border-outline-variant"
+              >
+                <option value="ثانية">ثانية</option>
+                <option value="متر">متر</option>
+                <option value="لفة">لفة</option>
+                <option value="تكرار">تكرار</option>
+                <option value="نقطة">نقطة</option>
+              </select>
+            </div>
+            <select
+              value={pbRatingOverall}
+              onChange={(e) => {
+                const v = Number(e.target.value) || 4;
+                setPbRatingOverall(e.target.value);
+                setPbSkills([v, v, v, v, v]);
+              }}
+              className="rounded-xl bg-canvas-alabaster px-3 py-2 text-xs outline-none border border-outline-variant"
+            >
+              <option value="5">5 / 5 ممتاز</option>
+              <option value="4">4 / 5 متقدم</option>
+              <option value="3">3 / 5 جيد</option>
+            </select>
+          </div>
+          <div className="grid grid-cols-5 gap-1">
+            {["التنفس", "الرجلين", "الذراعين", "الدوران", "التحمل"].map((label, idx) => (
+              <div key={label} className="flex flex-col gap-0.5 text-center">
+                <span className="text-[10px] text-on-surface-variant">{label}</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={5}
+                  value={pbSkills[idx]}
+                  onChange={(e) => {
+                    const next = [...pbSkills] as [number, number, number, number, number];
+                    next[idx] = Math.max(1, Math.min(5, Number(e.target.value) || 3));
+                    setPbSkills(next);
+                  }}
+                  className="rounded-lg bg-canvas-alabaster py-1 text-center text-xs font-bold border border-outline-variant"
+                />
+              </div>
+            ))}
+          </div>
+          <input
+            value={pbFeedbackNote}
+            onChange={(e) => setPbFeedbackNote(e.target.value)}
+            placeholder="ملاحظة الكابتن للسباح (اختياري)"
+            className="rounded-xl bg-canvas-alabaster px-3 py-2 text-xs outline-none border border-outline-variant"
+          />
+          <button
+            type="submit"
+            className="py-2.5 rounded-full bg-primary text-on-primary text-xs font-black hover:bg-tertiary cursor-pointer"
+          >
+            اعتماد التوقيت والتقييم ✓
+          </button>
+        </form>
+      )}
+
+      {/* TAB 5: Coach Schedule Offers, Bio & Articles */}
       {mobileTab === "profile" && (
         <div className="flex flex-col gap-4">
-          <section className="bg-white rounded-3xl p-4 shadow-soft-luxury border border-sand-border flex flex-col gap-3">
+          <section className="bg-surface-card rounded-3xl p-4 shadow-sm border border-outline-variant flex flex-col gap-3">
             <DynamicScheduleCardsBuilder
               mode="coach"
               targetId={activeCoach?.id}
@@ -734,14 +775,14 @@ export default function Phone12() {
             />
           </section>
 
-          <section className="bg-white rounded-3xl p-4 shadow-soft-luxury border border-sand-border flex flex-col gap-2.5">
-            <h3 className="font-black text-sm text-[#0F4C5C]">النبذة والسيرة المهنية للكابتن</h3>
+          <section className="bg-surface-card rounded-3xl p-4 shadow-sm border border-outline-variant flex flex-col gap-2.5">
+            <h3 className="font-black text-sm text-on-surface">النبذة والسيرة المهنية للكابتن</h3>
             <textarea
               rows={3}
               value={bioDraft}
               onChange={(e) => setBioDraft(e.target.value)}
               placeholder="اكتب نبذتك المهنية وتخصصك وخبراتك في تدريب السباحة..."
-              className="rounded-xl bg-[#F7F9FA] p-3 text-xs outline-none border border-sand-border"
+              className="rounded-xl bg-canvas-alabaster p-3 text-xs outline-none border border-outline-variant"
             />
             <button
               type="button"
@@ -758,13 +799,13 @@ export default function Phone12() {
                   setFeedback({ ok: true, msg: "تم تحديث وحفظ النبذة في ملفك ✓" });
                 }
               }}
-              className="py-2.5 rounded-full bg-[#1D6E7D] text-white text-xs font-black cursor-pointer"
+              className="py-2.5 rounded-full bg-primary text-on-primary text-xs font-black hover:bg-tertiary cursor-pointer"
             >
               حفظ النبذة ✓
             </button>
           </section>
 
-          <section className="bg-white rounded-3xl p-4 shadow-soft-luxury border border-sand-border">
+          <section className="bg-surface-card rounded-3xl p-4 shadow-sm border border-outline-variant">
             <AuthorArticlesManager
               authorType="coach"
               authorEntityId={activeCoach?.id}
@@ -785,7 +826,7 @@ export default function Phone12() {
           setFeedback({ ok: true, msg: messageAr });
         }}
         onMemberDetectedForEnroll={({ memberCode: detectedCode, athleteNameAr }) => {
-          setMobileTab("ops");
+          setMobileTab("overview");
           setMemberCode(detectedCode);
           if (athleteNameAr) setAthleteNameInput(athleteNameAr);
           setFeedback({
