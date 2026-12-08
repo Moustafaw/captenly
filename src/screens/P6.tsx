@@ -422,12 +422,12 @@ function Phone6Inner() {
                   دليل الأماكن من خرائط Google — بدون أزرار تواصل ({partitioned.unclaimedDirectory.length})
                 </h2>
               </div>
-              <div className="flex flex-col gap-2.5">
+              <div className="grid grid-cols-2 gap-2 items-stretch">
                 {partitioned.unclaimedDirectory.map((fac) => (
                   <FacilityCard
                     key={fac.id}
                     facility={fac}
-                    layout="compact-row"
+                    layout="compact-grid"
                     onSelectCompareFeedback={(msg) => {
                       setToast(msg);
                       setTimeout(() => setToast(null), 2800);

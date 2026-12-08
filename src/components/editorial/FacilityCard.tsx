@@ -168,7 +168,7 @@ export function FacilityCard({
       <article
         className={`rounded-xl overflow-hidden flex flex-col justify-between h-full transition-colors ${
           isUnclaimed
-            ? "bg-surface-container-low border border-outline-variant"
+            ? "bg-surface-container-low border border-dashed border-outline hover:border-primary/40"
             : "bg-surface-card border border-border-hairline hover:border-primary/35 shadow-card"
         }`}
       >
@@ -216,13 +216,25 @@ export function FacilityCard({
               <Icon name="location_on" className="text-[12px] text-primary shrink-0" />
               <span className="truncate">{districtLabel ? `${districtLabel} · ${cityLabel}` : cityLabel}</span>
             </p>
-            <p className="text-xs font-black text-primary tabular-nums mt-0.5">
-              {isUnclaimed
-                ? "بيانات موقع عامة"
-                : monthlyPrice
+            {isUnclaimed ? (
+              <div className="flex items-center justify-between gap-1 text-[10px] mt-0.5">
+                {facility.rating > 0 ? (
+                  <span className="font-bold text-dark-slate tabular-nums">
+                    ★ {facility.rating.toFixed(1)}
+                    {facility.reviewsCount ? ` (${facility.reviewsCount})` : ""}
+                  </span>
+                ) : (
+                  <span className="text-outline">بدون تقييم</span>
+                )}
+                <span className="text-outline truncate">بدون تواصل</span>
+              </div>
+            ) : (
+              <p className="text-xs font-black text-primary tabular-nums mt-0.5">
+                {monthlyPrice
                   ? `${monthlyPrice.toLocaleString("en-US")} ج.م${basePackage ? ` · ${basePackage.sessionsCount} حصص` : ""}`
                   : "الأسعار داخل الصفحة"}
-            </p>
+              </p>
+            )}
           </div>
         </div>
 
