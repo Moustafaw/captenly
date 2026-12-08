@@ -14,7 +14,6 @@ import {
   getCallerAuthorizedFacilityIds,
   getCallerFacilityAccessRole,
   getServerCaller,
-  hasFacilityStaffAccess,
   sanitizeFilterToken,
   type ServerCallerContext,
 } from "@/lib/memberSession";
@@ -1935,7 +1934,7 @@ export async function PATCH(request: Request) {
     }
 
     const canManageFacility = existingLedger.facilityId
-      ? await hasFacilityStaffAccess(existingLedger.facilityId, caller)
+      ? Boolean(await getCallerFacilityAccessRole(existingLedger.facilityId, caller))
       : false;
     const canManageCoach = Boolean(
       caller.role === "coach" && caller.linkedCoachId && caller.linkedCoachId === existingLedger.coachId
