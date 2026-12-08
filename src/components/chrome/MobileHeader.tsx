@@ -52,23 +52,22 @@ export function MobileHeader() {
               width={136}
               height={32}
               priority
-              className="h-7 w-auto object-contain"
+              className="h-6 w-auto object-contain"
             />
           </Link>
 
           <button
             type="button"
             onClick={() => setLocationModalOpen(true)}
-            className="flex items-center gap-0.5 px-2 py-1 rounded-full bg-lime-tint/70 border border-border-hairline text-on-surface text-[11px] font-bold max-w-[140px] min-w-0 hover:border-primary/40 transition-colors shrink"
+            className="flex items-center gap-1 px-2 py-1 rounded-full bg-lime-tint/70 border border-border-hairline text-on-surface text-[11px] font-bold shrink-0 max-w-[125px] hover:border-primary/40 transition-colors"
           >
-            <Icon name="location_on" className="text-primary text-[14px] shrink-0" />
+            <Icon name="location_on" className="text-primary text-[13px] shrink-0" />
             <span className="truncate whitespace-nowrap">
               {userLocation.isSpecified ? userLocation.city : "كل مصر"}
             </span>
-            <Icon name="arrow_drop_down" className="text-outline text-[14px] shrink-0" />
           </button>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 shrink-0">
             {isAuthenticated ? (
               <>
                 {activeStaffAssignment && (
@@ -143,13 +142,13 @@ export function MobileHeader() {
               <>
                 <Link
                   href="/auth/login"
-                  className="px-2.5 py-1 rounded-full bg-canvas-alabaster border border-border-hairline text-on-surface text-[11px] font-bold whitespace-nowrap"
+                  className="px-2 py-1 rounded-full bg-canvas-alabaster border border-border-hairline text-on-surface text-[10px] font-bold whitespace-nowrap"
                 >
                   دخول
                 </Link>
                 <Link
                   href="/auth/register"
-                  className="px-2.5 py-1 rounded-full bg-primary hover:bg-tertiary text-on-primary text-[11px] font-extrabold whitespace-nowrap shadow-sm transition-colors"
+                  className="px-2.5 py-1 rounded-full bg-primary hover:bg-tertiary text-on-primary text-[10px] font-extrabold whitespace-nowrap shadow-sm transition-colors"
                 >
                   حساب جديد
                 </Link>
@@ -157,9 +156,9 @@ export function MobileHeader() {
                   type="button"
                   onClick={() => setSheetOpen(true)}
                   aria-label="القائمة الجانبية"
-                  className="w-8 h-8 rounded-full bg-canvas-alabaster border border-border-hairline flex items-center justify-center text-on-surface"
+                  className="w-7 h-7 rounded-full bg-canvas-alabaster border border-border-hairline flex items-center justify-center text-on-surface"
                 >
-                  <Icon name="menu" className="text-[18px]" />
+                  <Icon name="menu" className="text-[17px]" />
                 </button>
               </>
             )}
