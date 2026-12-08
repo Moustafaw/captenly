@@ -24,7 +24,7 @@ import {
   ScreenErrorBanner,
   ScreenLoadingSkeleton,
 } from "@/components/editorial/ScreenStatePrimitives";
-import type { FacilityPlanRequest } from "@/types/captenly";
+import type { Coach, Facility, FacilityPlanRequest } from "@/types/captenly";
 
 type AdminTabId =
   | "simulation_lab"
@@ -56,6 +56,12 @@ export default function FounderAdminPage() {
   const [activeAdminTab, setActiveAdminTab] = useState<AdminTabId>("simulation_lab");
   const [dirCategory, setDirCategory] = useState<"all" | "facilities" | "coaches" | "users">("all");
   const [dirSearchQuery, setDirSearchQuery] = useState("");
+  const [facilityOverrides, setFacilityOverrides] = useState<Record<string, Facility>>({});
+  const [coachOverrides, setCoachOverrides] = useState<Record<string, Coach>>({});
+  const [editingFacility, setEditingFacility] = useState<Facility | null>(null);
+  const [editingCoach, setEditingCoach] = useState<Coach | null>(null);
+  const [dirActionBusyId, setDirActionBusyId] = useState<string | null>(null);
+  const [dirFeedback, setDirFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
   const [claimFilter, setClaimFilter] = useState<
     "all" | "pending_review" | "approved" | "rejected"
   >("pending_review");
@@ -327,14 +333,86 @@ export default function FounderAdminPage() {
     setSimResultText(`✓ تم اعتماد «${item.badgeTitle}» لـ ${item.coachName} ومزامنتها.`);
   };
 
+  const persistAdminFacilityUpdate = async (
+    nextFacility: Facility,
+    successMsg: string
+  ): Promise<boolean> => {
+    setDirActionBusyId(nextFacility.id);
+    setDirFeedback(null);
+    try {
+      const res = await fetch("/api/supabase/public-supply", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ facility: nextFacility }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        persisted?: boolean;
+        messageAr?: string;
+        error?: string;
+      } | null;
+      if (!res.ok || !data?.persisted) {
+        setDirFeedback({
+          ok: false,
+          msg: data?.messageAr || "تعذر حفظ تعديل المنشأة على الخادم.",
+        });
+        return false;
+      }
+      setFacilityOverrides((prev) => ({ ...prev, [nextFacility.id]: nextFacility }));
+      setDirFeedback({ ok: true, msg: successMsg });
+      return true;
+    } catch {
+      setDirFeedback({ ok: false, msg: "تعذر الاتصال بالخادم لحفظ التعديل." });
+      return false;
+    } finally {
+      setDirActionBusyId(null);
+    }
+  };
+
+  const persistAdminCoachUpdate = async (
+    nextCoach: Coach,
+    successMsg: string
+  ): Promise<boolean> => {
+    setDirActionBusyId(nextCoach.id);
+    setDirFeedback(null);
+    try {
+      const res = await fetch("/api/supabase/public-supply", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ coach: nextCoach }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        persisted?: boolean;
+        messageAr?: string;
+        error?: string;
+      } | null;
+      if (!res.ok || !data?.persisted) {
+        setDirFeedback({
+          ok: false,
+          msg: data?.messageAr || "تعذر حفظ تعديل بيانات الكابتن على الخادم.",
+        });
+        return false;
+      }
+      setCoachOverrides((prev) => ({ ...prev, [nextCoach.id]: nextCoach }));
+      setDirFeedback({ ok: true, msg: successMsg });
+      return true;
+    } catch {
+      setDirFeedback({ ok: false, msg: "تعذر الاتصال بالخادم لحفظ التعديل." });
+      return false;
+    } finally {
+      setDirActionBusyId(null);
+    }
+  };
+
   const directoryMatches = useMemo(() => {
     const q = dirSearchQuery.trim().toLowerCase();
-    const matchedFacilities = facilities.filter((f) =>
+    const effectiveFacilities = facilities.map((f) => facilityOverrides[f.id] || f);
+    const effectiveCoaches = coaches.map((c) => coachOverrides[c.id] || c);
+    const matchedFacilities = effectiveFacilities.filter((f) =>
       !q
         ? true
         : `${f.nameAr} ${f.city} ${f.district || ""} ${f.slug}`.toLowerCase().includes(q)
     );
-    const matchedCoaches = coaches.filter((c) =>
+    const matchedCoaches = effectiveCoaches.filter((c) =>
       !q
         ? true
         : `${c.fullNameAr} ${c.city} ${c.SingleCoachId || ""} ${c.slug}`.toLowerCase().includes(q)
@@ -345,7 +423,7 @@ export default function FounderAdminPage() {
         : `${p.fullNameAr} ${p.memberCode || ""} ${p.city} ${p.role}`.toLowerCase().includes(q)
     );
     return { matchedFacilities, matchedCoaches, matchedUsers };
-  }, [dirSearchQuery, facilities, coaches, allPersonas]);
+  }, [dirSearchQuery, facilities, coaches, facilityOverrides, coachOverrides, allPersonas]);
 
   if (adminStatus.loading) {
     return (
@@ -748,6 +826,333 @@ export default function FounderAdminPage() {
                   </div>
                 </div>
 
+                {dirFeedback && (
+                  <div
+                    className={`rounded-2xl p-3.5 text-xs font-bold border ${
+                      dirFeedback.ok
+                        ? "bg-emerald-50 border-emerald-200 text-status-success"
+                        : "bg-error-container border-error/25 text-on-error-container"
+                    }`}
+                  >
+                    {dirFeedback.msg}
+                  </div>
+                )}
+
+                {/* ADM6 Inline Facility Editor Panel */}
+                {editingFacility && (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      const ok = await persistAdminFacilityUpdate(
+                        editingFacility,
+                        `تم حفظ تعديلات منشأة «${editingFacility.nameAr}» ومزامنتها ✓`
+                      );
+                      if (ok) setEditingFacility(null);
+                    }}
+                    className="rounded-2xl bg-canvas-alabaster border border-primary/40 p-5 space-y-4 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-sm font-black text-on-surface">
+                        تعديل بيانات المنشأة: {editingFacility.nameAr}
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => setEditingFacility(null)}
+                        className="px-3 py-1 rounded-full bg-surface-card border border-outline-variant font-bold text-on-surface-variant cursor-pointer"
+                      >
+                        إغلاق ✕
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                      <div className="flex flex-col gap-1">
+                        <label className="font-bold text-on-surface">اسم المنشأة</label>
+                        <input
+                          required
+                          value={editingFacility.nameAr}
+                          onChange={(e) =>
+                            setEditingFacility({ ...editingFacility, nameAr: e.target.value })
+                          }
+                          className="rounded-xl bg-surface-card border border-outline-variant px-3 py-2 outline-none focus:border-primary"
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <label className="font-bold text-on-surface">المدينة</label>
+                        <input
+                          required
+                          value={editingFacility.city}
+                          onChange={(e) =>
+                            setEditingFacility({ ...editingFacility, city: e.target.value })
+                          }
+                          className="rounded-xl bg-surface-card border border-outline-variant px-3 py-2 outline-none focus:border-primary"
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <label className="font-bold text-on-surface">الحي / المنطقة</label>
+                        <input
+                          value={editingFacility.district || ""}
+                          onChange={(e) =>
+                            setEditingFacility({ ...editingFacility, district: e.target.value })
+                          }
+                          className="rounded-xl bg-surface-card border border-outline-variant px-3 py-2 outline-none focus:border-primary"
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <label className="font-bold text-on-surface">واتساب التواصل</label>
+                        <input
+                          dir="ltr"
+                          value={editingFacility.whatsappNumber || ""}
+                          onChange={(e) =>
+                            setEditingFacility({ ...editingFacility, whatsappNumber: e.target.value })
+                          }
+                          className="rounded-xl bg-surface-card border border-outline-variant px-3 py-2 font-mono text-right outline-none focus:border-primary"
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <label className="font-bold text-on-surface">حالة الاعتماد</label>
+                        <select
+                          value={editingFacility.supplyStatus}
+                          onChange={(e) =>
+                            setEditingFacility({
+                              ...editingFacility,
+                              supplyStatus: e.target.value as Facility["supplyStatus"],
+                            })
+                          }
+                          className="rounded-xl bg-surface-card border border-outline-variant px-3 py-2 outline-none focus:border-primary"
+                        >
+                          <option value="verified_active">موثقة رسمياً</option>
+                          <option value="self_listed_pending">مسجلة — بانتظار التوثيق</option>
+                          <option value="seeded_unclaimed">دليل عام — بانتظار الاستلام</option>
+                        </select>
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <label className="font-bold text-on-surface">باقة الاشتراك</label>
+                        <select
+                          value={editingFacility.subscriptionTier}
+                          onChange={(e) =>
+                            setEditingFacility({
+                              ...editingFacility,
+                              subscriptionTier: e.target.value as Facility["subscriptionTier"],
+                            })
+                          }
+                          className="rounded-xl bg-surface-card border border-outline-variant px-3 py-2 outline-none focus:border-primary"
+                        >
+                          <option value="free_founding">باقة التأسيس المجانية</option>
+                          <option value="facility_pro">الباقة الاحترافية (Facility Pro)</option>
+                          <option value="prepaid_leads">رصيد الاستفسارات (Prepaid Leads)</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-4 pt-1">
+                      <label className="inline-flex items-center gap-2 font-bold cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(editingFacility.isSponsored)}
+                          onChange={(e) =>
+                            setEditingFacility({ ...editingFacility, isSponsored: e.target.checked })
+                          }
+                          className="accent-primary"
+                        />
+                        <span>ظهور مميز / مُرشّح</span>
+                      </label>
+                      <label className="inline-flex items-center gap-2 font-bold cursor-pointer text-status-warning">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(editingFacility.isSuspended)}
+                          onChange={(e) =>
+                            setEditingFacility({ ...editingFacility, isSuspended: e.target.checked })
+                          }
+                          className="accent-primary"
+                        />
+                        <span>إيقاف المنشأة مؤقتاً</span>
+                      </label>
+                    </div>
+
+                    {editingFacility.isSuspended && (
+                      <div className="flex flex-col gap-1">
+                        <label className="font-bold text-on-surface">سبب الإيقاف المؤقت</label>
+                        <input
+                          value={editingFacility.suspendedReasonAr || ""}
+                          onChange={(e) =>
+                            setEditingFacility({ ...editingFacility, suspendedReasonAr: e.target.value })
+                          }
+                          placeholder="مثال: لحين استيفاء مستندات السلامة المائية"
+                          className="rounded-xl bg-surface-card border border-outline-variant px-3 py-2 outline-none focus:border-primary"
+                        />
+                      </div>
+                    )}
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="submit"
+                        disabled={dirActionBusyId === editingFacility.id}
+                        className="px-5 py-2 rounded-full bg-primary hover:bg-tertiary text-on-primary font-black disabled:opacity-50 cursor-pointer"
+                      >
+                        {dirActionBusyId === editingFacility.id ? "جاري الحفظ..." : "حفظ التعديلات ✓"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingFacility(null)}
+                        className="px-4 py-2 rounded-full bg-surface-card border border-outline-variant font-bold text-on-surface cursor-pointer"
+                      >
+                        إلغاء
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                {/* ADM6 Inline Coach Editor Panel */}
+                {editingCoach && (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      const ok = await persistAdminCoachUpdate(
+                        editingCoach,
+                        `تم حفظ تعديلات الكابتن «${editingCoach.fullNameAr}» ومزامنتها ✓`
+                      );
+                      if (ok) setEditingCoach(null);
+                    }}
+                    className="rounded-2xl bg-canvas-alabaster border border-primary/40 p-5 space-y-4 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-sm font-black text-on-surface">
+                        تعديل بيانات الكابتن: {editingCoach.fullNameAr}
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => setEditingCoach(null)}
+                        className="px-3 py-1 rounded-full bg-surface-card border border-outline-variant font-bold text-on-surface-variant cursor-pointer"
+                      >
+                        إغلاق ✕
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                      <div className="flex flex-col gap-1">
+                        <label className="font-bold text-on-surface">الاسم الكامل</label>
+                        <input
+                          required
+                          value={editingCoach.fullNameAr}
+                          onChange={(e) =>
+                            setEditingCoach({ ...editingCoach, fullNameAr: e.target.value })
+                          }
+                          className="rounded-xl bg-surface-card border border-outline-variant px-3 py-2 outline-none focus:border-primary"
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <label className="font-bold text-on-surface">المسمى التدريبي</label>
+                        <input
+                          required
+                          value={editingCoach.titleAr}
+                          onChange={(e) =>
+                            setEditingCoach({ ...editingCoach, titleAr: e.target.value })
+                          }
+                          className="rounded-xl bg-surface-card border border-outline-variant px-3 py-2 outline-none focus:border-primary"
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <label className="font-bold text-on-surface">المدينة</label>
+                        <input
+                          required
+                          value={editingCoach.city}
+                          onChange={(e) =>
+                            setEditingCoach({ ...editingCoach, city: e.target.value })
+                          }
+                          className="rounded-xl bg-surface-card border border-outline-variant px-3 py-2 outline-none focus:border-primary"
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <label className="font-bold text-on-surface">المنطقة / الحي</label>
+                        <input
+                          value={editingCoach.district || ""}
+                          onChange={(e) =>
+                            setEditingCoach({ ...editingCoach, district: e.target.value })
+                          }
+                          className="rounded-xl bg-surface-card border border-outline-variant px-3 py-2 outline-none focus:border-primary"
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <label className="font-bold text-on-surface">واتساب الكابتن</label>
+                        <input
+                          dir="ltr"
+                          value={editingCoach.whatsappNumber || ""}
+                          onChange={(e) =>
+                            setEditingCoach({ ...editingCoach, whatsappNumber: e.target.value })
+                          }
+                          className="rounded-xl bg-surface-card border border-outline-variant px-3 py-2 font-mono text-right outline-none focus:border-primary"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col gap-1">
+                      <label className="font-bold text-on-surface">السيرة المهنية</label>
+                      <textarea
+                        rows={2}
+                        value={editingCoach.bioAr}
+                        onChange={(e) => setEditingCoach({ ...editingCoach, bioAr: e.target.value })}
+                        className="rounded-xl bg-surface-card border border-outline-variant px-3 py-2 outline-none focus:border-primary"
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-4 pt-1">
+                      <label className="inline-flex items-center gap-2 font-bold cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(editingCoach.isVerifiedCoach)}
+                          onChange={(e) =>
+                            setEditingCoach({ ...editingCoach, isVerifiedCoach: e.target.checked })
+                          }
+                          className="accent-primary"
+                        />
+                        <span>شارة الكابتن الموثق ✓</span>
+                      </label>
+                      <label className="inline-flex items-center gap-2 font-bold cursor-pointer text-status-warning">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(editingCoach.isSuspended)}
+                          onChange={(e) =>
+                            setEditingCoach({ ...editingCoach, isSuspended: e.target.checked })
+                          }
+                          className="accent-primary"
+                        />
+                        <span>إيقاف الحساب مؤقتاً</span>
+                      </label>
+                    </div>
+
+                    {editingCoach.isSuspended && (
+                      <div className="flex flex-col gap-1">
+                        <label className="font-bold text-on-surface">سبب الإيقاف المؤقت</label>
+                        <input
+                          value={editingCoach.suspendedReasonAr || ""}
+                          onChange={(e) =>
+                            setEditingCoach({ ...editingCoach, suspendedReasonAr: e.target.value })
+                          }
+                          placeholder="مثال: لحين تحديث شهادة الإنقاذ"
+                          className="rounded-xl bg-surface-card border border-outline-variant px-3 py-2 outline-none focus:border-primary"
+                        />
+                      </div>
+                    )}
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="submit"
+                        disabled={dirActionBusyId === editingCoach.id}
+                        className="px-5 py-2 rounded-full bg-primary hover:bg-tertiary text-on-primary font-black disabled:opacity-50 cursor-pointer"
+                      >
+                        {dirActionBusyId === editingCoach.id ? "جاري الحفظ..." : "حفظ التعديلات ✓"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingCoach(null)}
+                        className="px-4 py-2 rounded-full bg-surface-card border border-outline-variant font-bold text-on-surface cursor-pointer"
+                      >
+                        إلغاء
+                      </button>
+                    </div>
+                  </form>
+                )}
+
                 <div className="flex flex-wrap gap-2">
                   {(
                     [
@@ -797,17 +1202,60 @@ export default function FounderAdminPage() {
                                 className="rounded-2xl bg-canvas-alabaster border border-outline-variant p-3.5 flex items-center justify-between gap-2 text-xs"
                               >
                                 <div className="min-w-0">
-                                  <div className="font-black text-on-surface truncate">{fac.nameAr}</div>
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className="font-black text-on-surface truncate">{fac.nameAr}</span>
+                                    {fac.isSuspended && (
+                                      <span className="px-2 py-0.5 rounded-full bg-amber-50 text-status-warning border border-amber-200 text-[10px] font-bold">
+                                        موقوفة مؤقتاً
+                                      </span>
+                                    )}
+                                  </div>
                                   <div className="text-[11px] text-on-surface-variant mt-0.5">
-                                    {fac.city} • {fac.supplyStatus === "verified_active" ? "موثقة رسمياً" : fac.supplyStatus === "seeded_unclaimed" ? "بانتظار الاستلام" : "مسجلة — بانتظار التوثيق"}
+                                    {fac.city} •{" "}
+                                    {fac.supplyStatus === "verified_active"
+                                      ? "موثقة رسمياً"
+                                      : fac.supplyStatus === "seeded_unclaimed"
+                                        ? "بانتظار الاستلام"
+                                        : "مسجلة — بانتظار التوثيق"}
                                   </div>
                                 </div>
-                                <Link
-                                  href={`/academy/${fac.slug}`}
-                                  className="px-3 py-1.5 rounded-full bg-surface-card border border-outline-variant text-[11px] font-bold text-primary hover:border-primary shrink-0"
-                                >
-                                  معاينة ↗
-                                </Link>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingCoach(null);
+                                      setEditingFacility({ ...fac });
+                                    }}
+                                    className="px-2.5 py-1.5 rounded-full bg-lime-tint text-primary font-bold text-[11px] hover:bg-primary hover:text-on-primary transition-colors cursor-pointer"
+                                  >
+                                    تعديل
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={dirActionBusyId === fac.id}
+                                    onClick={() =>
+                                      persistAdminFacilityUpdate(
+                                        { ...fac, isSuspended: !fac.isSuspended },
+                                        fac.isSuspended
+                                          ? `تمت إعادة تفعيل منشأة «${fac.nameAr}» ✓`
+                                          : `تم إيقاف منشأة «${fac.nameAr}» مؤقتاً`
+                                      )
+                                    }
+                                    className={`px-2.5 py-1.5 rounded-full font-bold text-[11px] disabled:opacity-50 cursor-pointer ${
+                                      fac.isSuspended
+                                        ? "bg-primary text-on-primary"
+                                        : "bg-error-container text-on-error-container border border-error/25"
+                                    }`}
+                                  >
+                                    {fac.isSuspended ? "تفعيل" : "إيقاف"}
+                                  </button>
+                                  <Link
+                                    href={`/academy/${fac.slug}`}
+                                    className="px-2.5 py-1.5 rounded-full bg-surface-card border border-outline-variant text-[11px] font-bold text-primary hover:border-primary"
+                                  >
+                                    معاينة ↗
+                                  </Link>
+                                </div>
                               </div>
                             ))}
                           </div>
@@ -827,17 +1275,62 @@ export default function FounderAdminPage() {
                                 className="rounded-2xl bg-canvas-alabaster border border-outline-variant p-3.5 flex items-center justify-between gap-2 text-xs"
                               >
                                 <div className="min-w-0">
-                                  <div className="font-black text-on-surface truncate">{coach.fullNameAr}</div>
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className="font-black text-on-surface truncate">
+                                      {coach.fullNameAr}
+                                    </span>
+                                    {coach.isVerifiedCoach && (
+                                      <span className="px-2 py-0.5 rounded-full bg-lime-tint text-primary text-[10px] font-bold">
+                                        موثق ✓
+                                      </span>
+                                    )}
+                                    {coach.isSuspended && (
+                                      <span className="px-2 py-0.5 rounded-full bg-amber-50 text-status-warning border border-amber-200 text-[10px] font-bold">
+                                        موقوف مؤقتاً
+                                      </span>
+                                    )}
+                                  </div>
                                   <div className="text-[11px] text-on-surface-variant mt-0.5">
                                     {coach.city} • <span className="font-mono">{coach.SingleCoachId}</span>
                                   </div>
                                 </div>
-                                <Link
-                                  href={`/c/${coach.slug}`}
-                                  className="px-3 py-1.5 rounded-full bg-surface-card border border-outline-variant text-[11px] font-bold text-primary hover:border-primary shrink-0"
-                                >
-                                  الملف ↗
-                                </Link>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingFacility(null);
+                                      setEditingCoach({ ...coach });
+                                    }}
+                                    className="px-2.5 py-1.5 rounded-full bg-lime-tint text-primary font-bold text-[11px] hover:bg-primary hover:text-on-primary transition-colors cursor-pointer"
+                                  >
+                                    تعديل
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={dirActionBusyId === coach.id}
+                                    onClick={() =>
+                                      persistAdminCoachUpdate(
+                                        { ...coach, isSuspended: !coach.isSuspended },
+                                        coach.isSuspended
+                                          ? `تمت إعادة تفعيل حساب الكابتن «${coach.fullNameAr}» ✓`
+                                          : `تم إيقاف حساب الكابتن «${coach.fullNameAr}» مؤقتاً`
+                                      )
+                                    }
+                                    className={`px-2.5 py-1.5 rounded-full font-bold text-[11px] disabled:opacity-50 cursor-pointer ${
+                                      coach.isSuspended
+                                        ? "bg-primary text-on-primary"
+                                        : "bg-error-container text-on-error-container border border-error/25"
+                                    }`}
+                                  >
+                                    {coach.isSuspended ? "تفعيل" : "إيقاف"}
+                                  </button>
+                                  <Link
+                                    href={`/c/${coach.slug}`}
+                                    className="px-2.5 py-1.5 rounded-full bg-surface-card border border-outline-variant text-[11px] font-bold text-primary hover:border-primary"
+                                  >
+                                    الملف ↗
+                                  </Link>
+                                </div>
                               </div>
                             ))}
                           </div>

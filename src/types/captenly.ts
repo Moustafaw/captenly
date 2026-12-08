@@ -268,6 +268,8 @@ export interface Facility {
   supplyStatus: "verified_active" | "self_listed_pending" | "seeded_unclaimed";
   subscriptionTier: "free_founding" | "facility_pro" | "prepaid_leads";
   isSponsored: boolean;
+  isSuspended?: boolean;
+  suspendedReasonAr?: string;
   priceLastVerifiedDaysAgo: number; // 0..60 (Fresh), 61..119 (Warning), >=120 (Expired)
   priceLastVerifiedDate: string;
   avgReplyMinutes: number;
@@ -353,6 +355,8 @@ export interface Coach {
   verifiedReviewsCount: number;
   activeAthletesCount: number;
   isVerifiedCoach?: boolean;
+  isSuspended?: boolean;
+  suspendedReasonAr?: string;
   badges: VerificationBadge[];
   specialties: {
     nameAr: string;
