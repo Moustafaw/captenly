@@ -10,6 +10,7 @@ import { QrCameraScannerModal } from "@/components/qr/QrCameraScannerModal";
 import { PrintableSwimmerCardModal } from "@/components/qr/PrintableSwimmerCardModal";
 import { FullScreenQrModal } from "@/components/qr/FullScreenQrModal";
 import { LedgerPricingAuditBox } from "@/components/qr/LedgerPricingAuditBox";
+import { LedgerProviderActionsCard } from "@/components/qr/LedgerProviderActionsCard";
 import { buildCaptenlyQrUrl } from "@/lib/qrPayload";
 import { useLedgerUrlScan } from "@/lib/useLedgerUrlScan";
 import { isMemberAccountRole } from "@/types/captenly";
@@ -676,23 +677,33 @@ export default function Phone5() {
                 <div className="flex items-center justify-between w-full">
                   <span
                     className={`text-[11px] font-extrabold rounded-full px-2.5 py-0.5 ${
-                      activeLedger.status === "renewal_due"
-                        ? "bg-amber-50 text-amber-800"
-                        : activeLedger.status === "completed"
-                        ? "bg-[#F1F5F9] text-[#64748B]"
-                        : "bg-[#EAF4F8] text-[#1D6E7D]"
+                      activeLedger.isFrozen
+                        ? "bg-amber-50 text-status-warning border border-amber-200"
+                        : activeLedger.status === "renewal_due"
+                          ? "bg-amber-50 text-amber-800"
+                          : activeLedger.status === "completed"
+                            ? "bg-surface-container-low text-outline"
+                            : "bg-lime-tint text-primary"
                     }`}
                   >
-                    {activeLedger.status === "completed"
-                      ? "باقة مكتملة"
-                      : activeLedger.status === "renewal_due"
-                      ? `متبقي ${activeLedger.totalSessions - activeLedger.completedSessions} حصص`
-                      : `باقة نشطة (${activeLedger.completedSessions} من ${activeLedger.totalSessions})`}
+                    {activeLedger.isFrozen
+                      ? "مجمد مؤقتاً"
+                      : activeLedger.status === "completed"
+                        ? "باقة مكتملة"
+                        : activeLedger.status === "renewal_due"
+                          ? `متبقي ${activeLedger.totalSessions - activeLedger.completedSessions} حصص`
+                          : `باقة نشطة (${activeLedger.completedSessions} من ${activeLedger.totalSessions})`}
                   </span>
-                  <span className="font-mono text-[11px] text-[#64748B]">{activeLedger.ledgerCode}</span>
+                  <span className="font-mono text-[11px] text-outline">{activeLedger.ledgerCode}</span>
                 </div>
 
-                <h2 className="font-card-title text-[#0F172A]">{activeLedger.athleteNameAr}</h2>
+                {activeLedger.isFrozen && (
+                  <div className="w-full rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] font-bold text-status-warning text-right">
+                    الاشتراك مجمد مؤقتاً{activeLedger.frozenNoteAr ? `: ${activeLedger.frozenNoteAr}` : ""}
+                  </div>
+                )}
+
+                <h2 className="font-card-title text-dark-slate">{activeLedger.athleteNameAr}</h2>
                 <p className="text-xs text-[#64748B]">
                   {activeLedger.packageTitleAr} • {activeLedger.facilityNameAr}
                 </p>
@@ -863,6 +874,15 @@ export default function Phone5() {
                   </div>
                 ) : null}
               </div>
+
+              {isProvider && (
+                <LedgerProviderActionsCard
+                  compact
+                  ledger={activeLedger}
+                  onSyncAfterUpdate={() => syncLedgersFromServer()}
+                  onResult={(ok, text) => setMsg({ ok, text })}
+                />
+              )}
 
               {/* Checkin Log */}
               <div className="bg-white rounded-[20px] p-4 shadow-[0_4px_20px_rgba(15,23,42,0.03)] border border-[#0F172A]/8 flex flex-col gap-2">

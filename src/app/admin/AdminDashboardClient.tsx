@@ -16,6 +16,7 @@ import {
   Users,
   Search,
   Building2,
+  Receipt,
 } from "lucide-react";
 import { useCaptenly } from "@/context/CaptenlyContext";
 import {
@@ -23,6 +24,7 @@ import {
   ScreenErrorBanner,
   ScreenLoadingSkeleton,
 } from "@/components/editorial/ScreenStatePrimitives";
+import type { FacilityPlanRequest } from "@/types/captenly";
 
 type AdminTabId =
   | "simulation_lab"
@@ -30,6 +32,8 @@ type AdminTabId =
   | "role_claims"
   | "badges_queue"
   | "concierge_seed"
+  | "manual_receipts"
+  | "abuse_reports"
   | "gates_kpis";
 
 export default function FounderAdminPage() {
@@ -91,6 +95,75 @@ export default function FounderAdminPage() {
   const [demandRadarLoading, setDemandRadarLoading] = useState(false);
   const [demandRadarError, setDemandRadarError] = useState<string | null>(null);
 
+  // ADM4: Manual Plan Upgrade Receipts Queue
+  const [planRequestsRows, setPlanRequestsRows] = useState<FacilityPlanRequest[]>([]);
+  const [planRequestsLoading, setPlanRequestsLoading] = useState(false);
+  const [planRequestsError, setPlanRequestsError] = useState<string | null>(null);
+  const [planDecisionNoteById, setPlanDecisionNoteById] = useState<Record<string, string>>({});
+  const [planBusyId, setPlanBusyId] = useState<string | null>(null);
+  const [planFeedback, setPlanFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
+
+  // ADM5: Abuse & Safety Reports
+  const [abuseReportsRows, setAbuseReportsRows] = useState<
+    Array<{
+      id: string;
+      reporterMemberCode: string | null;
+      targetEntityType: string;
+      targetEntityId: string;
+      reasonAr: string;
+      status: string;
+      slaDueAt: string | null;
+      createdAt: string | null;
+      resolvedAt: string | null;
+    }>
+  >([]);
+  const [abuseReportsLoading, setAbuseReportsLoading] = useState(false);
+  const [abuseReportsError, setAbuseReportsError] = useState<string | null>(null);
+  const [abuseBusyId, setAbuseBusyId] = useState<string | null>(null);
+  const [abuseFeedback, setAbuseFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
+
+  const loadPlanRequests = async () => {
+    setPlanRequestsLoading(true);
+    setPlanRequestsError(null);
+    try {
+      const res = await fetch("/api/supabase/plan-requests", { cache: "no-store" });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        items?: FacilityPlanRequest[];
+      } | null;
+      if (!res.ok || !data?.ok || !Array.isArray(data.items)) {
+        setPlanRequestsError("تعذر تحميل طابور إيصالات ترقية المنشآت حالياً.");
+        return;
+      }
+      setPlanRequestsRows(data.items);
+    } catch {
+      setPlanRequestsError("تعذر الاتصال بالخادم لجلب طلبات ترقية المنشآت.");
+    } finally {
+      setPlanRequestsLoading(false);
+    }
+  };
+
+  const loadAbuseReports = async () => {
+    setAbuseReportsLoading(true);
+    setAbuseReportsError(null);
+    try {
+      const res = await fetch("/api/supabase/abuse-reports", { cache: "no-store" });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        items?: typeof abuseReportsRows;
+      } | null;
+      if (!res.ok || !data?.ok || !Array.isArray(data.items)) {
+        setAbuseReportsError("تعذر تحميل سجل بلاغات الأمان والشكاوى حالياً.");
+        return;
+      }
+      setAbuseReportsRows(data.items);
+    } catch {
+      setAbuseReportsError("تعذر الاتصال بالخادم لجلب بلاغات الأمان.");
+    } finally {
+      setAbuseReportsLoading(false);
+    }
+  };
+
   const loadDemandRadar = async () => {
     setDemandRadarLoading(true);
     setDemandRadarError(null);
@@ -133,6 +206,8 @@ export default function FounderAdminPage() {
         if (authOk) {
           refreshRoleClaims(true).catch(() => undefined);
           loadDemandRadar().catch(() => undefined);
+          loadPlanRequests().catch(() => undefined);
+          loadAbuseReports().catch(() => undefined);
         }
       })
       .catch(() => {
@@ -174,6 +249,8 @@ export default function FounderAdminPage() {
       setAdminKeyInput("");
       await refreshRoleClaims(true).catch(() => undefined);
       await loadDemandRadar().catch(() => undefined);
+      await loadPlanRequests().catch(() => undefined);
+      await loadAbuseReports().catch(() => undefined);
     } catch {
       setAdminAuthError("تعذر الاتصال بخادم التحقق من صلاحية الإدارة.");
     } finally {
@@ -343,6 +420,10 @@ export default function FounderAdminPage() {
   }
 
   const pendingClaimsCount = roleClaims.filter((c) => c.status === "pending_review").length;
+  const pendingPlanCount = planRequestsRows.filter((r) => r.status === "pending_review").length;
+  const openAbuseCount = abuseReportsRows.filter(
+    (r) => r.status === "open" || r.status === "investigating"
+  ).length;
   const adminNavItems: Array<{
     id: AdminTabId;
     label: string;
@@ -362,6 +443,16 @@ export default function FounderAdminPage() {
       id: "badges_queue",
       label: `طابور فحص الشارات (${badgeQueueItems.length})`,
       icon: Award,
+    },
+    {
+      id: "manual_receipts",
+      label: `إيصالات وترقيات المنشآت${pendingPlanCount > 0 ? ` (${pendingPlanCount})` : ""}`,
+      icon: Receipt,
+    },
+    {
+      id: "abuse_reports",
+      label: `بلاغات الأمان والشكاوى${openAbuseCount > 0 ? ` (${openAbuseCount})` : ""}`,
+      icon: AlertTriangle,
     },
     {
       id: "directory",
@@ -1376,6 +1467,343 @@ export default function FounderAdminPage() {
                     </div>
                   ) : null}
                 </div>
+              </div>
+            )}
+
+            {/* ADM4: MANUAL RECEIPTS & FACILITY PLAN UPGRADES */}
+            {activeAdminTab === "manual_receipts" && (
+              <div className="bg-surface-card rounded-3xl p-6 border border-outline-variant shadow-sm space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-xl font-black text-on-surface">
+                      إيصالات وترقيات باقات المنشآت ({planRequestsRows.length})
+                    </h2>
+                    <p className="text-xs text-on-surface-variant mt-0.5">
+                      مراجعة تحويلات InstaPay وفودافون كاش والتحويلات البنكية المقدمة من مديري المنشآت لاعتماد الترقية.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={planRequestsLoading}
+                    onClick={loadPlanRequests}
+                    className="px-3.5 py-1.5 rounded-full bg-lime-tint text-primary text-xs font-extrabold disabled:opacity-60 cursor-pointer"
+                  >
+                    {planRequestsLoading ? "جاري التحديث..." : "تحديث الطابور ↻"}
+                  </button>
+                </div>
+
+                {planFeedback && (
+                  <div
+                    className={`rounded-2xl p-3.5 text-xs font-bold border ${
+                      planFeedback.ok
+                        ? "bg-emerald-50 border-emerald-200 text-status-success"
+                        : "bg-error-container border-error/25 text-on-error-container"
+                    }`}
+                  >
+                    {planFeedback.msg}
+                  </div>
+                )}
+
+                {planRequestsError && (
+                  <ScreenErrorBanner messageAr={planRequestsError} onRetry={loadPlanRequests} />
+                )}
+
+                {planRequestsLoading && planRequestsRows.length === 0 ? (
+                  <ScreenLoadingSkeleton cards={2} label="جاري تحميل طلبات ترقية الباقات..." />
+                ) : planRequestsRows.length === 0 && !planRequestsError ? (
+                  <ScreenEmptyState
+                    icon="workspace_premium"
+                    titleAr="لا توجد طلبات ترقية باقات حالياً"
+                    descriptionAr="عند إرسال إيصال تحويل ترقية من لوحة أي منشأة سيظهر هنا فوراً للمراجعة والاعتماد."
+                  />
+                ) : (
+                  <div className="space-y-3">
+                    {planRequestsRows.map((req) => (
+                      <div
+                        key={req.id}
+                        className="rounded-2xl bg-canvas-alabaster border border-outline-variant p-4 space-y-3 text-xs"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="space-y-0.5">
+                            <div className="font-black text-sm text-on-surface">
+                              {req.facilityNameAr} —{" "}
+                              <span className="text-primary">
+                                {req.requestedTier === "facility_pro"
+                                  ? "الباقة الاحترافية (Facility Pro)"
+                                  : req.requestedTier === "prepaid_leads"
+                                    ? "باقة الاستفسارات (Prepaid Leads)"
+                                    : req.requestedTier}
+                              </span>
+                            </div>
+                            <div className="text-on-surface-variant">
+                              الوسيلة: {req.paymentMethod} • مرجع:{" "}
+                              <span className="font-mono font-bold">{req.referenceNumber}</span> • المبلغ:{" "}
+                              <span className="font-black text-on-surface">{req.amountEgp} ج.م</span>
+                            </div>
+                            <div className="text-[11px] text-outline">
+                              بواسطة: {req.requestedByMemberCode} • {req.createdAtIso.slice(0, 10)}
+                            </div>
+                            {req.noteAr && <div className="text-on-surface-variant">ملاحظة المنشأة: {req.noteAr}</div>}
+                          </div>
+
+                          <span
+                            className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                              req.status === "approved"
+                                ? "bg-emerald-50 text-status-success"
+                                : req.status === "rejected"
+                                  ? "bg-error-container text-on-error-container"
+                                  : "bg-amber-50 text-status-warning"
+                            }`}
+                          >
+                            {req.status === "approved"
+                              ? "معتمد ✓"
+                              : req.status === "rejected"
+                                ? "مرفوض"
+                                : "بانتظار المراجعة"}
+                          </span>
+                        </div>
+
+                        {req.status === "pending_review" && (
+                          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-2 border-t border-outline-variant">
+                            <input
+                              value={planDecisionNoteById[req.id] || ""}
+                              onChange={(e) =>
+                                setPlanDecisionNoteById((prev) => ({ ...prev, [req.id]: e.target.value }))
+                              }
+                              placeholder="ملاحظة للمنشأة (اختياري)..."
+                              className="flex-1 rounded-xl bg-surface-card border border-outline-variant px-3 py-2 outline-none"
+                            />
+                            <button
+                              type="button"
+                              disabled={planBusyId === req.id}
+                              onClick={async () => {
+                                setPlanBusyId(req.id);
+                                setPlanFeedback(null);
+                                try {
+                                  const r = await fetch("/api/supabase/plan-requests", {
+                                    method: "PATCH",
+                                    headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify({
+                                      facilityId: req.facilityId,
+                                      requestId: req.id,
+                                      decision: "approved",
+                                      reviewNoteAr: planDecisionNoteById[req.id]?.trim() || undefined,
+                                    }),
+                                  });
+                                  const d = (await r.json().catch(() => null)) as {
+                                    ok?: boolean;
+                                    request?: FacilityPlanRequest;
+                                  } | null;
+                                  if (r.ok && d?.ok && d.request) {
+                                    setPlanRequestsRows((prev) =>
+                                      prev.map((x) => (x.id === req.id ? d.request! : x))
+                                    );
+                                    setPlanFeedback({
+                                      ok: true,
+                                      msg: `تم اعتماد ترقية «${req.facilityNameAr}» بنجاح ✓`,
+                                    });
+                                  } else {
+                                    setPlanFeedback({ ok: false, msg: "تعذر اعتماد طلب الترقية." });
+                                  }
+                                } finally {
+                                  setPlanBusyId(null);
+                                }
+                              }}
+                              className="px-4 py-2 rounded-xl bg-primary hover:bg-tertiary text-on-primary font-black disabled:opacity-50 cursor-pointer"
+                            >
+                              اعتماد الترقية ✓
+                            </button>
+                            <button
+                              type="button"
+                              disabled={planBusyId === req.id}
+                              onClick={async () => {
+                                setPlanBusyId(req.id);
+                                setPlanFeedback(null);
+                                try {
+                                  const r = await fetch("/api/supabase/plan-requests", {
+                                    method: "PATCH",
+                                    headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify({
+                                      facilityId: req.facilityId,
+                                      requestId: req.id,
+                                      decision: "rejected",
+                                      reviewNoteAr:
+                                        planDecisionNoteById[req.id]?.trim() ||
+                                        "تعذر مطابقة رقم المرجع، يرجى مراجعة الإيصال وإعادة الإرسال.",
+                                    }),
+                                  });
+                                  const d = (await r.json().catch(() => null)) as {
+                                    ok?: boolean;
+                                    request?: FacilityPlanRequest;
+                                  } | null;
+                                  if (r.ok && d?.ok && d.request) {
+                                    setPlanRequestsRows((prev) =>
+                                      prev.map((x) => (x.id === req.id ? d.request! : x))
+                                    );
+                                    setPlanFeedback({
+                                      ok: true,
+                                      msg: `تم رفض طلب الترقية لـ «${req.facilityNameAr}».`,
+                                    });
+                                  } else {
+                                    setPlanFeedback({ ok: false, msg: "تعذر تنفيذ رفض الطلب." });
+                                  }
+                                } finally {
+                                  setPlanBusyId(null);
+                                }
+                              }}
+                              className="px-4 py-2 rounded-xl bg-error-container text-on-error-container border border-error/25 font-black disabled:opacity-50 cursor-pointer"
+                            >
+                              رفض ✕
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ADM5: ABUSE & SAFETY REPORTS MODERATION */}
+            {activeAdminTab === "abuse_reports" && (
+              <div className="bg-surface-card rounded-3xl p-6 border border-outline-variant shadow-sm space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-xl font-black text-on-surface">
+                      بلاغات الأمان والشكاوى ({abuseReportsRows.length})
+                    </h2>
+                    <p className="text-xs text-on-surface-variant mt-0.5">
+                      البلاغات الفعلية من جدول captenly_abuse_reports مع متابعة حالة التنفيذ ووقت الاستجابة SLA.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={abuseReportsLoading}
+                    onClick={loadAbuseReports}
+                    className="px-3.5 py-1.5 rounded-full bg-lime-tint text-primary text-xs font-extrabold disabled:opacity-60 cursor-pointer"
+                  >
+                    {abuseReportsLoading ? "جاري التحديث..." : "تحديث البلاغات ↻"}
+                  </button>
+                </div>
+
+                {abuseFeedback && (
+                  <div
+                    className={`rounded-2xl p-3.5 text-xs font-bold border ${
+                      abuseFeedback.ok
+                        ? "bg-emerald-50 border-emerald-200 text-status-success"
+                        : "bg-error-container border-error/25 text-on-error-container"
+                    }`}
+                  >
+                    {abuseFeedback.msg}
+                  </div>
+                )}
+
+                {abuseReportsError && (
+                  <ScreenErrorBanner messageAr={abuseReportsError} onRetry={loadAbuseReports} />
+                )}
+
+                {abuseReportsLoading && abuseReportsRows.length === 0 ? (
+                  <ScreenLoadingSkeleton cards={2} label="جاري تحميل بلاغات الأمان..." />
+                ) : abuseReportsRows.length === 0 && !abuseReportsError ? (
+                  <ScreenEmptyState
+                    icon="verified_user"
+                    titleAr="لا توجد بلاغات أمان أو شكاوى مسجلة"
+                    descriptionAr="عند تسجيل بلاغ من أي مستخدم أو منشأة، سيظهر هنا فوراً للمتابعة."
+                  />
+                ) : (
+                  <div className="space-y-3">
+                    {abuseReportsRows.map((rep) => (
+                      <div
+                        key={rep.id}
+                        className="rounded-2xl bg-canvas-alabaster border border-outline-variant p-4 space-y-2.5 text-xs"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                                rep.status === "resolved"
+                                  ? "bg-emerald-50 text-status-success"
+                                  : rep.status === "investigating"
+                                    ? "bg-lime-tint text-primary"
+                                    : rep.status === "dismissed"
+                                      ? "bg-surface-container-low text-outline"
+                                      : "bg-amber-50 text-status-warning"
+                              }`}
+                            >
+                              {rep.status === "resolved"
+                                ? "تم الحل ✓"
+                                : rep.status === "investigating"
+                                  ? "قيد الفحص"
+                                  : rep.status === "dismissed"
+                                    ? "مغلق"
+                                    : "مفتوح"}
+                            </span>
+                            <span className="font-bold text-on-surface">
+                              الهدف: {rep.targetEntityType} ({rep.targetEntityId})
+                            </span>
+                            {rep.reporterMemberCode && (
+                              <span className="font-mono text-outline">
+                                المُبلّغ: {rep.reporterMemberCode}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] font-mono text-outline">
+                            {rep.createdAt ? rep.createdAt.slice(0, 10) : ""}
+                            {rep.slaDueAt ? ` • SLA ${rep.slaDueAt.slice(0, 10)}` : ""}
+                          </div>
+                        </div>
+
+                        <p className="text-on-surface leading-relaxed">{rep.reasonAr}</p>
+
+                        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-outline-variant">
+                          {(["investigating", "resolved", "dismissed"] as const).map((nextStatus) => (
+                            <button
+                              key={nextStatus}
+                              type="button"
+                              disabled={abuseBusyId === rep.id || rep.status === nextStatus}
+                              onClick={async () => {
+                                setAbuseBusyId(rep.id);
+                                setAbuseFeedback(null);
+                                try {
+                                  const r = await fetch("/api/supabase/abuse-reports", {
+                                    method: "PATCH",
+                                    headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify({ id: rep.id, status: nextStatus }),
+                                  });
+                                  const d = (await r.json().catch(() => null)) as {
+                                    ok?: boolean;
+                                    report?: typeof rep;
+                                  } | null;
+                                  if (r.ok && d?.ok && d.report) {
+                                    setAbuseReportsRows((prev) =>
+                                      prev.map((x) => (x.id === rep.id ? d.report! : x))
+                                    );
+                                    setAbuseFeedback({ ok: true, msg: "تم تحديث حالة البلاغ بنجاح ✓" });
+                                  } else {
+                                    setAbuseFeedback({ ok: false, msg: "تعذر تحديث حالة البلاغ." });
+                                  }
+                                } finally {
+                                  setAbuseBusyId(null);
+                                }
+                              }}
+                              className={`px-3.5 py-1.5 rounded-xl font-bold text-[11px] disabled:opacity-45 cursor-pointer ${
+                                nextStatus === "resolved"
+                                  ? "bg-primary hover:bg-tertiary text-on-primary"
+                                  : "bg-surface-card border border-outline-variant text-on-surface hover:border-primary"
+                              }`}
+                            >
+                              {nextStatus === "investigating"
+                                ? "وضع قيد الفحص"
+                                : nextStatus === "resolved"
+                                  ? "تم الحل ✓"
+                                  : "إغلاق البلاغ"}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
           </div>

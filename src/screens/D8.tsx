@@ -10,6 +10,7 @@ import { QrCameraScannerModal } from "@/components/qr/QrCameraScannerModal";
 import { PrintableSwimmerCardModal } from "@/components/qr/PrintableSwimmerCardModal";
 import { FullScreenQrModal } from "@/components/qr/FullScreenQrModal";
 import { LedgerPricingAuditBox } from "@/components/qr/LedgerPricingAuditBox";
+import { LedgerProviderActionsCard } from "@/components/qr/LedgerProviderActionsCard";
 import { buildCaptenlyQrUrl } from "@/lib/qrPayload";
 import { useLedgerUrlScan } from "@/lib/useLedgerUrlScan";
 import { isMemberAccountRole } from "@/types/captenly";
@@ -855,42 +856,55 @@ export default function Desktop8() {
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                 {/* Left Main Ledger & Attendance Control */}
                 <div className="lg:col-span-7 flex flex-col gap-5">
-                  <section className="bg-white rounded-[24px] p-6 md:p-8 shadow-[0_4px_24px_rgba(15,23,42,0.03)] border border-[#0F172A]/8 flex flex-col gap-6">
+                  <section className="bg-surface-card rounded-[24px] p-6 md:p-8 shadow-sm border border-border-hairline flex flex-col gap-6">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
                           <span
                             className={`text-xs font-extrabold rounded-full px-2.5 py-0.5 ${
-                              activeLedger.status === "completed"
-                                ? "bg-[#F1F5F9] text-[#64748B]"
-                                : activeLedger.status === "renewal_due"
-                                ? "bg-amber-50 text-amber-800 border border-amber-200"
-                                : "bg-[#EAF4F8] text-[#1D6E7D]"
+                              activeLedger.isFrozen
+                                ? "bg-amber-50 text-status-warning border border-amber-200"
+                                : activeLedger.status === "completed"
+                                  ? "bg-surface-container-low text-outline"
+                                  : activeLedger.status === "renewal_due"
+                                    ? "bg-amber-50 text-amber-800 border border-amber-200"
+                                    : "bg-lime-tint text-primary"
                             }`}
                           >
-                            {activeLedger.status === "completed"
-                              ? "الباقة مكتملة"
-                              : activeLedger.status === "renewal_due"
-                              ? "تنبيه: متبقي حصتان أو أقل"
-                              : "باقة نشطة ✓"}
+                            {activeLedger.isFrozen
+                              ? "الاشتراك مجمد مؤقتاً"
+                              : activeLedger.status === "completed"
+                                ? "الباقة مكتملة"
+                                : activeLedger.status === "renewal_due"
+                                  ? "تنبيه: متبقي حصتان أو أقل"
+                                  : "باقة نشطة ✓"}
                           </span>
-                          <span className="font-mono text-xs text-[#64748B]">• {activeLedger.ledgerCode}</span>
+                          <span className="font-mono text-xs text-outline">• {activeLedger.ledgerCode}</span>
                         </div>
-                        <h2 className="font-section-title text-[#0F172A] mt-2">
+                        <h2 className="font-section-title text-dark-slate mt-2">
                           {activeLedger.athleteNameAr}
                         </h2>
-                        <p className="text-xs text-[#64748B] mt-0.5">
+                        <p className="text-xs text-outline mt-0.5">
                           {activeLedger.packageTitleAr} — {activeLedger.facilityNameAr} • {activeLedger.coachNameAr}
                         </p>
                       </div>
 
-                      <div className="text-right sm:text-left shrink-0 bg-[#F7F9FA] rounded-2xl px-4 py-2.5 border border-[#0F172A]/6">
-                        <div className="text-2xl sm:text-3xl font-black text-[#1D6E7D]">
+                      <div className="text-right sm:text-left shrink-0 bg-canvas-alabaster rounded-2xl px-4 py-2.5 border border-border-hairline">
+                        <div className="text-2xl sm:text-3xl font-black text-primary">
                           {activeLedger.completedSessions} من {activeLedger.totalSessions}
                         </div>
-                        <div className="text-[11px] font-bold text-[#475569]">حصة مكتملة</div>
+                        <div className="text-[11px] font-bold text-on-surface-variant">حصة مكتملة</div>
                       </div>
                     </div>
+
+                    {activeLedger.isFrozen && (
+                      <div className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs font-bold text-status-warning flex items-center gap-2">
+                        <Icon name="ac_unit" className="text-[16px] shrink-0" />
+                        <span>
+                          هذا الاشتراك مجمد حالياً{activeLedger.frozenNoteAr ? `: ${activeLedger.frozenNoteAr}` : " — لن تُحتسب حصص حتى فك التجميد."}
+                        </span>
+                      </div>
+                    )}
 
                     {/* Progress Circles */}
                     <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
@@ -1120,7 +1134,7 @@ export default function Desktop8() {
                             setBusyAction(null);
                           }
                         }}
-                        className="w-full py-2.5 rounded-full bg-[#EAF4F8] hover:bg-[#1D6E7D] text-[#1D6E7D] hover:text-white border border-[#1D6E7D]/25 text-xs font-bold disabled:opacity-60 transition-colors"
+                        className="w-full py-2.5 rounded-full bg-lime-tint hover:bg-primary text-primary hover:text-on-primary border border-primary/25 text-xs font-bold disabled:opacity-60 transition-colors"
                       >
                         تجديد الاشتراك وتوليد كود اشتراك جديد ({activeLedger.totalSessions} حصص) ↻
                       </button>
@@ -1153,6 +1167,14 @@ export default function Desktop8() {
                         onPrintBagCard={() => setBagCardModalOpen(true)}
                       />
                     </div>
+                  )}
+
+                  {isProvider && (
+                    <LedgerProviderActionsCard
+                      ledger={activeLedger}
+                      onSyncAfterUpdate={() => syncLedgersFromServer()}
+                      onResult={(ok, msgText) => setCheckinMsg({ ok, msg: msgText })}
+                    />
                   )}
 
                   <div className="bg-white rounded-[24px] p-6 shadow-[0_4px_24px_rgba(15,23,42,0.03)] border border-[#0F172A]/8 flex flex-col gap-4">
