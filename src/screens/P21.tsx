@@ -182,8 +182,8 @@ export default function Phone21({
     <div
       className={
         omitHero
-          ? "font-body-default text-[#0F172A] px-margin pb-24 flex flex-col gap-5"
-          : "screen-root bg-[#F7F9FA] font-body-default text-[#0F172A] min-h-screen px-margin pt-4 pb-24 flex flex-col gap-5"
+          ? "font-body-default text-on-surface px-margin pt-4 pb-24 flex flex-col gap-5"
+          : "screen-root bg-canvas-alabaster font-body-default text-on-surface min-h-screen px-margin pt-4 pb-24 flex flex-col gap-5"
       }
     >
       {!omitHero && (
@@ -295,12 +295,12 @@ export default function Phone21({
       <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className="font-section-title-mobile text-section-title-mobile text-[#0F172A]">
+            <h2 className="font-section-title-mobile text-section-title-mobile text-on-surface">
               {userLocation.isSpecified
                 ? `مقترحات قريبة في ${cleanCityLabel}`
                 : "أندية ومسابح مقترحة في مصر"}
             </h2>
-            <p className="text-[11px] text-[#64748B]">
+            <p className="text-[11px] text-outline">
               {facilitiesSubtitleAr}
             </p>
           </div>
@@ -308,7 +308,7 @@ export default function Phone21({
             {compareFacilityIds.length > 0 && (
               <Link
                 href="/compare"
-                className="px-3 py-1.5 rounded-full bg-[#1D6E7D] text-white text-[11px] font-bold shadow-xs"
+                className="px-3 py-1.5 rounded-full bg-primary text-on-primary text-[11px] font-bold shadow-xs"
               >
                 قارن ({compareFacilityIds.length})
               </Link>
@@ -317,45 +317,58 @@ export default function Phone21({
         </div>
 
         {toast && (
-          <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold">
+          <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-status-warning text-xs font-bold">
             {toast}
           </div>
         )}
 
         {isFacilitiesLoading && (
-          <ScreenLoadingSkeleton cards={2} columnsClass="grid-cols-1" />
+          <ScreenLoadingSkeleton cards={2} columnsClass="grid-cols-2" />
         )}
 
         {!isFacilitiesLoading && homeSuggestions.length > 0 && (
-          <div className="flex flex-col gap-3">
-            {homeSuggestions.map((fac) => (
+          <div className="grid grid-cols-2 gap-2 items-stretch">
+            {homeSuggestions.slice(0, 2).map((fac) => (
               <FacilityCard
                 key={fac.id}
                 facility={fac}
+                layout="compact-grid"
                 onSelectCompareFeedback={(msg) => {
                   setToast(msg);
                   setTimeout(() => setToast(null), 2800);
                 }}
               />
             ))}
+            {homeSuggestions[2] && (
+              <div className="col-span-2">
+                <FacilityCard
+                  facility={homeSuggestions[2]}
+                  layout="compact-row"
+                  onSelectCompareFeedback={(msg) => {
+                    setToast(msg);
+                    setTimeout(() => setToast(null), 2800);
+                  }}
+                />
+              </div>
+            )}
           </div>
         )}
 
         {!isFacilitiesLoading && shownFacilitiesCount < 3 && (
-          <article className="rounded-[20px] bg-gradient-to-br from-[#EAF4F8] via-white to-[#F7F9FA] border border-[#1D6E7D]/20 p-4 shadow-xs flex flex-col gap-2.5">
+          <article className="rounded-2xl bg-lime-tint border border-primary/20 p-4 shadow-xs flex flex-col gap-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white text-[#1D6E7D] border border-[#1D6E7D]/15 text-[10px] font-extrabold">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface-card text-primary border border-primary/15 text-[10px] font-extrabold">
                 <Icon name={isAthleteOrParent ? "explore" : "verified"} className="text-[13px]" />
                 <span>{isAthleteOrParent ? "اكتشاف أوسع" : "0% عمولة وساطة"}</span>
               </span>
-              <span className="w-8 h-8 rounded-xl bg-[#1D6E7D] text-white flex items-center justify-center shrink-0">
+              <span className="w-8 h-8 rounded-xl bg-primary text-on-primary flex items-center justify-center shrink-0">
                 <Icon
                   name={isFacilityManager ? "stadium" : isCoachRole ? "sports" : isAthleteOrParent ? "map" : "add_business"}
                   className="text-[17px]"
                 />
               </span>
             </div>
-            <h3 className="font-card-title-sm text-sm text-[#0F172A]">
+            <h3 className="font-card-title-sm text-sm text-on-surface">
               {isFacilityManager
                 ? "أضف فرعاً جديداً أو حدّث مواعيد منشأتك"
                 : isCoachRole
@@ -364,7 +377,7 @@ export default function Phone21({
                 ? "استكشف الخريطة الكاملة وقارن الباقات"
                 : "أضف منشأتك أو طالب بصفحتك مجاناً"}
             </h3>
-            <p className="text-xs text-[#475569] leading-relaxed">
+            <p className="text-xs text-on-surface-variant leading-relaxed">
               {isFacilityManager
                 ? "أدر المشتركين وتسعير المياه ودفاتر حضور الـ QR الأوفلاين من لوحة واحدة."
                 : isCoachRole
@@ -383,7 +396,7 @@ export default function Phone21({
                   ? "/explore"
                   : "/claim"
               }
-              className="w-full py-2.5 rounded-full bg-[#1D6E7D] hover:bg-[#155460] text-white text-xs font-extrabold text-center shadow-xs transition-colors"
+              className="w-full py-2.5 rounded-full bg-primary hover:bg-tertiary text-on-primary text-xs font-extrabold text-center shadow-xs transition-colors"
             >
               {isFacilityManager
                 ? "فتح لوحة المنشأة"
@@ -419,14 +432,14 @@ export default function Phone21({
           </div>
 
           {visibleCoaches.length > 0 ? (
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-2">
               {visibleCoaches.map((coach) => (
-                <VerifiedCoachCard key={coach.id} coach={coach} />
+                <VerifiedCoachCard key={coach.id} coach={coach} layout="compact-row" />
               ))}
             </div>
           ) : (
-            <div className="bg-surface-card rounded-2xl p-5 shadow-sm border border-surface-container flex flex-col gap-2.5">
-              <div className="flex items-center gap-2 text-deep-olive font-bold text-sm">
+            <div className="bg-surface-card rounded-2xl p-5 shadow-sm border border-border-hairline flex flex-col gap-2.5">
+              <div className="flex items-center gap-2 text-primary font-bold text-sm">
                 <Icon name="verified" className="text-[18px]" />
                 <span>
                   {isFacilityManager
@@ -441,7 +454,7 @@ export default function Phone21({
               </p>
               <Link
                 href={isFacilityManager ? "/dashboard/facility" : isCoachRole ? "/dashboard/coach" : "/claim?mode=coach"}
-                className="px-4 py-2.5 rounded-full bg-[#1D6E7D] text-white text-xs font-bold w-fit shadow-xs"
+                className="px-4 py-2.5 rounded-full bg-primary text-on-primary text-xs font-bold w-fit shadow-xs"
               >
                 {isFacilityManager ? "إدارة كباتن المنشأة" : isCoachRole ? "لوحة الكابتن" : "سجّل ووثّق ملفك ككابتن الآن"}
               </Link>
@@ -453,17 +466,17 @@ export default function Phone21({
       {/* 3-Step Visual Offline QR Ledger Journey */}
       <section
         aria-labelledby="mobile-qr-journey-heading"
-        className="rounded-[24px] bg-gradient-to-br from-[#EAF4F8] via-white to-[#F7F9FA] border border-[#1D6E7D]/18 p-4 shadow-sm flex flex-col gap-3.5"
+        className="rounded-2xl bg-lime-tint/70 border border-primary/20 p-4 shadow-sm flex flex-col gap-3.5"
       >
         <div className="flex flex-col gap-1.5">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white text-[#1D6E7D] border border-[#1D6E7D]/20 text-[10px] font-extrabold w-fit">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-surface-card text-primary border border-primary/20 text-[10px] font-extrabold w-fit">
             <Icon name="qr_code_2" className="text-[13px]" />
             <span>يعمل أوفلاين عند المسبح (PWA + IndexedDB)</span>
           </span>
-          <h2 id="mobile-qr-journey-heading" className="font-section-title-mobile text-section-title-mobile text-[#0F172A]">
+          <h2 id="mobile-qr-journey-heading" className="font-section-title-mobile text-section-title-mobile text-on-surface">
             كيف يعمل دفتر الحصص QR أوفلاين في 3 خطوات؟
           </h2>
-          <p className="text-xs text-[#475569] leading-relaxed">
+          <p className="text-xs text-on-surface-variant leading-relaxed">
             تتبّع رصيد حصصك بوضوح تام وسجّل حضورك على بوابة المسبح حتى بدون إنترنت.
           </p>
         </div>
@@ -576,7 +589,7 @@ export default function Phone21({
             return (
               <article
                 key={art.id}
-                className="w-[276px] shrink-0 snap-start bg-white rounded-[20px] overflow-hidden shadow-sm border border-[#0F172A]/6 flex flex-col justify-between"
+                className="w-[276px] shrink-0 snap-start bg-surface-card rounded-2xl overflow-hidden shadow-sm border border-border-hairline flex flex-col justify-between"
               >
                 <div>
                   {art.imageUrl ? (
@@ -595,7 +608,7 @@ export default function Phone21({
                         aria-label={fav ? `إزالة ${art.titleAr} من المفضلة` : `حفظ ${art.titleAr} في المفضلة`}
                         onClick={() => toggleFavorite(art.id)}
                         className={`absolute top-2 left-2 w-7 h-7 rounded-full flex items-center justify-center shadow ${
-                          fav ? "bg-[#1D6E7D] text-white" : "bg-white/90 text-[#0F172A]"
+                          fav ? "bg-primary text-on-primary" : "bg-surface-card/90 text-on-surface"
                         }`}
                       >
                         <Icon name={fav ? "bookmark" : "bookmark_border"} className="text-[14px]" />
@@ -603,15 +616,15 @@ export default function Phone21({
                     </div>
                   ) : (
                     <div className="px-3.5 pt-3.5 flex items-center justify-between">
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EAF4F8] text-[#1D6E7D]">
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-lime-tint text-primary">
                         {art.categoryAr}
                       </span>
                       <button
                         type="button"
                         aria-label={fav ? `إزالة ${art.titleAr} من المفضلة` : `حفظ ${art.titleAr} في المفضلة`}
                         onClick={() => toggleFavorite(art.id)}
-                        className={`w-7 h-7 rounded-full flex items-center justify-center border border-[#0F172A]/8 ${
-                          fav ? "bg-[#1D6E7D] text-white" : "bg-[#F7F9FA] text-[#0F172A]"
+                        className={`w-7 h-7 rounded-full flex items-center justify-center border border-border-hairline ${
+                          fav ? "bg-primary text-on-primary" : "bg-canvas-alabaster text-on-surface"
                         }`}
                       >
                         <Icon name={fav ? "bookmark" : "bookmark_border"} className="text-[14px]" />
@@ -619,13 +632,13 @@ export default function Phone21({
                     </div>
                   )}
                   <div className="p-3.5 flex flex-col gap-1">
-                    <span className="text-[10px] font-bold text-[#1D6E7D]">{art.categoryAr}</span>
-                    <Link href={`/magazine/${art.slug}`} className="font-card-title-sm text-xs text-[#0F172A] line-clamp-2">
+                    <span className="text-[10px] font-bold text-primary">{art.categoryAr}</span>
+                    <Link href={`/magazine/${art.slug}`} className="font-card-title-sm text-xs text-on-surface line-clamp-2">
                       {art.titleAr}
                     </Link>
                   </div>
                 </div>
-                <Link href={`/magazine/${art.slug}`} className="px-3.5 pb-3 text-[11px] font-bold text-[#1D6E7D]">
+                <Link href={`/magazine/${art.slug}`} className="px-3.5 pb-3 text-[11px] font-bold text-primary">
                   اقرأ الدليل ←
                 </Link>
               </article>
@@ -636,11 +649,11 @@ export default function Phone21({
 
       {/* Bottom Mobile Claim Banner (hidden for logged-in athletes/parents) */}
       {!isAthleteOrParent && (
-        <section className="rounded-[24px] bg-gradient-to-br from-[#EAF4F8] via-[#F7F9FA] to-white p-5 shadow-sm border border-[#1D6E7D]/15 flex flex-col gap-2.5">
-          <h3 className="font-card-title-sm text-[#0F172A] font-extrabold">
+        <section className="rounded-2xl bg-lime-tint/70 p-5 shadow-sm border border-primary/15 flex flex-col gap-2.5">
+          <h3 className="font-card-title-sm text-on-surface font-extrabold">
             {isFacilityManager ? "أدر منشأتك وفريق الكباتن والمشتركين" : "هل أنت كابتن أو صاحب أكاديمية؟"}
           </h3>
-          <p className="text-xs text-[#475569] leading-relaxed">
+          <p className="text-xs text-on-surface-variant leading-relaxed">
             {isFacilityManager
               ? "تابع مواعيد المدارس، فعّل اشتراكات الـ QR، ومنح صلاحيات الموظفين من لوحة المنشأة."
               : "طالب بإدارة صفحتك أو سجّل ككابتن معتمد مجاناً وفعّل دفاتر الـ QR لمشتركيك."}
@@ -648,11 +661,11 @@ export default function Phone21({
           <div className="flex flex-wrap gap-2 pt-1">
             <Link
               href={isFacilityManager ? "/dashboard/facility" : isCoachRole ? "/dashboard/coach" : "/claim"}
-              className="px-5 py-2.5 rounded-full bg-[#1D6E7D] text-white text-xs font-extrabold shadow-xs"
+              className="px-5 py-2.5 rounded-full bg-primary text-on-primary text-xs font-extrabold shadow-xs"
             >
               {isFacilityManager ? "افتح لوحة المنشأة" : isCoachRole ? "افتح لوحة الكابتن" : "طالب بصفحتك مجاناً"}
             </Link>
-            <Link href="/about" className="px-4 py-2.5 rounded-full bg-white border border-[#0F172A]/10 text-[#0F172A] text-xs font-bold">
+            <Link href="/about" className="px-4 py-2.5 rounded-full bg-surface-card border border-border-hairline text-on-surface text-xs font-bold">
               عن المنصة
             </Link>
           </div>

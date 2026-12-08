@@ -96,18 +96,84 @@ function HomeHeroBanner({
   };
 
   return (
-    <div className="max-w-[1280px] w-full mx-auto px-margin lg:px-margin-desktop pt-4 lg:pt-12 pb-5 lg:pb-7 flex flex-col gap-5">
-      {/* Mobile Search + Filter Pill & Category Chips (hidden on desktop lg+) */}
-      <div className="lg:hidden flex flex-col gap-5">
+    <div className="w-full flex flex-col gap-4">
+      {/* Persistent Responsive SSR Dark Full-Bleed Hero Banner — matches P01-desktop & P01-mobile */}
+      <section className="relative w-full overflow-hidden bg-dark-slate text-on-primary">
+        <CaptenlyImage
+          src="/screens/2c0d763d9374.jpg"
+          alt="حوض سباحة أولمبي معتمد في مصر"
+          fill
+          priority
+          fetchPriority="high"
+          sizes="100vw"
+          className="object-cover object-center opacity-35"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-t from-dark-slate/85 via-dark-slate/45 to-dark-slate/75 pointer-events-none"
+        />
+
+        <div className="relative z-10 max-w-[1280px] w-full mx-auto px-margin lg:px-margin-desktop py-8 lg:py-14 flex flex-col gap-4 lg:gap-5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary text-on-primary font-badge-label text-[11px] lg:text-xs shadow-sm">
+              <Icon name="verified" className="text-[14px]" />
+              <span>منصة السباحة والرياضات الموثقة في مصر</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-deep-carbon/90 text-electric-volt font-badge-label text-[11px] lg:text-xs border border-surface-card/15">
+              <Icon name="thermostat" className="text-[14px]" />
+              <span>فحص 28.5°C شتاءً</span>
+            </span>
+          </div>
+
+          <h1 className="font-hero-headline-mobile text-hero-headline-mobile lg:font-hero-headline lg:text-hero-headline text-on-primary leading-snug lg:leading-tight max-w-2xl">
+            اكتشف أفضل الأندية والمدارس الرياضية الموثقة حولك في مصر
+          </h1>
+
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-start sm:items-center gap-2 lg:gap-5 text-on-primary/95 font-body-compact text-xs lg:text-sm font-bold">
+            <span className="inline-flex items-center gap-1.5">
+              <Icon name="check_circle" className="text-[16px] text-electric-volt" />
+              <span>أسعار واضحة دون عمولات وساطة</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Icon name="workspace_premium" className="text-[16px] text-electric-volt" />
+              <span>كباتن مسجلون وموثقون بالشارات</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <Icon name="qr_code_2" className="text-[16px] text-electric-volt" />
+              <span>دفتر حصص QR أوفلاين</span>
+            </span>
+          </div>
+
+          <div className="flex flex-col lg:flex-row flex-wrap items-stretch lg:items-center gap-2.5 lg:gap-3 pt-1">
+            <Link
+              href="/explore"
+              className="inline-flex items-center justify-center gap-2 px-7 py-3 lg:py-0 lg:h-12 rounded-full bg-primary hover:bg-tertiary text-on-primary text-xs lg:text-card-title font-extrabold lg:font-card-title shadow-sm transition-colors"
+            >
+              <span>استكشف المنشآت القريبة منك</span>
+              <Icon name="arrow_back" className="text-[16px] lg:text-[20px]" />
+            </Link>
+            <Link
+              href={secondaryHref}
+              className="inline-flex items-center justify-center gap-2 px-6 py-2.5 lg:py-0 lg:h-12 rounded-full bg-surface-card text-dark-slate hover:bg-lime-tint text-xs lg:text-card-title-sm font-bold lg:font-card-title-sm transition-colors"
+            >
+              <span className="lg:hidden">{secondaryLabelMobile}</span>
+              <span className="hidden lg:inline">{secondaryLabelDesktop}</span>
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Mobile Search + Filter Pill & Category Chips below Hero (matches P01-mobile) */}
+      <div className="lg:hidden max-w-[1280px] w-full mx-auto px-margin pt-1 pb-2 flex flex-col gap-3">
         <div
           role="search"
-          className="flex items-center gap-2 bg-white rounded-full px-3.5 py-2 shadow-[0_2px_10px_rgba(15,23,42,0.04)] border border-[#0F172A]/8"
+          className="flex items-center gap-2 bg-surface-card rounded-full px-3.5 py-2 shadow-sm border border-border-hairline"
         >
           <button
             type="button"
             onClick={triggerSearch}
             aria-label="بحث"
-            className="text-[#64748B] flex items-center justify-center shrink-0"
+            className="text-outline flex items-center justify-center shrink-0"
           >
             <Icon name="search" className="text-[18px]" />
           </button>
@@ -121,13 +187,13 @@ function HomeHeroBanner({
               }
             }}
             placeholder="ابحث عن كابتن سباحة، نادي، أو مسبح..."
-            className="flex-1 min-w-0 bg-transparent outline-none text-xs text-[#0F172A] placeholder:text-[#64748B]"
+            className="flex-1 min-w-0 bg-transparent outline-none text-xs text-dark-slate placeholder:text-outline"
           />
           <button
             type="button"
             onClick={() => setFilterModalOpen(true)}
             aria-label="فلاتر البحث"
-            className="w-8 h-8 rounded-full bg-[#EAF4F8] text-[#1D6E7D] flex items-center justify-center shrink-0"
+            className="w-8 h-8 rounded-full bg-lime-tint text-primary flex items-center justify-center shrink-0"
           >
             <Icon name="tune" className="text-[16px]" />
           </button>
@@ -143,8 +209,8 @@ function HomeHeroBanner({
                 onClick={() => onSelectMobileCat(item.key)}
                 className={`shrink-0 px-3.5 py-2 rounded-full text-xs font-bold flex items-center gap-1 transition-all border ${
                   active
-                    ? "bg-[#1D6E7D] border-[#1D6E7D] text-white shadow-sm"
-                    : "bg-white border-[#0F172A]/8 text-[#475569] hover:text-[#1D6E7D]"
+                    ? "bg-primary border-primary text-on-primary shadow-sm"
+                    : "bg-surface-card border-border-hairline text-on-surface-variant hover:text-primary"
                 }`}
               >
                 {item.icon && <Icon name={item.icon} className="text-[14px]" />}
@@ -154,86 +220,6 @@ function HomeHeroBanner({
           })}
         </div>
       </div>
-
-      {/* Persistent Responsive SSR Hero Card — single <h1> + priority LCP image never unmounts */}
-      <section className="relative w-full rounded-[24px] bg-white border border-[#0F172A]/6 overflow-hidden shadow-[0_8px_28px_rgba(15,23,42,0.05)] lg:shadow-[0_12px_40px_rgba(15,23,42,0.05)] lg:p-7">
-        <div
-          aria-hidden="true"
-          className="hidden lg:block pointer-events-none absolute -top-24 -right-24 w-96 h-96 rounded-full bg-[#EAF4F8]/80 blur-3xl"
-        />
-        <div className="relative z-10 flex flex-col lg:grid lg:grid-cols-12 lg:gap-8 lg:min-h-[340px] items-stretch lg:items-center">
-          <div className="order-1 lg:order-2 lg:col-span-5 relative h-44 lg:h-[340px] w-full lg:rounded-[20px] overflow-hidden bg-[#EAF4F8] lg:border lg:border-[#0F172A]/6">
-            <CaptenlyImage
-              src="/screens/2c0d763d9374.jpg"
-              alt="حوض سباحة أولمبي معتمد"
-              fill
-              priority
-              fetchPriority="high"
-              sizes="(max-width: 1024px) 100vw, 520px"
-              className="object-cover object-center"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0F172A]/35 via-transparent to-transparent pointer-events-none" />
-            <span className="lg:hidden absolute top-3 right-3 px-2.5 py-1 rounded-full bg-white/95 text-[#1D6E7D] text-[11px] font-bold shadow-sm inline-flex items-center gap-1">
-              <Icon name="thermostat" className="text-[13px]" />
-              <span>فحص 28.5°C شتاءً</span>
-            </span>
-            <div className="hidden lg:flex absolute top-3.5 right-3.5 z-20 px-3 py-1 rounded-full bg-white/95 shadow-sm text-[11px] font-bold text-[#1D6E7D] items-center gap-1.5">
-              <Icon name="pool" className="text-[14px]" />
-              <span>حوض أولمبي معتمد</span>
-            </div>
-            <div className="hidden lg:flex absolute bottom-3.5 left-3.5 z-20 items-center gap-2 px-3 py-1.5 rounded-xl bg-white/95 shadow-md border border-[#0F172A]/5">
-              <Icon name="thermostat" className="text-[18px] text-[#1D6E7D]" />
-              <div className="flex flex-col">
-                <span className="font-micro-caption text-[10px] text-[#64748B]">
-                  معايير التدفئة والأمان
-                </span>
-                <span className="font-badge-label text-xs font-extrabold text-[#0F172A]">
-                  فحص 28.5°C شتاءً
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="order-2 lg:order-1 lg:col-span-7 p-4 flex flex-col justify-center gap-3 lg:gap-5">
-            <h1 className="font-hero-headline-mobile text-hero-headline-mobile lg:font-hero-headline lg:text-hero-headline text-[#0F172A] leading-snug lg:leading-tight max-w-xl">
-              اكتشف أفضل الأندية والمدارس الرياضية الموثقة حولك في مصر
-            </h1>
-            <p className="lg:hidden text-xs text-[#475569] leading-relaxed">
-              أسعار واضحة، كباتن مسجلون ومعتمدون، ودفتر حصص QR يعمل أوفلاين عند المسبح.
-            </p>
-            <div className="hidden lg:flex flex-wrap items-center gap-2.5 text-[#0F172A] font-body-compact text-[12.5px]">
-              <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F7F9FA] border border-[#0F172A]/6 font-bold">
-                <Icon name="check_circle" className="text-[16px] text-[#1D6E7D]" />
-                <span>أسعار واضحة دون عمولات وساطة</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F7F9FA] border border-[#0F172A]/6 font-bold">
-                <Icon name="workspace_premium" className="text-[16px] text-[#1D6E7D]" />
-                <span>كباتن مسجلون وموثقون بالشارات</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F7F9FA] border border-[#0F172A]/6 font-bold">
-                <Icon name="qr_code_2" className="text-[16px] text-[#1D6E7D]" />
-                <span>دفتر حصص QR أوفلاين</span>
-              </span>
-            </div>
-            <div className="flex flex-col lg:flex-row flex-wrap items-stretch lg:items-center gap-2 lg:gap-3 pt-1">
-              <Link
-                href="/explore"
-                className="inline-flex items-center justify-center gap-2 px-7 py-3 lg:py-0 lg:h-12 rounded-full bg-[#1D6E7D] hover:bg-[#155460] text-white text-xs lg:text-card-title font-extrabold lg:font-card-title shadow-sm"
-              >
-                <span>استكشف المنشآت القريبة منك</span>
-                <Icon name="arrow_back" className="text-[15px] lg:text-[20px]" />
-              </Link>
-              <Link
-                href={secondaryHref}
-                className="inline-flex items-center justify-center gap-2 px-6 py-2.5 lg:py-0 lg:h-12 rounded-full bg-white border border-[#0F172A]/12 text-[#0F172A] hover:border-[#1D6E7D] hover:text-[#1D6E7D] text-xs lg:text-card-title-sm font-bold lg:font-card-title-sm transition-colors"
-              >
-                <span className="lg:hidden">{secondaryLabelMobile}</span>
-                <span className="hidden lg:inline">{secondaryLabelDesktop}</span>
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
     </div>
   );
 }
@@ -261,7 +247,7 @@ export function HomeScreenClient({
   }, []);
 
   return (
-    <div className="screen-root w-full bg-[#F7F9FA] font-body-default text-[#0F172A] antialiased min-h-screen">
+    <div className="screen-root w-full bg-canvas-alabaster font-body-default text-on-surface antialiased min-h-screen">
       <HomeHeroBanner mobileCat={mobileCat} onSelectMobileCat={setMobileCat} />
       {viewport === "phone" ? (
         <DynamicPhone21

@@ -178,111 +178,91 @@ export default function Desktop24({
     <div
       className={
         omitHero
-          ? "font-body-default text-body-default text-[#0F172A] selection:bg-[#EAF4F8] selection:text-[#1D6E7D]"
-          : "screen-root bg-[#F7F9FA] font-body-default text-body-default text-[#0F172A] antialiased selection:bg-[#EAF4F8] selection:text-[#1D6E7D]"
+          ? "font-body-default text-body-default text-on-surface selection:bg-lime-tint selection:text-primary"
+          : "screen-root bg-canvas-alabaster font-body-default text-body-default text-on-surface antialiased selection:bg-lime-tint selection:text-primary"
       }
     >
-      <div className={omitHero ? "w-full bg-[#F7F9FA]" : "w-full bg-[#F7F9FA] min-h-screen pt-6"}>
+      <div className={omitHero ? "w-full bg-canvas-alabaster" : "w-full bg-canvas-alabaster min-h-screen pt-6"}>
         <div className="flex flex-col w-full">
           <div className={omitHero ? "max-w-[1280px] w-full mx-auto px-margin lg:px-margin-desktop pb-space-lg flex flex-col gap-space-xl" : "max-w-[1280px] w-full mx-auto px-margin lg:px-margin-desktop py-space-lg flex flex-col gap-space-xl"}>
-            {/* Hero — Option B Deep Ocean Teal & Ice Aqua Luxury Bright Architecture */}
+            {/* Dark Full-Bleed Hero Banner — fallback when omitHero is false */}
             {!omitHero && (
-              <section className="relative w-full rounded-[24px] bg-white border border-[#0F172A]/6 overflow-hidden shadow-[0_12px_40px_rgba(15,23,42,0.05)] p-5 lg:p-7">
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -top-24 -right-24 w-96 h-96 rounded-full bg-[#EAF4F8]/80 blur-3xl"
+              <section className="relative w-full rounded-2xl bg-dark-slate text-on-primary overflow-hidden shadow-card p-6 lg:p-10">
+                <CaptenlyImage
+                  src="/screens/2c0d763d9374.jpg"
+                  alt="حوض سباحة أولمبي معتمد"
+                  fill
+                  priority
+                  sizes="(max-width: 1024px) 100vw, 1200px"
+                  className="object-cover object-center opacity-35"
                 />
-                <div className="relative z-10 grid grid-cols-12 gap-6 lg:gap-8 min-h-[340px] items-center">
-                  <div className="col-span-12 lg:col-span-7 flex flex-col justify-center gap-5 p-2 lg:p-4">
-                    <h1 className="font-hero-headline text-hero-headline text-[#0F172A] leading-tight max-w-xl">
-                      اكتشف أفضل الأندية والمدارس الرياضية الموثقة حولك في مصر
-                    </h1>
-                    <div className="flex flex-wrap items-center gap-2.5 text-[#0F172A] font-body-compact text-[12.5px]">
-                      <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F7F9FA] border border-[#0F172A]/6 font-bold">
-                        <Icon name="check_circle" className="text-[16px] text-[#1D6E7D]" />
-                        <span>أسعار واضحة دون عمولات وساطة</span>
-                      </span>
-                      <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F7F9FA] border border-[#0F172A]/6 font-bold">
-                        <Icon name="workspace_premium" className="text-[16px] text-[#1D6E7D]" />
-                        <span>كباتن مسجلون وموثقون بالشارات</span>
-                      </span>
-                      <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F7F9FA] border border-[#0F172A]/6 font-bold">
-                        <Icon name="qr_code_2" className="text-[16px] text-[#1D6E7D]" />
-                        <span>دفتر حصص QR أوفلاين</span>
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-3 pt-1">
-                      <Link
-                        className="inline-flex items-center justify-center gap-2 px-7 h-12 rounded-full bg-[#1D6E7D] hover:bg-[#155460] text-white font-card-title text-card-title transition-all shadow-[0_8px_20px_rgba(29,110,125,0.22)]"
-                        href="/explore"
-                      >
-                        <span>استكشف المنشآت القريبة منك</span>
-                        <Icon name="arrow_back" className="text-[20px]" />
-                      </Link>
-                      <Link
-                        href={
-                          isFacilityManager
-                            ? "/dashboard/facility"
-                            : isCoachRole
-                            ? "/dashboard/coach"
-                            : isAthleteOrParent
-                            ? "/dashboard/athlete"
-                            : "/claim"
-                        }
-                        className="inline-flex items-center justify-center gap-2 px-6 h-12 rounded-full bg-white border border-[#0F172A]/12 text-[#0F172A] hover:border-[#1D6E7D] hover:text-[#1D6E7D] font-card-title-sm transition-all"
-                      >
-                        <span>
-                          {isFacilityManager
-                            ? "إدارة منشأتك والمشتركين"
-                            : isCoachRole
-                            ? "لوحة الكابتن والشهادات"
-                            : isAthleteOrParent
-                            ? "حسابي ودفتر الحصص"
-                            : "وثّق ناديك أو سجّل ككابتن"}
-                        </span>
-                      </Link>
-                    </div>
+                <div className="relative z-10 flex flex-col justify-center gap-5 max-w-2xl">
+                  <span className="inline-flex items-center gap-1.5 self-start px-3 py-1 rounded-full bg-primary text-on-primary font-badge-label text-xs">
+                    <Icon name="verified" className="text-[14px]" />
+                    <span>منصة السباحة والرياضات الموثقة في مصر</span>
+                  </span>
+                  <h1 className="font-hero-headline text-hero-headline text-on-primary leading-tight">
+                    اكتشف أفضل الأندية والمدارس الرياضية الموثقة حولك في مصر
+                  </h1>
+                  <div className="flex flex-wrap items-center gap-4 text-on-primary font-body-compact text-xs font-bold">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Icon name="check_circle" className="text-[16px] text-electric-volt" />
+                      <span>أسعار واضحة دون عمولات وساطة</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Icon name="workspace_premium" className="text-[16px] text-electric-volt" />
+                      <span>كباتن مسجلون وموثقون بالشارات</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Icon name="qr_code_2" className="text-[16px] text-electric-volt" />
+                      <span>دفتر حصص QR أوفلاين</span>
+                    </span>
                   </div>
-                  <div className="col-span-12 lg:col-span-5 h-[340px] rounded-[20px] relative overflow-hidden hidden lg:block border border-[#0F172A]/6">
-                    <CaptenlyImage
-                      src="/screens/2c0d763d9374.jpg"
-                      alt="حوض سباحة أولمبي معتمد"
-                      fill
-                      priority
-                      sizes="(max-width: 1024px) 100vw, 520px"
-                      className="object-cover object-center"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#0F172A]/45 via-transparent to-transparent pointer-events-none" />
-                    <div className="absolute top-3.5 right-3.5 z-20 px-3 py-1 rounded-full bg-white/95 backdrop-blur-md shadow-sm text-[11px] font-bold text-[#1D6E7D] flex items-center gap-1.5">
-                      <Icon name="pool" className="text-[14px]" />
-                      <span>حوض أولمبي معتمد</span>
-                    </div>
-                    <div className="absolute bottom-3.5 left-3.5 z-20 flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/95 backdrop-blur-md shadow-md border border-[#0F172A]/5">
-                      <Icon name="thermostat" className="text-[18px] text-[#1D6E7D]" />
-                      <div className="flex flex-col">
-                        <span className="font-micro-caption text-[10px] text-[#64748B]">
-                          معايير التدفئة والأمان
-                        </span>
-                        <span className="font-badge-label text-xs font-extrabold text-[#0F172A]">
-                          فحص 28.5°C شتاءً
-                        </span>
-                      </div>
-                    </div>
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                    <Link
+                      className="inline-flex items-center justify-center gap-2 px-7 h-12 rounded-full bg-primary hover:bg-tertiary text-on-primary font-card-title text-card-title transition-all shadow-sm"
+                      href="/explore"
+                    >
+                      <span>استكشف المنشآت القريبة منك</span>
+                      <Icon name="arrow_back" className="text-[20px]" />
+                    </Link>
+                    <Link
+                      href={
+                        isFacilityManager
+                          ? "/dashboard/facility"
+                          : isCoachRole
+                          ? "/dashboard/coach"
+                          : isAthleteOrParent
+                          ? "/dashboard/athlete"
+                          : "/claim"
+                      }
+                      className="inline-flex items-center justify-center gap-2 px-6 h-12 rounded-full bg-surface-card text-dark-slate hover:bg-lime-tint font-card-title-sm transition-all"
+                    >
+                      <span>
+                        {isFacilityManager
+                          ? "إدارة منشأتك والمشتركين"
+                          : isCoachRole
+                          ? "لوحة الكابتن والشهادات"
+                          : isAthleteOrParent
+                          ? "حسابي ودفتر الحصص"
+                          : "وثّق ناديك أو سجّل ككابتن"}
+                      </span>
+                    </Link>
                   </div>
                 </div>
               </section>
             )}
 
             {/* Category Filters */}
-            <section className="flex flex-col gap-space-sm">
+            <section className="flex flex-col gap-space-sm pt-2">
               <div className="flex items-center justify-between flex-wrap gap-2">
-                <h2 className="font-section-title text-section-title text-[#0F172A]">
+                <h2 className="font-section-title text-section-title text-on-surface">
                   التصنيفات الرياضية المتاحة
                 </h2>
                 <button
                   type="button"
                   onClick={() => setLocationModalOpen(true)}
-                  className="inline-flex items-center gap-1.5 font-body-compact text-body-compact text-[#1D6E7D] font-bold hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1.5 font-body-compact text-body-compact text-primary font-bold hover:underline cursor-pointer"
                 >
                   <Icon name="location_on" className="text-[16px]" />
                   <span>
@@ -302,8 +282,8 @@ export default function Desktop24({
                       onClick={() => setSelectedCat(cat.key)}
                       className={`px-4 py-2.5 rounded-full font-badge-label text-badge-label transition-all shrink-0 flex items-center gap-1.5 border ${
                         active
-                          ? "bg-[#1D6E7D] border-[#1D6E7D] text-white shadow-sm"
-                          : "bg-white border-[#0F172A]/8 text-[#475569] hover:bg-[#EAF4F8] hover:text-[#1D6E7D]"
+                          ? "bg-primary border-primary text-on-primary shadow-sm"
+                          : "bg-surface-card border-border-hairline text-on-surface-variant hover:bg-lime-tint hover:text-primary"
                       }`}
                     >
                       {cat.icon && <Icon name={cat.icon} className="text-[15px]" />}
@@ -331,7 +311,7 @@ export default function Desktop24({
                   <button
                     type="button"
                     onClick={() => setRotationSeed((prev) => prev + 1)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-[#0F172A]/10 text-[#0F172A] hover:border-[#1D6E7D] hover:text-[#1D6E7D] text-xs font-bold transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-surface-card border border-border-hairline text-on-surface hover:border-primary hover:text-primary text-xs font-bold transition-colors"
                   >
                     <Icon name="refresh" className="text-[15px]" />
                     <span>تحديث الترشيحات</span>
@@ -339,7 +319,7 @@ export default function Desktop24({
                   {compareFacilityIds.length > 0 && (
                     <Link
                       href="/compare"
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1D6E7D] text-white font-badge-label text-xs font-bold"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-primary text-on-primary font-badge-label text-xs font-bold"
                     >
                       <Icon name="compare_arrows" className="text-[15px]" />
                       <span>جدول المقارنة ({compareFacilityIds.length} من 4)</span>
@@ -384,17 +364,17 @@ export default function Desktop24({
                   ))}
 
                   {homeSuggestions.length === 0 && (
-                    <div className="bg-white rounded-[20px] p-6 border border-[#0F172A]/8 shadow-[0_4px_20px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-4">
+                    <div className="bg-surface-card rounded-2xl p-6 border border-border-hairline shadow-card flex flex-col justify-between gap-4">
                       <div className="flex flex-col gap-2">
-                        <div className="w-11 h-11 rounded-2xl bg-[#EAF4F8] text-[#1D6E7D] flex items-center justify-center">
+                        <div className="w-11 h-11 rounded-2xl bg-lime-tint text-primary flex items-center justify-center">
                           <Icon name="explore" className="text-[22px]" />
                         </div>
-                        <h3 className="font-card-title text-[#0F172A]">
+                        <h3 className="font-card-title text-on-surface">
                           {selectedCat === "all"
                             ? `لا توجد منشآت مسجّلة في ${cleanCityLabel} بعد`
                             : `لا توجد نتائج مطابقة لتصنيف هذا القسم في ${cleanCityLabel}`}
                         </h3>
-                        <p className="font-body-compact text-[#475569] leading-relaxed">
+                        <p className="font-body-compact text-on-surface-variant leading-relaxed">
                           جرّب اختيار تصنيف «الكل» أو تصفح الخريطة الكاملة لاكتشاف أقرب المسابح والأكاديميات المتاحة.
                         </p>
                       </div>
@@ -403,14 +383,14 @@ export default function Desktop24({
                           <button
                             type="button"
                             onClick={() => setSelectedCat("all")}
-                            className="px-4 py-2 rounded-full bg-[#1D6E7D] text-white text-xs font-bold hover:bg-[#155460] transition-colors"
+                            className="px-4 py-2 rounded-full bg-primary text-on-primary text-xs font-bold hover:bg-tertiary transition-colors"
                           >
                             عرض جميع التصنيفات
                           </button>
                         )}
                         <Link
                           href={exploreCityHref}
-                          className="px-4 py-2 rounded-full bg-[#EAF4F8] text-[#1D6E7D] text-xs font-bold hover:bg-[#d7ecf4] transition-colors"
+                          className="px-4 py-2 rounded-full bg-lime-tint text-primary text-xs font-bold hover:bg-primary-fixed transition-colors"
                         >
                           فتح الخريطة والاستكشاف ←
                         </Link>
@@ -419,21 +399,21 @@ export default function Desktop24({
                   )}
 
                   {showFacilityCtaInGrid && (
-                    <article className="rounded-[20px] bg-gradient-to-br from-[#EAF4F8] via-white to-[#F7F9FA] border border-[#1D6E7D]/20 p-6 shadow-[0_4px_20px_rgba(29,110,125,0.06)] flex flex-col justify-between gap-5">
+                    <article className="rounded-2xl bg-lime-tint/70 border border-primary/20 p-6 shadow-card flex flex-col justify-between gap-5">
                       <div className="flex flex-col gap-3">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white text-[#1D6E7D] border border-[#1D6E7D]/15 text-[11px] font-extrabold">
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-card text-primary border border-primary/15 text-[11px] font-extrabold">
                             <Icon name={isAthleteOrParent ? "map" : "verified"} className="text-[14px]" />
                             <span>{isAthleteOrParent ? "اكتشاف أوسع" : "0% عمولة وساطة"}</span>
                           </span>
-                          <span className="w-10 h-10 rounded-2xl bg-[#1D6E7D] text-white flex items-center justify-center shrink-0">
+                          <span className="w-10 h-10 rounded-2xl bg-primary text-on-primary flex items-center justify-center shrink-0">
                             <Icon
                               name={isFacilityManager ? "stadium" : isCoachRole ? "sports" : isAthleteOrParent ? "explore" : "add_business"}
                               className="text-[20px]"
                             />
                           </span>
                         </div>
-                        <h3 className="font-card-title text-[#0F172A] leading-snug">
+                        <h3 className="font-card-title text-on-surface leading-snug">
                           {isFacilityManager
                             ? "أضف فرعاً جديداً أو حدّث مواعيد منشأتك"
                             : isCoachRole
@@ -442,7 +422,7 @@ export default function Desktop24({
                             ? "استكشف الخريطة وقارن جميع المسابح"
                             : "أضف منشأتك أو طالب بصفحتك مجاناً"}
                         </h3>
-                        <p className="font-body-compact text-[#475569] leading-relaxed">
+                        <p className="font-body-compact text-on-surface-variant leading-relaxed">
                           {isFacilityManager
                             ? "أدر المشتركين، تسعير المياه، الكباتن المعتمدين ودفاتر حضور الـ QR الأوفلاين من لوحة واحدة."
                             : isCoachRole
@@ -462,7 +442,7 @@ export default function Desktop24({
                             ? "/explore"
                             : "/claim"
                         }
-                        className="inline-flex items-center justify-center gap-2 w-full py-3 px-4 rounded-full bg-[#1D6E7D] hover:bg-[#155460] text-white text-xs font-extrabold transition-colors shadow-sm"
+                        className="inline-flex items-center justify-center gap-2 w-full py-3 px-4 rounded-full bg-primary hover:bg-tertiary text-on-primary text-xs font-extrabold transition-colors shadow-sm"
                       >
                         <span>
                           {isFacilityManager
@@ -520,20 +500,20 @@ export default function Desktop24({
                       <VerifiedCoachCard key={coach.id} coach={coach} />
                     ))}
                     {visibleCoaches.length === 1 && (
-                      <article className="rounded-[20px] bg-gradient-to-br from-[#EAF4F8] via-white to-[#F7F9FA] border border-[#1D6E7D]/20 p-6 shadow-sm flex flex-col justify-between gap-4">
+                      <article className="rounded-2xl bg-lime-tint/70 border border-primary/20 p-6 shadow-sm flex flex-col justify-between gap-4">
                         <div className="flex flex-col gap-2.5">
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white text-[#1D6E7D] border border-[#1D6E7D]/15 text-[11px] font-extrabold w-fit">
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-card text-primary border border-primary/15 text-[11px] font-extrabold w-fit">
                             <Icon name="verified" className="text-[14px]" />
                             <span>{isAthleteOrParent ? "دليل الكباتن" : "توثيق مجاني للكباتن"}</span>
                           </span>
-                          <h3 className="font-card-title text-[#0F172A]">
+                          <h3 className="font-card-title text-on-surface">
                             {isFacilityManager
                               ? "أضف كباتن منشأتك ليظهروا هنا"
                               : isAthleteOrParent
                               ? "تصفح الدليل الكامل للكباتن المعتمدين"
                               : "هل أنت كابتن سباحة أو إنقاذ مائي؟"}
                           </h3>
-                          <p className="font-body-compact text-[#475569] leading-relaxed">
+                          <p className="font-body-compact text-on-surface-variant leading-relaxed">
                             {isFacilityManager
                               ? "أدرج مدربي السباحة المعتمدين في منشأتك وشهاداتهم ليتمكن الأهالي من متابعتهم."
                               : isAthleteOrParent
@@ -551,7 +531,7 @@ export default function Desktop24({
                               ? "/dashboard/coach"
                               : "/claim?mode=coach"
                           }
-                          className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-full bg-[#1D6E7D] hover:bg-[#155460] text-white text-xs font-extrabold transition-colors"
+                          className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-full bg-primary hover:bg-tertiary text-on-primary text-xs font-extrabold transition-colors"
                         >
                           <span>
                             {isFacilityManager
@@ -588,7 +568,7 @@ export default function Desktop24({
                     </div>
                     <Link
                       href={isFacilityManager ? "/dashboard/facility" : "/claim?mode=coach"}
-                      className="px-6 py-3 rounded-full bg-[#1D6E7D] hover:bg-[#155460] text-white font-card-title-sm shrink-0 transition-colors shadow-sm"
+                      className="px-6 py-3 rounded-full bg-primary hover:bg-tertiary text-on-primary font-card-title-sm shrink-0 transition-colors shadow-sm"
                     >
                       {isFacilityManager ? "أضف كباتن المنشأة الآن" : "وثّق ملفك ككابتن الآن"}
                     </Link>
@@ -600,18 +580,18 @@ export default function Desktop24({
             {/* 3-Step Visual Offline QR Ledger Journey */}
             <section
               aria-labelledby="qr-journey-heading"
-              className="rounded-[24px] bg-gradient-to-br from-[#EAF4F8] via-white to-[#F7F9FA] border border-[#1D6E7D]/18 p-6 lg:p-8 shadow-[0_8px_32px_rgba(29,110,125,0.06)] flex flex-col gap-6"
+              className="rounded-2xl bg-lime-tint/70 border border-primary/20 p-6 lg:p-8 shadow-card flex flex-col gap-6"
             >
               <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
                 <div className="flex flex-col gap-1.5">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white text-[#1D6E7D] border border-[#1D6E7D]/20 text-[11px] font-extrabold w-fit">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-card text-primary border border-primary/20 text-[11px] font-extrabold w-fit">
                     <Icon name="qr_code_2" className="text-[15px]" />
                     <span>يعمل أوفلاين عند المسبح (PWA + IndexedDB)</span>
                   </span>
-                  <h2 id="qr-journey-heading" className="font-section-title text-section-title text-[#0F172A]">
+                  <h2 id="qr-journey-heading" className="font-section-title text-section-title text-on-surface">
                     كيف يعمل دفتر الحصص QR أوفلاين في 3 خطوات؟
                   </h2>
-                  <p className="font-body-compact text-body-compact text-[#475569] max-w-2xl">
+                  <p className="font-body-compact text-body-compact text-on-surface-variant max-w-2xl">
                     نظام متكامل لمتابعة رصيد الحصص بين السباح وولي الأمر والكابتن والمنشأة حتى داخل الصالات المغطاة بدون شبكة إنترنت.
                   </p>
                 </div>
@@ -650,34 +630,34 @@ export default function Desktop24({
                 ].map((item) => (
                   <li
                     key={item.step}
-                    className="bg-white rounded-[20px] p-5 border border-[#0F172A]/8 shadow-[0_4px_16px_rgba(15,23,42,0.03)] flex flex-col gap-3 relative overflow-hidden"
+                    className="bg-surface-card rounded-2xl p-5 border border-border-hairline shadow-sm flex flex-col gap-3 relative overflow-hidden"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2.5">
-                        <span className="w-9 h-9 rounded-xl bg-[#1D6E7D] text-white font-mono text-xs font-black flex items-center justify-center shrink-0">
+                        <span className="w-9 h-9 rounded-xl bg-primary text-on-primary font-mono text-xs font-black flex items-center justify-center shrink-0">
                           {item.step}
                         </span>
-                        <span className="px-2.5 py-1 rounded-full bg-[#EAF4F8] text-[#1D6E7D] text-[10px] font-extrabold">
+                        <span className="px-2.5 py-1 rounded-full bg-lime-tint text-primary text-[10px] font-extrabold">
                           {item.tag}
                         </span>
                       </div>
-                      <div className="w-9 h-9 rounded-full bg-[#F7F9FA] text-[#1D6E7D] flex items-center justify-center shrink-0 border border-[#0F172A]/6">
+                      <div className="w-9 h-9 rounded-full bg-canvas-alabaster text-primary flex items-center justify-center shrink-0 border border-border-hairline">
                         <Icon name={item.icon} className="text-[19px]" />
                       </div>
                     </div>
-                    <h3 className="font-card-title-sm text-[#0F172A] leading-snug">{item.title}</h3>
-                    <p className="font-body-compact text-[#475569] leading-relaxed">{item.desc}</p>
+                    <h3 className="font-card-title-sm text-on-surface leading-snug">{item.title}</h3>
+                    <p className="font-body-compact text-on-surface-variant leading-relaxed">{item.desc}</p>
                   </li>
                 ))}
               </ol>
             </section>
 
             {/* 6 Pillars */}
-            <section className="bg-surface-card rounded-[20px] p-space-xl shadow-sm relative overflow-hidden">
+            <section className="bg-surface-card rounded-2xl border border-border-hairline p-space-xl shadow-sm relative overflow-hidden">
               <div className="flex flex-col md:flex-row md:items-end justify-between gap-space-sm mb-space-lg">
                 <div>
                   <h2 className="font-section-title text-section-title text-dark-slate">
-                    ضمانات كابتنلي الميدانية الـ 6
+                    ضمانات كابتنلي الميدانية
                   </h2>
                   <p className="font-body-compact text-body-compact text-text-muted">
                     معايير التوثيق التي تمنح الثقة للمتدرب وولي الأمر دون رسوم مستترة
@@ -688,7 +668,7 @@ export default function Desktop24({
                   className="font-card-title-sm text-card-title-sm text-deep-olive flex items-center gap-1 hover:underline"
                 >
                   <Icon name="security" className="text-[18px]" />
-                  <span>تفاصيل نظام الشارات الـ 6</span>
+                  <span>تفاصيل نظام شارات التوثيق</span>
                 </Link>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-desktop">
@@ -776,18 +756,18 @@ export default function Desktop24({
 
             {/* Bottom Claim CTA (hidden for logged-in athletes/parents; they can upgrade quietly from Settings) */}
             {!isAthleteOrParent && (
-              <section className="rounded-[24px] bg-gradient-to-br from-[#EAF4F8] via-[#F7F9FA] to-white border border-[#1D6E7D]/15 p-space-xl flex flex-col md:flex-row items-center justify-between gap-space-md shadow-[0_8px_30px_rgba(29,110,125,0.06)]">
+              <section className="rounded-2xl bg-lime-tint/70 border border-primary/15 p-space-xl flex flex-col md:flex-row items-center justify-between gap-space-md shadow-card">
                 <div className="flex items-center gap-space-md">
-                  <div className="w-12 h-12 rounded-2xl bg-[#1D6E7D] text-white flex items-center justify-center shrink-0 shadow-sm">
+                  <div className="w-12 h-12 rounded-2xl bg-primary text-on-primary flex items-center justify-center shrink-0 shadow-sm">
                     <Icon name={isFacilityManager ? "stadium" : "sports_score"} className="text-[24px]" />
                   </div>
                   <div className="flex flex-col gap-1">
-                    <h3 className="font-card-title text-card-title text-[#0F172A]">
+                    <h3 className="font-card-title text-card-title text-on-surface">
                       {isFacilityManager
                         ? "أدر منشأتك ومواعيد مدارس السباحة والمشتركين"
                         : "هل أنت كابتن أو صاحب نادي / أكاديمية رياضية؟"}
                     </h3>
-                    <p className="font-body-compact text-body-compact text-[#475569]">
+                    <p className="font-body-compact text-body-compact text-on-surface-variant">
                       {isFacilityManager
                         ? "حدّث كروت المواعيد، أضف طاقم الكباتن وموظفي الاشتراكات، وامسح رموز QR الحصص بـ 0% عمولة."
                         : "طالب بإدارة صفحتك أو سجّل ككابتن معتمد مجاناً، واربط السباحين بكود العضوية لتفعيل دفاتر الـ QR بدون عمولة."}
@@ -796,7 +776,7 @@ export default function Desktop24({
                 </div>
                 <div className="flex items-center gap-space-sm shrink-0">
                   <Link
-                    className="px-7 py-3 rounded-full bg-[#1D6E7D] hover:bg-[#155460] text-white font-card-title-sm text-card-title-sm transition-colors shadow-sm"
+                    className="px-7 py-3 rounded-full bg-primary hover:bg-tertiary text-on-primary font-card-title-sm text-card-title-sm transition-colors shadow-sm"
                     href={isFacilityManager ? "/dashboard/facility" : isCoachRole ? "/dashboard/coach" : "/claim"}
                   >
                     {isFacilityManager
