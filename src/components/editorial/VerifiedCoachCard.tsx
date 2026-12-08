@@ -9,14 +9,80 @@ import { CaptenlyImage } from "@/components/CaptenlyImage";
 
 interface VerifiedCoachCardProps {
   coach: Coach;
+  layout?: "default" | "compact-row";
 }
 
-export function VerifiedCoachCard({ coach }: VerifiedCoachCardProps) {
+export function VerifiedCoachCard({ coach, layout = "default" }: VerifiedCoachCardProps) {
   const { createStructuredWhatsappLead, currentPersona, minorAthletes, isFavorite, toggleFavorite } =
     useCaptenly();
   const fav = isFavorite(coach.id);
 
   const hasVerifiedBadges = Boolean(coach.isVerifiedCoach && coach.badges.length > 0);
+
+  if (layout === "compact-row") {
+    return (
+      <article className="bg-surface-card border border-border-hairline rounded-xl p-3 shadow-card flex items-center justify-between gap-2.5 hover:border-primary/35 transition-colors">
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          <Link href={`/c/${coach.slug}`} className="relative shrink-0">
+            {coach.avatarUrl ? (
+              <CaptenlyImage
+                width={44}
+                height={44}
+                className="w-11 h-11 rounded-full object-cover border border-outline-variant bg-surface-container-low"
+                alt={coach.fullNameAr}
+                src={coach.avatarUrl}
+              />
+            ) : (
+              <div className="w-11 h-11 rounded-full bg-primary text-on-primary flex items-center justify-center font-bold text-sm">
+                {coach.fullNameAr.slice(0, 2)}
+              </div>
+            )}
+            {hasVerifiedBadges && (
+              <span
+                title="كابتن موثق بالشارات الرسمية"
+                className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-primary text-on-primary flex items-center justify-center text-[9px] font-bold border-2 border-surface-card"
+              >
+                ✓
+              </span>
+            )}
+          </Link>
+
+          <div className="min-w-0 flex-1">
+            <Link href={`/c/${coach.slug}`} className="hover:text-primary transition-colors">
+              <h3 className="font-card-title-sm text-xs text-on-surface truncate">
+                {coach.fullNameAr}
+              </h3>
+            </Link>
+            <p className="text-[11px] text-on-surface-variant truncate">
+              {coach.specialties[0]?.nameAr || coach.titleAr || coach.city} ·{" "}
+              {hasVerifiedBadges ? `موثق (${coach.badges.length} شارات)` : "مسجّل — بانتظار التوثيق"}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => toggleFavorite(coach.id)}
+            aria-label={fav ? "إزالة الكابتن من المفضلة" : "حفظ الكابتن"}
+            className={`w-8 h-8 rounded-full border flex items-center justify-center transition-colors ${
+              fav
+                ? "bg-primary border-primary text-on-primary"
+                : "bg-surface-card border-outline-variant text-on-surface-variant hover:text-primary"
+            }`}
+          >
+            <Icon name={fav ? "bookmark" : "bookmark_border"} className="text-[14px]" />
+          </button>
+          <Link
+            href={`/c/${coach.slug}`}
+            className="px-3 py-1.5 rounded-full bg-primary hover:bg-tertiary text-on-primary text-[11px] font-bold transition-colors"
+          >
+            الملف
+          </Link>
+        </div>
+      </article>
+    );
+  }
 
   const handleWhatsappLead = () => {
     const { whatsappUrl } = createStructuredWhatsappLead({
