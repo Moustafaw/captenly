@@ -44,7 +44,7 @@ export function MobileHeader() {
             <span className="w-2 h-2 rounded-full bg-status-warning" />
           </div>
         )}
-        <div className="h-[58px] px-margin flex items-center justify-between gap-2">
+        <div className="h-[58px] px-margin flex items-center justify-between gap-1.5">
           <Link href="/" className="relative z-10 shrink-0 flex items-center cursor-pointer">
             <CaptenlyImage
               src="/images/logo/captenly-logo-horizontal-dark.png"
@@ -52,17 +52,17 @@ export function MobileHeader() {
               width={136}
               height={32}
               priority
-              className="h-8 w-auto object-contain"
+              className="h-7 w-auto object-contain"
             />
           </Link>
 
           <button
             type="button"
             onClick={() => setLocationModalOpen(true)}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-lime-tint/70 border border-border-hairline text-on-surface text-[11px] font-bold max-w-[135px] truncate hover:border-primary/40 transition-colors"
+            className="flex items-center gap-0.5 px-2 py-1 rounded-full bg-lime-tint/70 border border-border-hairline text-on-surface text-[11px] font-bold max-w-[140px] min-w-0 hover:border-primary/40 transition-colors shrink"
           >
             <Icon name="location_on" className="text-primary text-[14px] shrink-0" />
-            <span className="truncate">
+            <span className="truncate whitespace-nowrap">
               {userLocation.isSpecified ? userLocation.city : "كل مصر"}
             </span>
             <Icon name="arrow_drop_down" className="text-outline text-[14px] shrink-0" />
@@ -143,13 +143,13 @@ export function MobileHeader() {
               <>
                 <Link
                   href="/auth/login"
-                  className="px-2.5 py-1.5 rounded-full bg-canvas-alabaster border border-border-hairline text-on-surface text-[11px] font-bold whitespace-nowrap"
+                  className="px-2.5 py-1 rounded-full bg-canvas-alabaster border border-border-hairline text-on-surface text-[11px] font-bold whitespace-nowrap"
                 >
                   دخول
                 </Link>
                 <Link
                   href="/auth/register"
-                  className="px-3 py-1.5 rounded-full bg-primary hover:bg-tertiary text-on-primary text-[11px] font-extrabold whitespace-nowrap shadow-sm transition-colors"
+                  className="px-2.5 py-1 rounded-full bg-primary hover:bg-tertiary text-on-primary text-[11px] font-extrabold whitespace-nowrap shadow-sm transition-colors"
                 >
                   حساب جديد
                 </Link>

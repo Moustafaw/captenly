@@ -479,9 +479,9 @@ function Desktop23Inner() {
               )}
             </div>
 
-            {/* Interactive Sticky Map Column (5 cols, sticky h-[540px] card per P02-desktop) */}
+            {/* Interactive Sticky Map Column (5 cols, sticky min-h-[540px] card per P02-desktop) */}
             <aside className="lg:col-span-5 lg:sticky lg:top-[116px] flex flex-col gap-4">
-              <div className="bg-surface-card rounded-[24px] p-5 shadow-sm border border-border-hairline flex flex-col gap-4 h-[540px]">
+              <div className="bg-surface-card rounded-[24px] p-5 shadow-sm border border-border-hairline flex flex-col gap-4 min-h-[540px]">
                 <div className="flex items-center justify-between shrink-0">
                   <h2 className="font-card-title text-dark-slate">خريطة التوزيع الميداني</h2>
                   <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-lime-tint text-primary">
@@ -490,13 +490,13 @@ function Desktop23Inner() {
                 </div>
 
                 {/* Live Google Map + Interactive Facility Switcher */}
-                <div className="flex-1 min-h-[260px]">
+                <div className="flex-1 min-h-[260px] overflow-hidden rounded-2xl">
                   <CaptenlyGoogleMap
                     facilities={filtered}
                     selectedFacilityId={activeMapFacility?.id}
                     onSelectFacility={setSelectedMapFacId}
                     userCoordinates={{ lat: userLocation.lat, lng: userLocation.lng }}
-                    heightClass="h-full min-h-[280px]"
+                    heightClass="h-[280px]"
                   />
                 </div>
 
