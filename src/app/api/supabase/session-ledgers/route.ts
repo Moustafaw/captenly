@@ -14,6 +14,7 @@ import {
   getCallerAuthorizedFacilityIds,
   getCallerFacilityAccessRole,
   getServerCaller,
+  hasFacilityStaffAccess,
   sanitizeFilterToken,
   type ServerCallerContext,
 } from "@/lib/memberSession";
@@ -117,6 +118,14 @@ function rowToSessionLedger(
     pinCode: revealPin ? String(row.pin_code || payload.pinCode || "0000") : "****",
     status,
     isCodeExpired: Boolean(payload.isCodeExpired || completedSessions >= totalSessions || status === "completed"),
+    isFrozen: Boolean(payload.isFrozen),
+    ...(typeof payload.frozenNoteAr === "string" && payload.frozenNoteAr
+      ? { frozenNoteAr: payload.frozenNoteAr }
+      : {}),
+    ...(typeof payload.compensatedSessions === "number" && payload.compensatedSessions > 0
+      ? { compensatedSessions: payload.compensatedSessions }
+      : {}),
+    ...(Array.isArray(payload.providerNotesAr) ? { providerNotesAr: payload.providerNotesAr } : {}),
     startedDateAr: payload.startedDateAr || "مفعل عبر كابتنلي",
     checkins: Array.isArray(payload.checkins) ? payload.checkins : [],
     receipts: Array.isArray(payload.receipts) ? payload.receipts : [],
@@ -1875,6 +1884,176 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json(
       { ok: false, persisted: false, reason: "invalid_payload" },
+      { status: 400 }
+    );
+  }
+}
+
+export async function PATCH(request: Request) {
+  const caller = await getServerCaller();
+  if (!caller.authenticated) {
+    return NextResponse.json(
+      { ok: false, persisted: false, error: "unauthorized" },
+      { status: 401 }
+    );
+  }
+
+  try {
+    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+    const ledgerId = typeof body?.ledgerId === "string" ? body.ledgerId.trim() : "";
+    const action = typeof body?.action === "string" ? body.action.trim() : "";
+
+    if (!ledgerId || !action) {
+      return NextResponse.json(
+        { ok: false, persisted: false, error: "missing_params", messageAr: "بيانات التحديث غير مكتملة." },
+        { status: 400 }
+      );
+    }
+
+    const admin = getSupabaseAdminClient();
+    const fetched = await fetchLedgerRowById(ledgerId, admin);
+    if (!fetched.ok) {
+      return NextResponse.json(
+        { ok: false, persisted: false, error: fetched.errorCode || "db_error" },
+        { status: 503 }
+      );
+    }
+    if (!fetched.row) {
+      return NextResponse.json(
+        { ok: false, persisted: false, error: "not_found", messageAr: "الدفتر غير موجود." },
+        { status: 404 }
+      );
+    }
+
+    const storedPin = extractStoredPinFromRow(fetched.row) || "0000";
+    const existingLedger = rowToSessionLedger(fetched.row, true);
+    if (!existingLedger) {
+      return NextResponse.json(
+        { ok: false, persisted: false, error: "invalid_ledger" },
+        { status: 400 }
+      );
+    }
+
+    const canManageFacility = existingLedger.facilityId
+      ? await hasFacilityStaffAccess(existingLedger.facilityId, caller)
+      : false;
+    const canManageCoach = Boolean(
+      caller.role === "coach" && caller.linkedCoachId && caller.linkedCoachId === existingLedger.coachId
+    );
+    if (!caller.isAdmin && !canManageFacility && !canManageCoach) {
+      return NextResponse.json(
+        { ok: false, persisted: false, error: "forbidden", messageAr: "غير مصرح بتعديل هذا الدفتر." },
+        { status: 403 }
+      );
+    }
+
+    const authorAr = caller.memberCode ? `${caller.memberCode}` : caller.email || "المسؤول";
+    const nowIso = new Date().toISOString();
+    let updatedLedger: SessionLedger = { ...existingLedger, pinCode: storedPin };
+
+    if (action === "toggle_freeze") {
+      const nextFrozen = Boolean(body?.isFrozen);
+      const rawNote = typeof body?.frozenNoteAr === "string" ? body.frozenNoteAr.trim().slice(0, 240) : "";
+      updatedLedger = {
+        ...updatedLedger,
+        isFrozen: nextFrozen,
+        frozenNoteAr: nextFrozen ? rawNote || "تم تجميد الاشتراك مؤقتاً" : undefined,
+      };
+    } else if (action === "compensate_session") {
+      if (updatedLedger.completedSessions <= 0) {
+        return NextResponse.json(
+          {
+            ok: false,
+            persisted: false,
+            error: "no_completed_sessions",
+            messageAr: "رصيد السباح مكتمل بالفعل (0 حصص مخصومة) ولا توجد حصة مخصومة لتعويضها.",
+          },
+          { status: 400 }
+        );
+      }
+      const nextCompleted = Math.max(0, updatedLedger.completedSessions - 1);
+      const nextCompensated = Math.max(0, Number(updatedLedger.compensatedSessions || 0)) + 1;
+      const remaining = Math.max(0, updatedLedger.totalSessions - nextCompleted);
+      const nextStatus: SessionLedger["status"] =
+        nextCompleted >= updatedLedger.totalSessions
+          ? "completed"
+          : remaining <= 2
+            ? "renewal_due"
+            : "active";
+      const prevNotes = Array.isArray(updatedLedger.providerNotesAr)
+        ? updatedLedger.providerNotesAr
+        : [];
+      const compNote = {
+        id: `note-${Date.now()}`,
+        textAr: "تعويض حصة (+1) وإعادة قيدها في رصيد السباح",
+        authorAr,
+        createdAtIso: nowIso,
+      };
+      updatedLedger = {
+        ...updatedLedger,
+        completedSessions: nextCompleted,
+        compensatedSessions: nextCompensated,
+        status: nextStatus,
+        isCodeExpired: nextCompleted >= updatedLedger.totalSessions || nextStatus === "completed",
+        providerNotesAr: [compNote, ...prevNotes].slice(0, 50),
+      };
+    } else if (action === "add_note") {
+      const textAr = typeof body?.textAr === "string" ? body.textAr.trim().slice(0, 500) : "";
+      if (!textAr) {
+        return NextResponse.json(
+          { ok: false, persisted: false, error: "empty_note", messageAr: "يرجى كتابة نص الملاحظة." },
+          { status: 400 }
+        );
+      }
+      const prevNotes = Array.isArray(updatedLedger.providerNotesAr)
+        ? updatedLedger.providerNotesAr
+        : [];
+      updatedLedger = {
+        ...updatedLedger,
+        providerNotesAr: [
+          { id: `note-${Date.now()}`, textAr, authorAr, createdAtIso: nowIso },
+          ...prevNotes,
+        ].slice(0, 50),
+      };
+    } else {
+      return NextResponse.json(
+        { ok: false, persisted: false, error: "unsupported_action", messageAr: "إجراء غير مدعوم." },
+        { status: 400 }
+      );
+    }
+
+    const record = {
+      id: updatedLedger.id,
+      ledger_code: updatedLedger.ledgerCode,
+      member_code: updatedLedger.memberCode || null,
+      athlete_id: updatedLedger.athleteId,
+      athlete_name_ar: updatedLedger.athleteNameAr,
+      coach_id: updatedLedger.coachId,
+      facility_id: updatedLedger.facilityId,
+      pin_code: storedPin,
+      total_sessions: updatedLedger.totalSessions,
+      completed_sessions: updatedLedger.completedSessions,
+      status: updatedLedger.status,
+      payload: updatedLedger,
+      updated_at: nowIso,
+    };
+
+    const upsertRes = await persistLedgerUpsert(record, admin);
+    if (!upsertRes.ok) {
+      return NextResponse.json(
+        { ok: false, persisted: false, reason: upsertRes.reason || "db_error" },
+        { status: 503 }
+      );
+    }
+
+    return NextResponse.json({
+      ok: true,
+      persisted: true,
+      ledger: maskLedgerForCaller(updatedLedger, caller),
+    });
+  } catch {
+    return NextResponse.json(
+      { ok: false, persisted: false, error: "invalid_payload" },
       { status: 400 }
     );
   }

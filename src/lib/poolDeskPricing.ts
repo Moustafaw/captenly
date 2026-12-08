@@ -33,6 +33,8 @@ export function getFacilityPoolDeskConfig(facility?: Partial<Facility> | null): 
         : DEFAULT_OPEN_DISCOUNT_REASONS,
     promoCodes: Array.isArray(cfg?.promoCodes) ? cfg.promoCodes : [],
     linkedEntities: Array.isArray(cfg?.linkedEntities) ? cfg.linkedEntities : [],
+    ...(Array.isArray(cfg?.trainingGroups) ? { trainingGroups: cfg.trainingGroups } : {}),
+    ...(Array.isArray(cfg?.planRequests) ? { planRequests: cfg.planRequests } : {}),
     lastUpdatedIso: cfg?.lastUpdatedIso,
     lastShiftPreppedAtIso: cfg?.lastShiftPreppedAtIso,
   };

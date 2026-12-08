@@ -686,6 +686,7 @@ export async function POST(request: Request) {
                     existing.poolDeskConfig?.linkedEntities ||
                     facility.poolDeskConfig.linkedEntities ||
                     [],
+                  planRequests: existing.poolDeskConfig?.planRequests || [],
                 }
               : existing.poolDeskConfig,
             instapayHandle: facility.instapayHandle ?? existing.instapayHandle ?? "",
@@ -701,6 +702,12 @@ export async function POST(request: Request) {
             supplyStatus: fallbackStatus,
             subscriptionTier: existing?.subscriptionTier || "free_founding",
             isSponsored: Boolean(existing?.isSponsored),
+            poolDeskConfig: facility.poolDeskConfig
+              ? {
+                  ...facility.poolDeskConfig,
+                  planRequests: existing?.poolDeskConfig?.planRequests || [],
+                }
+              : existing?.poolDeskConfig,
             staffMembers:
               authz.facilityAccessRole === "general_staff" && existing?.staffMembers
                 ? existing.staffMembers

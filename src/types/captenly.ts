@@ -188,6 +188,35 @@ export interface FacilityLinkedEntity {
   createdAtIso: string;
 }
 
+export interface FacilityTrainingGroup {
+  id: string;
+  nameAr: string;
+  trackType: "school" | "buds" | "prep" | "team" | "ladies";
+  coachNameAr?: string;
+  daysAr: string;
+  timeSlotAr: string;
+  maxCapacity: number;
+  notesAr?: string;
+  isActive: boolean;
+  createdAtIso: string;
+}
+
+export interface FacilityPlanRequest {
+  id: string;
+  facilityId: string;
+  facilityNameAr: string;
+  requestedTier: "free_founding" | "facility_pro" | "prepaid_leads";
+  amountEgp: number;
+  paymentMethod: "instapay" | "vodafone_cash" | "bank_transfer";
+  referenceNumber: string;
+  noteAr?: string;
+  status: "pending_review" | "approved" | "rejected";
+  requestedByMemberCode: string;
+  createdAtIso: string;
+  reviewedAtIso?: string;
+  reviewNoteAr?: string;
+}
+
 export interface FacilityPoolDeskConfig {
   /** Flexible water fee per session in EGP set freely by the facility (0 if unspecified) */
   waterFeePerSessionEgp: number;
@@ -195,6 +224,8 @@ export interface FacilityPoolDeskConfig {
   openDiscountReasonsAr?: string[];
   promoCodes: FacilityPromoCode[];
   linkedEntities: FacilityLinkedEntity[];
+  trainingGroups?: FacilityTrainingGroup[];
+  planRequests?: FacilityPlanRequest[];
   lastUpdatedIso?: string;
   lastShiftPreppedAtIso?: string;
 }
@@ -397,6 +428,15 @@ export interface SessionLedger {
   pinCode: string;
   status: "active" | "renewal_due" | "completed";
   isCodeExpired?: boolean;
+  isFrozen?: boolean;
+  frozenNoteAr?: string;
+  compensatedSessions?: number;
+  providerNotesAr?: Array<{
+    id: string;
+    textAr: string;
+    authorAr: string;
+    createdAtIso: string;
+  }>;
   startedDateAr: string;
   checkins: SessionCheckin[];
   receipts: InstaPayReceipt[];
