@@ -14,6 +14,10 @@ import { FacilityOpsAuditTab } from "@/components/facility-desk/FacilityOpsAudit
 import { FacilitySubscribersTab } from "@/components/facility-desk/FacilitySubscribersTab";
 import { FacilitySettingsDeskTab } from "@/components/facility-desk/FacilitySettingsDeskTab";
 import { FacilityJoinRequestsTab } from "@/components/facility-desk/FacilityJoinRequestsTab";
+import { FacilityGroupsTab } from "@/components/facility-desk/FacilityGroupsTab";
+import { FacilityReportsTab } from "@/components/facility-desk/FacilityReportsTab";
+import { FacilityPlanTab } from "@/components/facility-desk/FacilityPlanTab";
+import { FacilityComplaintsTab } from "@/components/facility-desk/FacilityComplaintsTab";
 import {
   ScreenEmptyState,
   ScreenLoadingSkeleton,
@@ -23,13 +27,15 @@ import type { FacilityStaffRole } from "@/types/captenly";
 type FacilitySectionTab =
   | "ops"
   | "subscribers"
+  | "groups"
   | "join_requests"
   | "desk_settings"
   | "schedules"
   | "coaches"
   | "articles"
   | "reports"
-  | "complaints";
+  | "complaints"
+  | "plan";
 
 const TRACK_LABELS: Record<"school" | "buds" | "prep" | "team" | "ladies", string> = {
   school: "مدارس السباحة",
@@ -124,6 +130,7 @@ export default function FacilityDashboardPage() {
     const all: { id: FacilitySectionTab; labelAr: string; icon: string }[] = [
       { id: "ops", labelAr: "عمليات اليوم والرقابة", icon: "fact_check" },
       { id: "subscribers", labelAr: "المشتركون والمية", icon: "groups" },
+      { id: "groups", labelAr: "المجموعات والحارات", icon: "lan" },
       { id: "join_requests", labelAr: "طلبات الانضمام", icon: "inbox" },
       { id: "desk_settings", labelAr: "التسعير والأكاديميات والصلاحيات", icon: "tune" },
       { id: "schedules", labelAr: "بطاقات المواعيد والأسعار", icon: "schedule" },
@@ -131,15 +138,24 @@ export default function FacilityDashboardPage() {
       { id: "articles", labelAr: "مقالات ومنشورات المنشأة", icon: "article" },
       { id: "reports", labelAr: "التقارير المالية", icon: "bar_chart" },
       { id: "complaints", labelAr: "الشكاوى والبلاغات", icon: "warning" },
+      { id: "plan", labelAr: "باقة المنشأة والترقية", icon: "workspace_premium" },
     ];
     if (isStaffMode && staffRole === "subscriptions_manager") {
       return all.filter(
-        (t) => t.id === "ops" || t.id === "subscribers" || t.id === "join_requests"
+        (t) =>
+          t.id === "ops" ||
+          t.id === "subscribers" ||
+          t.id === "groups" ||
+          t.id === "join_requests"
       );
     }
     if (isStaffMode && staffRole === "accounts_manager") {
       return all.filter(
-        (t) => t.id === "desk_settings" || t.id === "schedules" || t.id === "subscribers"
+        (t) =>
+          t.id === "desk_settings" ||
+          t.id === "schedules" ||
+          t.id === "subscribers" ||
+          t.id === "plan"
       );
     }
     return all;
@@ -158,13 +174,15 @@ export default function FacilityDashboardPage() {
     } else if (
       qTab === "ops" ||
       qTab === "subscribers" ||
+      qTab === "groups" ||
       qTab === "join_requests" ||
       qTab === "desk_settings" ||
       qTab === "schedules" ||
       qTab === "coaches" ||
       qTab === "articles" ||
       qTab === "reports" ||
-      qTab === "complaints"
+      qTab === "complaints" ||
+      qTab === "plan"
     ) {
       setActiveTab(qTab);
     }
@@ -1164,34 +1182,33 @@ export default function FacilityDashboardPage() {
           </section>
         )}
 
-        {/* F09 Reserved Navigation Tab — Financial Reports (Upcoming Roadmap Phase) */}
-        {activeTab === "reports" && (
-          <section className="bg-surface-card rounded-3xl p-6 shadow-sm border border-outline-variant">
-            <ScreenEmptyState
-              icon="bar_chart"
-              titleAr="التقارير المالية الدورية (مرحلة قادمة)"
-              descriptionAr="يُعرض حالياً ملخص حساب المية الفعلي في غرفة عمليات اليوم وقسم المشتركين، بينما ستُفعّل تقارير التصدير الشهرية المفصلة ضمن مرحلة التوسع القادمة في خارطة الطريق."
-              actionLabelAr="عرض غرفة عمليات اليوم"
-              onAction={() => setActiveTab("ops")}
-              secondaryLabelAr="فتح سجل المشتركين"
-              onSecondaryAction={() => setActiveTab("subscribers")}
-            />
-          </section>
+        {/* F04: مجموعات وحارات التدريب */}
+        {activeTab === "groups" && (
+          <FacilityGroupsTab
+            facility={facility}
+            ledgers={facilityLedgers}
+            onSavePoolDeskConfig={(patch) => updateFacilityPoolDeskConfig(facility.id, patch)}
+            onFeedback={setFeedback}
+          />
         )}
 
-        {/* F12 Reserved Navigation Tab — Complaints & Moderation (Upcoming Roadmap Phase) */}
+        {/* F09: التقارير المالية وتصدير CSV */}
+        {activeTab === "reports" && (
+          <FacilityReportsTab facility={facility} ledgers={facilityLedgers} />
+        )}
+
+        {/* F12: الشكاوى والبلاغات */}
         {activeTab === "complaints" && (
-          <section className="bg-surface-card rounded-3xl p-6 shadow-sm border border-outline-variant">
-            <ScreenEmptyState
-              icon="warning"
-              titleAr="إدارة الشكاوى والبلاغات (مرحلة قادمة)"
-              descriptionAr="قسم استقبال ومتابعة شكاوى أولياء الأمور والسباحين مخصّص ومجوز في التحديث القادم من المنصة، ويمكنك حالياً التواصل المباشر عبر الدعم الفني."
-              actionLabelAr="الانتقال لمركز الدعم"
-              actionHref="/support"
-              secondaryLabelAr="العودة لغرفة العمليات"
-              onSecondaryAction={() => setActiveTab("ops")}
-            />
-          </section>
+          <FacilityComplaintsTab
+            facilityId={facility.id}
+            facilityNameAr={facility.nameAr}
+            onFeedback={setFeedback}
+          />
+        )}
+
+        {/* F11: باقة المنشأة وطلبات الترقية اليدوية */}
+        {activeTab === "plan" && (
+          <FacilityPlanTab facility={facility} onFeedback={setFeedback} />
         )}
           </div>
         </div>
