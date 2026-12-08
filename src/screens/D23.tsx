@@ -250,41 +250,41 @@ function Desktop23Inner() {
   }
 
   return (
-    <div className="screen-root bg-[#F7F9FA] font-body-default text-body-default text-[#0F172A] antialiased min-h-screen pt-6 pb-16">
+    <div className="screen-root bg-canvas-alabaster font-body-default text-body-default text-dark-slate antialiased min-h-screen pt-6 pb-16">
       <div className="max-w-[1280px] mx-auto px-margin lg:px-margin-desktop flex flex-col gap-space-md">
-        {/* Top Search & Controls — Option B Luxury Bright Card */}
-        <section className="bg-white rounded-[24px] p-6 shadow-[0_8px_28px_rgba(15,23,42,0.04)] border border-[#0F172A]/6 flex flex-col gap-4">
+        {/* Top Search & Controls — P02 Inline Smart Filters Panel */}
+        <section className="bg-surface-card rounded-[24px] p-6 shadow-sm border border-border-hairline flex flex-col gap-4">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2.5 flex-wrap">
-                <h1 className="font-section-title text-[24px] text-[#0F172A]">
+                <h1 className="font-section-title text-[24px] text-dark-slate">
                   استكشف المسابح وأكاديميات السباحة
                 </h1>
-                <span className="px-3 py-0.5 rounded-full bg-[#EAF4F8] text-[#1D6E7D] text-xs font-extrabold">
+                <span className="px-3 py-0.5 rounded-full bg-lime-tint text-primary text-xs font-extrabold">
                   {filtered.length} منشأة
                 </span>
               </div>
-              <p className="font-body-compact text-[#64748B] mt-0.5">
+              <p className="font-body-compact text-outline mt-0.5">
                 ابحث في مسابح وأكاديميات كابتنلي المسجلة بالإضافة إلى دليل الأماكن من خرائط Google
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center bg-[#F7F9FA] rounded-full px-4 py-2 border border-[#0F172A]/10 focus-within:border-[#1D6E7D] focus-within:bg-white transition-colors">
-                <Icon name="search" className="text-[#64748B] ml-2 text-[17px]" />
+              <div className="flex items-center bg-canvas-alabaster rounded-full px-4 py-2 border border-outline-variant focus-within:border-primary focus-within:bg-surface-card transition-colors">
+                <Icon name="search" className="text-outline ml-2 text-[17px]" />
                 <input
                   aria-label="ابحث بالاسم أو المنطقة"
                   value={smartFilters.searchQuery}
                   onChange={(e) => updateSmartFilters({ searchQuery: e.target.value })}
                   placeholder="ابحث بالاسم أو المنطقة..."
-                  className="bg-transparent outline-none text-sm w-48 text-[#0F172A] placeholder:text-[#475569]"
+                  className="bg-transparent outline-none text-sm w-48 text-dark-slate placeholder:text-on-surface-variant"
                 />
               </div>
 
               <button
                 type="button"
                 onClick={() => setFilterModalOpen(true)}
-                className="px-4 py-2 rounded-full bg-[#EAF4F8] hover:bg-[#1D6E7D] text-[#1D6E7D] hover:text-white font-badge-label text-xs font-bold flex items-center gap-1.5 border border-[#1D6E7D]/15 transition-colors"
+                className="px-4 py-2 rounded-full bg-lime-tint hover:bg-primary text-primary hover:text-on-primary font-badge-label text-xs font-bold flex items-center gap-1.5 border border-primary/15 transition-colors"
               >
                 <Icon name="tune" className="text-[16px]" />
                 <span>الفلاتر الذكية</span>
@@ -298,7 +298,7 @@ function Desktop23Inner() {
                     sortBy: e.target.value as "rating" | "price_asc" | "nearest",
                   })
                 }
-                className="rounded-full bg-[#F7F9FA] px-4 py-2 text-xs font-bold text-[#0F172A] outline-none border border-[#0F172A]/10 focus:border-[#1D6E7D]"
+                className="rounded-full bg-canvas-alabaster px-4 py-2 text-xs font-bold text-dark-slate outline-none border border-outline-variant focus:border-primary"
               >
                 <option value="nearest">الأقرب لموقعك</option>
                 <option value="rating">الأعلى تقييماً</option>
@@ -308,7 +308,7 @@ function Desktop23Inner() {
               {compareFacilityIds.length > 0 && (
                 <Link
                   href="/compare"
-                  className="px-4 py-2 rounded-full bg-[#1D6E7D] hover:bg-[#155460] text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors"
+                  className="px-4 py-2 rounded-full bg-primary hover:bg-tertiary text-on-primary text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors"
                 >
                   <Icon name="compare_arrows" className="text-[15px]" />
                   <span>جدول المقارنة ({compareFacilityIds.length} من 4)</span>
@@ -318,14 +318,14 @@ function Desktop23Inner() {
           </div>
 
           {/* Removable Chips + Price Slider */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#0F172A]/6 pt-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-hairline pt-3.5">
             <div className="flex flex-wrap items-center gap-2">
               {activeFilterChips.map((chip) => (
                 <button
                   key={chip.label}
                   type="button"
                   onClick={chip.clear}
-                  className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#EAF4F8] text-[#1D6E7D] text-xs font-bold border border-[#1D6E7D]/15 hover:bg-[#1D6E7D] hover:text-white transition-colors"
+                  className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-lime-tint text-primary text-xs font-bold border border-primary/15 hover:bg-primary hover:text-on-primary transition-colors"
                 >
                   <span>{chip.label}</span>
                   <Icon name="close" className="text-[13px]" />
@@ -335,14 +335,14 @@ function Desktop23Inner() {
                 <button
                   type="button"
                   onClick={resetSmartFilters}
-                  className="text-xs font-bold text-[#64748B] hover:text-[#1D6E7D] underline"
+                  className="text-xs font-bold text-outline hover:text-primary underline"
                 >
                   مسح الكل
                 </button>
               )}
             </div>
 
-            <div className="flex items-center gap-3 text-xs text-[#475569]">
+            <div className="flex items-center gap-3 text-xs text-on-surface-variant">
               <label htmlFor="explore-max-price">الحد الأقصى للسعر الشهري:</label>
               <input
                 id="explore-max-price"
@@ -353,9 +353,9 @@ function Desktop23Inner() {
                 step={50}
                 value={smartFilters.maxPriceEgp}
                 onChange={(e) => updateSmartFilters({ maxPriceEgp: Number(e.target.value) })}
-                className="accent-[#1D6E7D] cursor-pointer"
+                className="accent-primary cursor-pointer"
               />
-              <span className="font-extrabold text-[#1D6E7D]">{smartFilters.maxPriceEgp} ج.م</span>
+              <span className="font-extrabold text-primary">{smartFilters.maxPriceEgp} ج.م</span>
             </div>
           </div>
         </section>
@@ -393,8 +393,8 @@ function Desktop23Inner() {
           />
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-start">
-            {/* Cards Column */}
-            <div className="lg:col-span-8 flex flex-col gap-6">
+            {/* Cards Column (7 cols per P02-desktop) */}
+            <div className="lg:col-span-7 flex flex-col gap-6">
               {partitioned.featured.length > 0 && (
                 <div className="flex flex-col gap-3">
                   <div className="flex items-center gap-2">
@@ -479,27 +479,29 @@ function Desktop23Inner() {
               )}
             </div>
 
-            {/* Interactive Sticky Map Column */}
-            <aside className="lg:col-span-4 lg:sticky lg:top-[124px] flex flex-col gap-4">
-              <div className="bg-white rounded-[24px] p-5 shadow-[0_8px_28px_rgba(15,23,42,0.04)] border border-[#0F172A]/6 flex flex-col gap-4">
-                <div className="flex items-center justify-between">
-                  <h2 className="font-card-title text-[#0F172A]">خريطة التوزيع الميداني</h2>
-                  <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#EAF4F8] text-[#1D6E7D]">
+            {/* Interactive Sticky Map Column (5 cols, sticky h-[540px] card per P02-desktop) */}
+            <aside className="lg:col-span-5 lg:sticky lg:top-[116px] flex flex-col gap-4">
+              <div className="bg-surface-card rounded-[24px] p-5 shadow-sm border border-border-hairline flex flex-col gap-4 h-[540px]">
+                <div className="flex items-center justify-between shrink-0">
+                  <h2 className="font-card-title text-dark-slate">خريطة التوزيع الميداني</h2>
+                  <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-lime-tint text-primary">
                     {filtered.length} مواقع
                   </span>
                 </div>
 
                 {/* Live Google Map + Interactive Facility Switcher */}
-                <CaptenlyGoogleMap
-                  facilities={filtered}
-                  selectedFacilityId={activeMapFacility?.id}
-                  onSelectFacility={setSelectedMapFacId}
-                  userCoordinates={{ lat: userLocation.lat, lng: userLocation.lng }}
-                  heightClass="h-64"
-                />
+                <div className="flex-1 min-h-[260px]">
+                  <CaptenlyGoogleMap
+                    facilities={filtered}
+                    selectedFacilityId={activeMapFacility?.id}
+                    onSelectFacility={setSelectedMapFacId}
+                    userCoordinates={{ lat: userLocation.lat, lng: userLocation.lng }}
+                    heightClass="h-full min-h-[280px]"
+                  />
+                </div>
 
                 {activeMapFacility && (
-                  <div className="rounded-2xl bg-[#F7F9FA] border border-[#0F172A]/6 p-4 flex flex-col gap-3">
+                  <div className="rounded-2xl bg-canvas-alabaster border border-border-hairline p-4 flex flex-col gap-3 shrink-0">
                     <div className="flex items-center gap-3">
                       <FacilityImageOrFallback
                         facility={activeMapFacility}
@@ -508,16 +510,16 @@ function Desktop23Inner() {
                         imgClassName="w-16 h-16 rounded-xl object-cover"
                       />
                       <div className="min-w-0">
-                        <div className="text-[11px] font-bold text-[#1D6E7D]">
+                        <div className="text-[11px] font-bold text-primary">
                           {cleanPublicAddressAr(activeMapFacility.city)}
                           {cleanPublicAddressAr(activeMapFacility.district)
                             ? ` • ${cleanPublicAddressAr(activeMapFacility.district)}`
                             : ""}
                         </div>
-                        <h3 className="font-card-title-sm text-[#0F172A] truncate">
+                        <h3 className="font-card-title-sm text-dark-slate truncate">
                           {activeMapFacility.nameAr}
                         </h3>
-                        <span className="text-[11px] font-bold text-[#1D6E7D]">
+                        <span className="text-[11px] font-bold text-primary">
                           {activeMapFacility.supplyStatus === "seeded_unclaimed"
                             ? "بانتظار تفعيل الإدارة المباشر"
                             : "موثقة رسمياً ✓"}
@@ -527,7 +529,7 @@ function Desktop23Inner() {
                     <div className="flex items-center gap-2 pt-1">
                       <Link
                         href={`/academy/${activeMapFacility.slug}`}
-                        className="flex-1 py-2.5 rounded-full bg-[#1D6E7D] hover:bg-[#155460] text-white text-xs font-extrabold text-center transition-colors shadow-xs"
+                        className="flex-1 py-2.5 rounded-full bg-primary hover:bg-tertiary text-on-primary text-xs font-extrabold text-center transition-colors shadow-xs"
                       >
                         فتح صفحة المنشأة ←
                       </Link>

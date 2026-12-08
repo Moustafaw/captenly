@@ -217,21 +217,21 @@ function Phone6Inner() {
   const activeMapFac = filtered.find((f) => f.id === selectedMapId) || filtered[0];
 
   return (
-    <div className="screen-root bg-[#F7F9FA] font-body-default text-[#0F172A] min-h-screen px-margin pt-4 pb-24 flex flex-col gap-4">
+    <div className="screen-root bg-canvas-alabaster font-body-default text-dark-slate min-h-screen px-margin pt-4 pb-24 flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h1 className="font-section-title-mobile text-[#0F172A]">
+          <h1 className="font-section-title-mobile text-dark-slate">
             {isPoolsRoute ? "المسابح ومدارس السباحة" : "استكشف المسابح والأكاديميات"} ({filtered.length})
           </h1>
-          <p className="text-[11px] text-[#64748B]">مقارنة شفافة للمسابح والمدربين المعتمدين</p>
+          <p className="text-[11px] text-outline">مقارنة شفافة للمسابح والمدربين المعتمدين</p>
         </div>
 
-        <div className="flex items-center bg-white p-1 rounded-full shadow-xs border border-[#0F172A]/8 shrink-0">
+        <div className="flex items-center bg-surface-card p-1 rounded-full shadow-xs border border-border-hairline shrink-0">
           <button
             type="button"
             onClick={() => setViewMode("list")}
             className={`px-3 py-1.5 rounded-full text-[11px] font-bold transition-colors ${
-              viewMode === "list" ? "bg-[#1D6E7D] text-white" : "text-[#64748B]"
+              viewMode === "list" ? "bg-primary text-on-primary" : "text-outline"
             }`}
           >
             القائمة
@@ -240,7 +240,7 @@ function Phone6Inner() {
             type="button"
             onClick={() => setViewMode("map")}
             className={`px-3 py-1.5 rounded-full text-[11px] font-bold transition-colors ${
-              viewMode === "map" ? "bg-[#1D6E7D] text-white" : "text-[#64748B]"
+              viewMode === "map" ? "bg-primary text-on-primary" : "text-outline"
             }`}
           >
             الخريطة
@@ -250,20 +250,20 @@ function Phone6Inner() {
 
       {/* Search + Smart Filters */}
       <div className="flex items-center gap-2">
-        <div className="flex-1 flex items-center bg-white rounded-full px-3.5 py-2 shadow-xs border border-[#0F172A]/8 focus-within:border-[#1D6E7D]">
-          <Icon name="search" className="text-[#64748B] ml-1.5 text-[16px]" />
+        <div className="flex-1 flex items-center bg-surface-card rounded-full px-3.5 py-2 shadow-xs border border-border-hairline focus-within:border-primary">
+          <Icon name="search" className="text-outline ml-1.5 text-[16px]" />
           <input
             aria-label="ابحث بالاسم أو المنطقة"
             value={smartFilters.searchQuery}
             onChange={(e) => updateSmartFilters({ searchQuery: e.target.value })}
             placeholder="ابحث بالاسم أو المنطقة..."
-            className="w-full bg-transparent outline-none text-xs text-[#0F172A] placeholder:text-[#475569]"
+            className="w-full bg-transparent outline-none text-xs text-dark-slate placeholder:text-on-surface-variant"
           />
         </div>
         <button
           type="button"
           onClick={() => setFilterModalOpen(true)}
-          className="px-3.5 py-2 rounded-full bg-[#1D6E7D] text-white text-xs font-bold flex items-center gap-1 shrink-0 shadow-xs"
+          className="px-3.5 py-2 rounded-full bg-primary hover:bg-tertiary text-on-primary text-xs font-bold flex items-center gap-1 shrink-0 shadow-xs transition-colors"
         >
           <Icon name="tune" className="text-[15px]" />
           <span>فلاتر</span>
@@ -274,7 +274,7 @@ function Phone6Inner() {
         <div className="flex items-center justify-end pb-1">
           <Link
             href="/compare"
-            className="shrink-0 px-3.5 py-1.5 rounded-full bg-[#EAF4F8] border border-[#1D6E7D]/15 text-[#1D6E7D] text-[11px] font-extrabold inline-flex items-center gap-1"
+            className="shrink-0 px-3.5 py-1.5 rounded-full bg-lime-tint border border-primary/15 text-primary text-[11px] font-extrabold inline-flex items-center gap-1"
           >
             <Icon name="compare_arrows" className="text-[14px]" />
             <span>قارن ({compareFacilityIds.length} من 4)</span>
@@ -323,7 +323,7 @@ function Phone6Inner() {
           </div>
 
           {activeMapFac && (
-            <div className="bg-white rounded-[20px] p-4 shadow-[0_6px_24px_rgba(15,23,42,0.05)] border border-[#0F172A]/8 flex flex-col gap-3">
+            <div className="bg-surface-card rounded-[20px] p-4 shadow-sm border border-border-hairline flex flex-col gap-3">
               <div className="flex items-center gap-3">
                 <FacilityImageOrFallback
                   facility={activeMapFac}
@@ -332,18 +332,18 @@ function Phone6Inner() {
                   imgClassName="w-16 h-16 rounded-xl object-cover"
                 />
                 <div className="min-w-0">
-                  <div className="text-[11px] font-bold text-[#1D6E7D]">
+                  <div className="text-[11px] font-bold text-primary">
                     {cleanPublicAddressAr(activeMapFac.city)}
                     {cleanPublicAddressAr(activeMapFac.district)
                       ? ` • ${cleanPublicAddressAr(activeMapFac.district)}`
                       : ""}
                   </div>
-                  <div className="font-card-title-sm text-[#0F172A] truncate">{activeMapFac.nameAr}</div>
+                  <div className="font-card-title-sm text-dark-slate truncate">{activeMapFac.nameAr}</div>
                 </div>
               </div>
               <Link
                 href={`/academy/${activeMapFac.slug}`}
-                className="w-full py-2.5 rounded-full bg-[#1D6E7D] hover:bg-[#155460] text-white text-xs font-extrabold text-center shadow-xs transition-colors"
+                className="w-full py-2.5 rounded-full bg-primary hover:bg-tertiary text-on-primary text-xs font-extrabold text-center shadow-xs transition-colors"
               >
                 فتح تفاصيل المنشأة ←
               </Link>
@@ -358,11 +358,12 @@ function Phone6Inner() {
                 <Icon name="verified" className="text-[15px] text-deep-olive" />
                 <h2 className="text-xs font-bold text-dark-slate">ترشيحات كابتنلي المختارة</h2>
               </div>
-              <div className="flex flex-col gap-3">
+              <div className="grid grid-cols-2 gap-2 items-stretch">
                 {partitioned.featured.map((fac) => (
                   <FacilityCard
                     key={fac.id}
                     facility={fac}
+                    layout="compact-grid"
                     onSelectCompareFeedback={(msg) => {
                       setToast(msg);
                       setTimeout(() => setToast(null), 2800);
@@ -381,11 +382,12 @@ function Phone6Inner() {
                   الحسابات المسجلة على كابتنلي ({partitioned.registered.length})
                 </h2>
               </div>
-              <div className="flex flex-col gap-4">
+              <div className="grid grid-cols-2 gap-2 items-stretch">
                 {partitioned.registered.map((fac) => (
                   <FacilityCard
                     key={fac.id}
                     facility={fac}
+                    layout="compact-grid"
                     onSelectCompareFeedback={(msg) => {
                       setToast(msg);
                       setTimeout(() => setToast(null), 2800);
@@ -404,9 +406,9 @@ function Phone6Inner() {
                   الكباتن والمدربون المطابقون ({matchingCoaches.length})
                 </h2>
               </div>
-              <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-2.5">
                 {matchingCoaches.map((coach) => (
-                  <VerifiedCoachCard key={coach.id} coach={coach} />
+                  <VerifiedCoachCard key={coach.id} coach={coach} layout="compact-row" />
                 ))}
               </div>
             </div>
@@ -420,11 +422,12 @@ function Phone6Inner() {
                   دليل الأماكن من خرائط Google — بدون أزرار تواصل ({partitioned.unclaimedDirectory.length})
                 </h2>
               </div>
-              <div className="flex flex-col gap-4">
+              <div className="flex flex-col gap-2.5">
                 {partitioned.unclaimedDirectory.map((fac) => (
                   <FacilityCard
                     key={fac.id}
                     facility={fac}
+                    layout="compact-row"
                     onSelectCompareFeedback={(msg) => {
                       setToast(msg);
                       setTimeout(() => setToast(null), 2800);
