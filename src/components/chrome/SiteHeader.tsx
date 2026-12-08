@@ -11,9 +11,9 @@ import { GoogleMark } from "@/components/auth/GoogleSignInButton";
 import { CaptenlyImage } from "@/components/CaptenlyImage";
 
 const ACTIVE_TAB =
-  "relative z-10 px-2.5 xl:px-3 py-1.5 rounded-full text-[#1D6E7D] font-extrabold text-[12px] xl:text-[12.5px] whitespace-nowrap transition-colors duration-300";
+  "relative z-10 px-2.5 xl:px-3 py-1.5 rounded-full text-primary font-extrabold text-[12px] xl:text-[12.5px] whitespace-nowrap transition-colors duration-300";
 const IDLE_TAB =
-  "relative z-10 px-2.5 xl:px-3 py-1.5 rounded-full text-[#475569] hover:text-[#1D6E7D] font-bold text-[12px] xl:text-[12.5px] whitespace-nowrap transition-colors duration-300";
+  "relative z-10 px-2.5 xl:px-3 py-1.5 rounded-full text-on-surface-variant hover:text-primary font-bold text-[12px] xl:text-[12.5px] whitespace-nowrap transition-colors duration-300";
 
 export function SiteHeader() {
   const pathname = usePathname() || "/";
@@ -193,7 +193,21 @@ export function SiteHeader() {
   };
 
   return (
-    <header className="hidden lg:block sticky top-0 w-full z-50 bg-white/95 backdrop-blur-md shadow-[0_2px_12px_rgba(15,23,42,0.06)]">
+    <header className="hidden lg:block sticky top-0 w-full z-50 bg-surface-card/95 backdrop-blur-md border-b border-border-hairline shadow-sm">
+      {effectiveOffline && (
+        <div className="bg-amber-50 text-status-warning border-b border-border-hairline px-margin lg:px-margin-desktop py-1.5">
+          <div className="max-w-[1280px] mx-auto flex items-center justify-between gap-4 text-xs font-bold">
+            <div className="flex items-center gap-2">
+              <Icon name="wifi_off" className="text-[16px]" />
+              <span>أنت الآن في وضع عدم الاتصال — دفاتر الـ QR محفوظة محلياً وستتزامن فور عودة الإنترنت.</span>
+            </div>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-surface-card text-on-surface border border-border-hairline text-[11px]">
+              <span className="w-2 h-2 rounded-full bg-status-warning" />
+              <span>غير متصل</span>
+            </span>
+          </div>
+        </div>
+      )}
       {/* Row 1: Brand + Location + Spacious Search + User Controls */}
       <div className="h-[64px] max-w-[1280px] mx-auto px-margin lg:px-margin-desktop flex items-center justify-between gap-4">
         <Link href="/" className="relative z-10 flex items-center gap-2.5 shrink-0 cursor-pointer">
@@ -211,34 +225,34 @@ export function SiteHeader() {
           <button
             type="button"
             onClick={() => setLocationModalOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-2 bg-[#F7F9FA] hover:bg-[#EAF4F8] rounded-full text-[#475569] hover:text-[#1D6E7D] cursor-pointer shrink-0 transition-colors border border-[#0F172A]/5"
+            className="flex items-center gap-1.5 px-3 py-2 bg-lime-tint/70 hover:bg-lime-tint rounded-full text-on-surface-variant hover:text-primary cursor-pointer shrink-0 transition-colors border border-border-hairline"
           >
-            <Icon name="location_on" className="text-[#1D6E7D] text-[16px]" />
+            <Icon name="location_on" className="text-primary text-[16px]" />
             <span className="font-micro-caption text-[12px] font-bold whitespace-nowrap">
               {userLocation.isSpecified
                 ? `${userLocation.city}، ${userLocation.governorate}`
                 : "نطاق البحث: كل مصر"}
             </span>
-            <Icon name="arrow_drop_down" className="text-[#64748B]" />
+            <Icon name="arrow_drop_down" className="text-outline" />
           </button>
 
           <form
             onSubmit={submit}
-            className="flex-1 min-w-0 flex items-center bg-[#F7F9FA] rounded-full px-3.5 py-1.5 border border-[#0F172A]/10 focus-within:border-[#1D6E7D] focus-within:bg-white transition-colors"
+            className="flex-1 min-w-0 flex items-center bg-canvas-alabaster rounded-full px-3.5 py-1.5 border border-border-hairline focus-within:border-primary focus-within:bg-surface-card transition-colors"
           >
-            <Icon name="search" className="text-[#64748B] ml-2 text-[17px] shrink-0" />
+            <Icon name="search" className="text-outline ml-2 text-[17px] shrink-0" />
             <input
               aria-label="ابحث عن أكاديمية، مسبح، أو كابتن سباحة"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              className="w-full min-w-0 bg-transparent border-0 outline-none font-body-compact text-[13px] text-[#0F172A] placeholder:text-[#475569] px-1"
+              className="w-full min-w-0 bg-transparent border-0 outline-none font-body-compact text-[13px] text-on-surface placeholder:text-on-surface-variant px-1"
               placeholder="ابحث عن أكاديمية، مسبح، أو كابتن سباحة..."
               type="text"
             />
             <Link
               href="/explore?filters=1"
               aria-label="فتح الفلاتر المتقدمة"
-              className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-[#0F172A]/10 text-[#475569] rounded-full font-micro-caption text-[11px] font-bold shrink-0 hover:bg-[#EAF4F8] hover:text-[#1D6E7D] transition-colors"
+              className="inline-flex items-center gap-1 px-2.5 py-1 bg-surface-card border border-border-hairline text-on-surface-variant rounded-full font-micro-caption text-[11px] font-bold shrink-0 hover:bg-lime-tint hover:text-primary transition-colors"
             >
               <Icon name="tune" className="text-[13px]" />
               <span>الفلاتر</span>
@@ -251,7 +265,7 @@ export function SiteHeader() {
             <Link
               href="/dashboard/ledger"
               title="وضع الأوفلاين مفعل للـ QR"
-              className="px-3 py-1.5 rounded-full bg-amber-100 text-amber-900 text-[11px] font-bold flex items-center gap-1"
+              className="px-3 py-1.5 rounded-full bg-amber-100 text-status-warning text-[11px] font-bold flex items-center gap-1"
             >
               <Icon name="wifi_off" className="text-[14px]" />
               <span>أوفلاين</span>
@@ -260,9 +274,9 @@ export function SiteHeader() {
 
           {!storageHydrated ? (
             <div aria-hidden="true" className="flex items-center gap-2">
-              <span className="w-9 h-9 rounded-full bg-[#F7F9FA] animate-pulse" />
-              <span className="w-24 h-9 rounded-full bg-[#F7F9FA] animate-pulse" />
-              <span className="w-24 h-9 rounded-full bg-[#EAF4F8] animate-pulse" />
+              <span className="w-9 h-9 rounded-full bg-canvas-alabaster animate-pulse" />
+              <span className="w-24 h-9 rounded-full bg-canvas-alabaster animate-pulse" />
+              <span className="w-24 h-9 rounded-full bg-lime-tint animate-pulse" />
             </div>
           ) : isAuthenticated ? (
             <>
@@ -270,13 +284,13 @@ export function SiteHeader() {
                 href="/favorites"
                 aria-label={savedFavoriteIds.length > 0 ? `المفضلة (${savedFavoriteIds.length})` : "المفضلة"}
                 title="المفضلة"
-                className="relative w-9 h-9 rounded-full bg-[#F7F9FA] hover:bg-[#EAF4F8] text-[#0F172A] hover:text-[#1D6E7D] flex items-center justify-center transition-colors border border-[#0F172A]/6"
+                className="relative w-9 h-9 rounded-full bg-canvas-alabaster hover:bg-lime-tint text-on-surface hover:text-primary flex items-center justify-center transition-colors border border-border-hairline"
               >
                 <Icon name="bookmark" className="text-[18px]" />
                 {savedFavoriteIds.length > 0 && (
                   <span
                     aria-hidden="true"
-                    className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#1D6E7D] text-white text-[10px] font-bold flex items-center justify-center"
+                    className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-primary text-on-primary text-[10px] font-bold flex items-center justify-center"
                   >
                     {savedFavoriteIds.length}
                   </span>
@@ -286,13 +300,13 @@ export function SiteHeader() {
               <Link
                 href="/notifications"
                 aria-label={unreadNotificationsCount > 0 ? `الإشعارات (${unreadNotificationsCount})` : "الإشعارات"}
-                className="relative w-9 h-9 rounded-full bg-[#F7F9FA] hover:bg-[#EAF4F8] text-[#0F172A] hover:text-[#1D6E7D] flex items-center justify-center transition-colors border border-[#0F172A]/6"
+                className="relative w-9 h-9 rounded-full bg-canvas-alabaster hover:bg-lime-tint text-on-surface hover:text-primary flex items-center justify-center transition-colors border border-border-hairline"
               >
                 <Icon name="notifications" className="text-[18px]" />
                 {unreadNotificationsCount > 0 && (
                   <span
                     aria-hidden="true"
-                    className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#1D6E7D] text-white text-[10px] font-bold flex items-center justify-center"
+                    className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-primary text-on-primary text-[10px] font-bold flex items-center justify-center"
                   >
                     {unreadNotificationsCount}
                   </span>
@@ -303,7 +317,7 @@ export function SiteHeader() {
                 <button
                   type="button"
                   onClick={() => setMenuOpen((v) => !v)}
-                  className="w-9 h-9 rounded-full bg-[#1D6E7D] overflow-hidden border border-[#1D6E7D]/30 flex items-center justify-center cursor-pointer shadow-sm text-white hover:brightness-110 transition-all"
+                  className="w-9 h-9 rounded-full bg-primary overflow-hidden border border-primary/30 flex items-center justify-center cursor-pointer shadow-sm text-on-primary hover:bg-tertiary transition-colors"
                   aria-label="حسابي"
                 >
                   {currentPersona.avatarUrl ? (
@@ -314,13 +328,13 @@ export function SiteHeader() {
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <Icon name="person" className="text-white text-[18px]" />
+                    <Icon name="person" className="text-on-primary text-[18px]" />
                   )}
                 </button>
                 {menuOpen && (
-                  <div className="absolute left-0 top-12 w-72 bg-white rounded-2xl shadow-[0_12px_36px_rgba(15,23,42,0.14)] p-2.5 flex flex-col border border-[#0F172A]/10 z-50">
-                    <div className="px-3 py-2.5 rounded-xl bg-[#EAF4F8]/70 border border-[#1D6E7D]/15 mb-1.5 flex items-center gap-2.5">
-                      <div className="w-10 h-10 rounded-full overflow-hidden bg-white border border-[#1D6E7D]/25 flex items-center justify-center shrink-0">
+                  <div className="absolute left-0 top-12 w-72 bg-surface-card rounded-2xl shadow-floating p-2.5 flex flex-col border border-border-hairline z-50">
+                    <div className="px-3 py-2.5 rounded-xl bg-lime-tint/70 border border-primary/15 mb-1.5 flex items-center gap-2.5">
+                      <div className="w-10 h-10 rounded-full overflow-hidden bg-surface-card border border-primary/25 flex items-center justify-center shrink-0">
                         {currentPersona.avatarUrl ? (
                           <img
                             src={currentPersona.avatarUrl}
@@ -329,21 +343,21 @@ export function SiteHeader() {
                             className="w-full h-full object-cover"
                           />
                         ) : (
-                          <Icon name="person" className="text-[#1D6E7D] text-[18px]" />
+                          <Icon name="person" className="text-primary text-[18px]" />
                         )}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="font-card-title-sm text-[#0F172A] truncate">{currentPersona.fullNameAr}</div>
+                        <div className="font-card-title-sm text-on-surface truncate">{currentPersona.fullNameAr}</div>
                         {currentPersona.email && (
-                          <div className="flex items-center gap-1 text-[10px] font-mono text-[#64748B] truncate" dir="ltr">
+                          <div className="flex items-center gap-1 text-[10px] font-mono text-outline truncate" dir="ltr">
                             <GoogleMark className="w-3 h-3 shrink-0" />
                             <span className="truncate">{currentPersona.email}</span>
                           </div>
                         )}
                         {currentPersona.memberCode && currentPersona.role !== "facility_manager" && (
-                          <div className="flex items-center justify-between text-[11px] text-[#64748B] mt-0.5">
+                          <div className="flex items-center justify-between text-[11px] text-outline mt-0.5">
                             <span>كود:</span>
-                            <span className="font-mono font-bold text-[#1D6E7D]">
+                            <span className="font-mono font-bold text-primary">
                               {currentPersona.memberCode}
                             </span>
                           </div>
@@ -351,14 +365,14 @@ export function SiteHeader() {
                       </div>
                     </div>
 
-                    {/* Workspace Context Switcher: يظهر فقط للعضو العادي عند قبول دعوة موظف داخل منشأة */}
+                    {/* Workspace Context Switcher */}
                     {currentPersona.role !== "guest" &&
                       currentPersona.role !== "coach" &&
                       currentPersona.role !== "facility_manager" &&
                       acceptedStaffAssignments.length > 0 && (
-                        <div className="px-2.5 py-2 mb-1.5 rounded-xl bg-[#F7F9FA] border border-[#0F172A]/8 flex flex-col gap-1.5">
-                          <div className="text-[10px] font-bold text-[#64748B] flex items-center gap-1">
-                            <Icon name="workspaces" className="text-[13px] text-[#1D6E7D]" />
+                        <div className="px-2.5 py-2 mb-1.5 rounded-xl bg-canvas-alabaster border border-border-hairline flex flex-col gap-1.5">
+                          <div className="text-[10px] font-bold text-outline flex items-center gap-1">
+                            <Icon name="workspaces" className="text-[13px] text-primary" />
                             <span>نطاق العمل الحالي:</span>
                           </div>
                           <div className="flex flex-wrap gap-1">
@@ -371,8 +385,8 @@ export function SiteHeader() {
                               }}
                               className={`px-2 py-1 rounded-lg text-[10px] font-bold transition-colors ${
                                 !verifiedStaffAssignment
-                                  ? "bg-[#1D6E7D] text-white"
-                                  : "bg-white text-[#0F172A] border border-[#0F172A]/10"
+                                  ? "bg-primary text-on-primary"
+                                  : "bg-surface-card text-on-surface border border-border-hairline"
                               }`}
                             >
                               حسابي الشخصي
@@ -390,8 +404,8 @@ export function SiteHeader() {
                               }}
                               className={`px-2 py-1 rounded-lg text-[10px] font-bold transition-colors ${
                                 verifiedStaffAssignment
-                                  ? "bg-[#1D6E7D] text-white"
-                                  : "bg-white text-[#0F172A] border border-[#0F172A]/10"
+                                  ? "bg-primary text-on-primary"
+                                  : "bg-surface-card text-on-surface border border-border-hairline"
                               }`}
                             >
                               إدارة المنشأة
@@ -401,8 +415,8 @@ export function SiteHeader() {
                       )}
 
                     {myStaffAssignments.length > 0 && (
-                      <div className="px-2.5 py-2 mb-1.5 rounded-xl bg-[#EAF4F8]/70 border border-[#1D6E7D]/20 flex flex-col gap-1.5">
-                        <div className="text-[10px] font-bold text-[#1D6E7D] flex items-center gap-1">
+                      <div className="px-2.5 py-2 mb-1.5 rounded-xl bg-lime-tint/70 border border-primary/20 flex flex-col gap-1.5">
+                        <div className="text-[10px] font-bold text-primary flex items-center gap-1">
                           <Icon name="swap_horiz" className="text-[14px]" />
                           <span>صلاحيات ودعوات فريق العمل:</span>
                         </div>
@@ -411,9 +425,9 @@ export function SiteHeader() {
                             return (
                               <div
                                 key={assign.id}
-                                className="w-full p-2 rounded-lg bg-white border border-[#1D6E7D]/25 flex flex-col gap-1.5"
+                                className="w-full p-2 rounded-lg bg-surface-card border border-primary/25 flex flex-col gap-1.5"
                               >
-                                <span className="text-[10px] font-bold text-[#0F172A] truncate">
+                                <span className="text-[10px] font-bold text-on-surface truncate">
                                   دعوة: {assign.roleTitleAr} ({assign.facilityNameAr})
                                 </span>
                                 <div className="flex gap-1.5">
@@ -422,7 +436,7 @@ export function SiteHeader() {
                                     onClick={() =>
                                       respondToStaffInvitation(assign.facilityId, assign.id, "accepted")
                                     }
-                                    className="flex-1 py-1 rounded-md bg-[#1D6E7D] text-white text-[10px] font-bold"
+                                    className="flex-1 py-1 rounded-md bg-primary text-on-primary text-[10px] font-bold"
                                   >
                                     قبول ✓
                                   </button>
@@ -431,7 +445,7 @@ export function SiteHeader() {
                                     onClick={() =>
                                       respondToStaffInvitation(assign.facilityId, assign.id, "declined")
                                     }
-                                    className="flex-1 py-1 rounded-md bg-red-50 text-[#DC2626] text-[10px] font-bold"
+                                    className="flex-1 py-1 rounded-md bg-error-container text-on-error-container text-[10px] font-bold"
                                   >
                                     رفض ✕
                                   </button>
@@ -457,8 +471,8 @@ export function SiteHeader() {
                               }}
                               className={`w-full px-2.5 py-1.5 rounded-lg text-[11px] font-bold flex items-center justify-between transition-all ${
                                 isCurrent
-                                  ? "bg-[#1D6E7D] text-white"
-                                  : "bg-white text-[#0F172A] hover:bg-[#F7F9FA] border border-[#0F172A]/10"
+                                  ? "bg-primary text-on-primary"
+                                  : "bg-surface-card text-on-surface hover:bg-canvas-alabaster border border-border-hairline"
                               }`}
                             >
                               <span className="truncate">{assign.facilityNameAr} ({assign.roleTitleAr})</span>
@@ -500,20 +514,20 @@ export function SiteHeader() {
                       <Link
                         key={i.href}
                         href={i.href}
-                        className="flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-[#EAF4F8] font-body-compact text-body-compact text-[#0F172A] hover:text-[#1D6E7D] transition-colors"
+                        className="flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-lime-tint font-body-compact text-body-compact text-on-surface hover:text-primary transition-colors"
                       >
-                        <Icon name={i.icon} className="text-[#1D6E7D] text-[17px]" />
+                        <Icon name={i.icon} className="text-primary text-[17px]" />
                         <span>{i.label}</span>
                       </Link>
                     ))}
 
-                    <div className="h-px bg-[#0F172A]/8 my-1.5" />
+                    <div className="h-px bg-border-hairline my-1.5" />
                     <div className="flex flex-col gap-1 px-1">
                       <Link
                         href="/dashboard/athlete/settings"
-                        className="flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-[#EAF4F8] font-body-compact text-body-compact text-[#0F172A] hover:text-[#1D6E7D] transition-colors"
+                        className="flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-lime-tint font-body-compact text-body-compact text-on-surface hover:text-primary transition-colors"
                       >
-                        <Icon name="settings" className="text-[#1D6E7D] text-[17px]" />
+                        <Icon name="settings" className="text-primary text-[17px]" />
                         <span>إعدادات الحساب</span>
                       </Link>
                       <button
@@ -525,7 +539,7 @@ export function SiteHeader() {
                           }
                           setMenuOpen(false);
                         }}
-                        className="flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-red-50 font-body-compact text-body-compact text-[#DC2626] font-bold text-right transition-colors"
+                        className="flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-error-container/40 font-body-compact text-body-compact text-status-danger font-bold text-right transition-colors"
                       >
                         <Icon name="logout" className="text-[17px]" />
                         <span>تسجيل الخروج</span>
@@ -542,19 +556,19 @@ export function SiteHeader() {
                 onClick={() => openAuthGateModal("حفظ المنشآت في المفضلة")}
                 aria-label="المفضلة"
                 title="المفضلة (يتطلب تسجيل الدخول)"
-                className="w-9 h-9 rounded-full bg-[#F7F9FA] hover:bg-[#EAF4F8] text-[#0F172A] hover:text-[#1D6E7D] flex items-center justify-center transition-colors border border-[#0F172A]/5"
+                className="w-9 h-9 rounded-full bg-canvas-alabaster hover:bg-lime-tint text-on-surface hover:text-primary flex items-center justify-center transition-colors border border-border-hairline"
               >
                 <Icon name="bookmark" className="text-[18px]" />
               </button>
               <Link
                 href="/auth/login"
-                className="px-4 py-2 rounded-full bg-[#F7F9FA] hover:bg-[#EAF4F8] text-[#0F172A] hover:text-[#1D6E7D] text-xs font-bold transition-colors whitespace-nowrap border border-[#0F172A]/10"
+                className="px-4 py-2 rounded-full bg-canvas-alabaster hover:bg-lime-tint text-on-surface hover:text-primary text-xs font-bold transition-colors whitespace-nowrap border border-border-hairline"
               >
                 تسجيل الدخول
               </Link>
               <Link
                 href="/auth/register"
-                className="px-4 py-2 rounded-full bg-[#1D6E7D] hover:bg-[#155460] text-white text-xs font-extrabold transition-colors whitespace-nowrap shadow-sm"
+                className="px-4 py-2 rounded-full bg-primary hover:bg-tertiary text-on-primary text-xs font-extrabold transition-colors whitespace-nowrap shadow-sm"
               >
                 إنشاء حساب
               </Link>
@@ -564,7 +578,7 @@ export function SiteHeader() {
       </div>
 
       {/* Row 2: Clean Dedicated Sections Bar with Dynamic Floating Indicator */}
-      <div className="w-full bg-[#F7F9FA]/95 border-t border-[#0F172A]/5">
+      <div className="w-full bg-canvas-alabaster/95 border-t border-border-hairline">
         <div className="max-w-[1280px] mx-auto px-margin lg:px-margin-desktop h-[48px] flex items-center justify-between gap-4">
           <nav
             ref={navRef}
@@ -574,12 +588,12 @@ export function SiteHeader() {
               <>
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-1.5 bottom-1.5 rounded-full bg-[#EAF4F8] transition-all duration-300 ease-out"
+                  className="pointer-events-none absolute top-1.5 bottom-1.5 rounded-full bg-lime-tint transition-all duration-300 ease-out"
                   style={{ left: indicator.left, width: indicator.width }}
                 />
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute bottom-0 h-[3px] rounded-full bg-[#1D6E7D] transition-all duration-300 ease-out"
+                  className="pointer-events-none absolute bottom-0 h-[3px] rounded-full bg-primary transition-all duration-300 ease-out"
                   style={{
                     left: indicator.left + 12,
                     width: Math.max(16, indicator.width - 24),
@@ -612,10 +626,10 @@ export function SiteHeader() {
           {!storageHydrated ? (
             <span
               aria-hidden="true"
-              className="hidden xl:inline-flex w-44 h-6 rounded-full bg-[#EAF4F8]/70 animate-pulse shrink-0"
+              className="hidden xl:inline-flex w-44 h-6 rounded-full bg-lime-tint/70 animate-pulse shrink-0"
             />
           ) : currentPersona.role === "guest" ? (
-            <span className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#EAF4F8] text-[#1D6E7D] border border-[#1D6E7D]/15 text-[11px] font-bold shrink-0">
+            <span className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-lime-tint text-primary border border-primary/15 text-[11px] font-bold shrink-0">
               <Icon name="verified" className="text-[13px]" />
               <span>0% عمولة — حجز وتقييم مباشر</span>
             </span>
@@ -634,7 +648,7 @@ export function SiteHeader() {
                   href="/dashboard/facility"
                   title={staffFullTitle}
                   aria-label={staffFullTitle}
-                  className="hidden xl:flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#EAF4F8] text-[#1D6E7D] border border-[#1D6E7D]/15 text-[11px] font-bold shrink-0 max-w-[260px]"
+                  className="hidden xl:flex items-center gap-1.5 px-3 py-1 rounded-full bg-lime-tint text-primary border border-primary/15 text-[11px] font-bold shrink-0 max-w-[260px]"
                 >
                   <Icon name="badge" className="text-[14px] shrink-0" />
                   <span className="truncate">{staffSummary}</span>
@@ -644,7 +658,7 @@ export function SiteHeader() {
           ) : currentPersona.role === "coach" ? (
             <Link
               href="/dashboard/coach"
-              className="hidden xl:flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#EAF4F8] text-[#1D6E7D] text-[11px] font-bold shrink-0"
+              className="hidden xl:flex items-center gap-1.5 px-3 py-1 rounded-full bg-lime-tint text-primary text-[11px] font-bold shrink-0"
             >
               <Icon name="verified" className="text-[14px]" />
               <span>وضع الكابتن ({currentPersona.memberCode || "CAP-C"})</span>
@@ -652,7 +666,7 @@ export function SiteHeader() {
           ) : currentPersona.role === "facility_manager" ? (
             <Link
               href="/dashboard/facility"
-              className="hidden xl:flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#EAF4F8] text-[#1D6E7D] text-[11px] font-bold shrink-0"
+              className="hidden xl:flex items-center gap-1.5 px-3 py-1 rounded-full bg-lime-tint text-primary text-[11px] font-bold shrink-0"
             >
               <Icon name="stadium" className="text-[14px]" />
               <span>وضع إدارة المنشأة</span>
@@ -660,11 +674,11 @@ export function SiteHeader() {
           ) : (
             <Link
               href="/dashboard/ledger"
-              className="hidden xl:flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-[#0F172A]/10 text-[11px] font-bold text-[#0F172A] hover:border-[#1D6E7D] transition-colors shrink-0"
+              className="hidden xl:flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-card border border-border-hairline text-[11px] font-bold text-on-surface hover:border-primary transition-colors shrink-0"
             >
-              <Icon name="qr_code_2" className="text-[14px] text-[#1D6E7D]" />
+              <Icon name="qr_code_2" className="text-[14px] text-primary" />
               <span>كود العضوية:</span>
-              <span className="font-mono text-[#1D6E7D]">{currentPersona.memberCode}</span>
+              <span className="font-mono text-primary">{currentPersona.memberCode}</span>
             </Link>
           )}
         </div>
