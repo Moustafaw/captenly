@@ -186,38 +186,40 @@ export default function Desktop13() {
   return (
     <div className="screen-root bg-canvas-alabaster font-body-default text-on-surface antialiased min-h-screen pt-6 pb-20" dir="rtl">
       <div className="max-w-[1280px] mx-auto px-4 md:px-6 flex flex-col gap-6">
-        {/* Coach Header */}
+        {/* Coach Header (C01 Light Surface) */}
         {!activeCoach ? (
-          <section className="rounded-3xl bg-deep-carbon text-on-primary p-6 md:p-8 shadow-[0_12px_32px_rgba(15,23,42,0.12)] flex flex-col md:flex-row md:items-center justify-between gap-4 border border-primary/40">
+          <section className="rounded-2xl bg-surface-card text-on-surface p-5 md:p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4 border border-outline-variant">
             <div className="flex items-center gap-4">
               {coachAvatarUrl ? (
                 <img
                   src={coachAvatarUrl}
                   alt={currentPersona.fullNameAr}
-                  className="w-16 h-16 rounded-2xl object-cover border-2 border-lime-tint/50 shrink-0"
+                  className="w-16 h-16 rounded-2xl object-cover border-2 border-primary/25 shrink-0"
                 />
               ) : (
-                <div className="w-16 h-16 rounded-2xl bg-primary/30 text-on-primary flex items-center justify-center font-black text-xl border-2 border-lime-tint/40 shrink-0">
+                <div className="w-16 h-16 rounded-2xl bg-lime-tint text-primary flex items-center justify-center font-black text-xl border border-primary/20 shrink-0">
                   {currentPersona.fullNameAr.slice(0, 2)}
                 </div>
               )}
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="px-3 py-1 rounded-full bg-surface-card/15 text-lime-tint text-xs font-bold w-fit">
+                  <span className="px-3 py-1 rounded-full bg-lime-tint text-primary border border-primary/20 text-xs font-bold w-fit">
                     بوابة الكابتن وتفعيل السباحين
                   </span>
                   <span
                     className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-                      effectiveOffline ? "bg-amber-400 text-deep-carbon" : "bg-surface-card/10 text-lime-tint"
+                      effectiveOffline
+                        ? "bg-amber-100 text-amber-900 border border-amber-300"
+                        : "bg-surface-container-low text-on-surface-variant border border-outline-variant"
                     }`}
                   >
                     {effectiveOffline ? "وضع الأوفلاين الميداني نشط" : "متصل سحابياً ✓"}
                   </span>
                 </div>
-                <h1 className="text-2xl md:text-3xl font-black text-on-primary">
+                <h1 className="text-xl md:text-2xl font-black text-on-surface">
                   أهلاً كابتن {currentPersona.fullNameAr} — وثّق ملفك لإصدار الشارات الخضراء
                 </h1>
-                <p className="text-xs text-lime-tint/85 max-w-2xl leading-relaxed">
+                <p className="text-xs text-on-surface-variant max-w-2xl leading-relaxed">
                   أكمل توثيق شهاداتك ورقم التواصل ليظهر ملفك العام للجمهور وتتمكن من نشر بطاقات
                   المواعيد والأسعار ومقالاتك الرياضية والربط بالأندية المضيفة.
                 </p>
@@ -226,29 +228,29 @@ export default function Desktop13() {
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <Link
                 href="/claim?mode=coach"
-                className="px-6 py-3 rounded-full bg-surface-card text-deep-carbon font-black text-xs text-center hover:bg-lime-tint transition-colors"
+                className="px-5 py-2.5 rounded-full bg-primary hover:bg-tertiary text-on-primary font-black text-xs text-center transition-colors shadow-xs"
               >
                 وثّق حسابك ككابتن الآن ✓
               </Link>
               <Link
                 href="/dashboard/athlete/settings"
-                className="px-4 py-3 rounded-full bg-surface-card/10 text-on-primary text-xs font-bold border border-surface-card/15 hover:bg-surface-card/20 transition-colors"
+                className="px-4 py-2.5 rounded-full bg-canvas-alabaster text-on-surface hover:bg-lime-tint hover:text-primary text-xs font-bold border border-outline-variant transition-colors"
               >
                 إعدادات الحساب والصورة
               </Link>
             </div>
           </section>
         ) : (
-          <section className="rounded-3xl bg-deep-carbon text-on-primary p-6 md:p-8 shadow-[0_12px_32px_rgba(15,23,42,0.12)] flex flex-col md:flex-row md:items-center justify-between gap-4 border border-primary/40">
+          <section className="rounded-2xl bg-surface-card text-on-surface p-5 md:p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4 border border-outline-variant">
             <div className="flex items-center gap-4">
               {coachAvatarUrl ? (
                 <img
                   src={coachAvatarUrl}
                   alt={activeCoach.fullNameAr}
-                  className="w-16 h-16 rounded-2xl object-cover border-2 border-lime-tint/50 shrink-0"
+                  className="w-16 h-16 rounded-2xl object-cover border-2 border-primary/25 shrink-0"
                 />
               ) : (
-                <div className="w-16 h-16 rounded-2xl bg-primary/30 text-on-primary flex items-center justify-center font-black text-xl border-2 border-lime-tint/40 shrink-0">
+                <div className="w-16 h-16 rounded-2xl bg-lime-tint text-primary flex items-center justify-center font-black text-xl border border-primary/20 shrink-0">
                   {activeCoach.fullNameAr.slice(0, 2)}
                 </div>
               )}
@@ -257,48 +259,50 @@ export default function Desktop13() {
                   <span
                     className={`px-3 py-1 rounded-full text-xs font-bold ${
                       activeCoach.isVerifiedCoach
-                        ? "bg-emerald-400/20 text-emerald-100 border border-emerald-300/30"
-                        : "bg-surface-card/15 text-lime-tint"
+                        ? "bg-lime-tint text-primary border border-primary/20"
+                        : "bg-surface-container-low text-on-surface border border-outline-variant"
                     }`}
                   >
                     {activeCoach.isVerifiedCoach
                       ? `✓ كابتن موثق (${activeCoach.SingleCoachId})`
                       : `● حساب كابتن نشط (${activeCoach.SingleCoachId}) — ظاهر في البحث`}
                   </span>
-                  <span className="text-xs text-lime-tint/85">
+                  <span className="text-xs font-bold text-on-surface-variant">
                     {activeCoach.city} • الشارات النشطة: {activeCoach.badges.length}
                   </span>
                   <span
                     className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-                      effectiveOffline ? "bg-amber-400 text-deep-carbon" : "bg-surface-card/10 text-lime-tint"
+                      effectiveOffline
+                        ? "bg-amber-100 text-amber-900 border border-amber-300"
+                        : "bg-lime-tint text-primary border border-primary/20"
                     }`}
                   >
                     {effectiveOffline ? "أوفلاين" : "مزامن ✓"}
                   </span>
                 </div>
-                <h1 className="text-2xl md:text-[28px] font-black leading-snug text-on-primary mt-1.5">
+                <h1 className="text-xl md:text-2xl font-black leading-snug text-on-surface mt-1.5">
                   أهلاً كابتن {activeCoach.fullNameAr}
                 </h1>
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => setScannerOpen(true)}
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-surface-card text-deep-carbon text-xs font-black hover:bg-lime-tint cursor-pointer shadow-sm transition-colors"
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-primary hover:bg-tertiary text-on-primary text-xs font-black cursor-pointer shadow-xs transition-colors"
               >
                 <Icon name="qr_code_scanner" size={17} />
                 <span>مسح QR بالكاميرا</span>
               </button>
               <Link
                 href={`/c/${activeCoach.slug}`}
-                className="px-5 py-2.5 rounded-full bg-primary text-on-primary font-bold text-xs border border-surface-card/20 hover:bg-tertiary transition-colors"
+                className="px-4 py-2.5 rounded-full bg-lime-tint text-primary hover:bg-primary/15 font-bold text-xs border border-primary/20 transition-colors"
               >
                 {activeCoach.isVerifiedCoach ? "عرض ملفي العام بالشارات" : "عرض ملفي العام"}
               </Link>
               <Link
                 href="/dashboard/athlete/settings"
-                className="px-4 py-2.5 rounded-full bg-surface-card/10 hover:bg-surface-card/20 text-on-primary text-xs font-bold border border-surface-card/15 transition-colors"
+                className="px-4 py-2.5 rounded-full bg-canvas-alabaster hover:bg-lime-tint text-on-surface hover:text-primary text-xs font-bold border border-outline-variant transition-colors"
               >
                 إعدادات البروفايل والصورة
               </Link>

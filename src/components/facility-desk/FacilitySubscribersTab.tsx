@@ -719,29 +719,29 @@ export function FacilitySubscribersTab({
             )}
 
             {/* Itemized Receipt Box */}
-            <div className="rounded-2xl bg-deep-carbon text-on-primary p-4 flex flex-col gap-2 text-xs shadow-sm">
-              <div className="flex items-center justify-between text-on-primary/80">
+            <div className="rounded-2xl bg-lime-tint/70 border border-primary/20 text-on-surface p-4 flex flex-col gap-2 text-xs shadow-xs">
+              <div className="flex items-center justify-between text-on-surface-variant">
                 <span>
                   {selectedEntity?.agreementType === "fixed_monthly"
                     ? "اشتراك المية (مشمول بعقد الأكاديمية)"
                     : `اشتراك المية (${sessionsCount} × ${pricingCalc.waterFeePerSessionEgp} ج.م)`}
                 </span>
-                <span className="font-bold">{pricingCalc.waterTotalEgp} ج.م</span>
+                <span className="font-bold text-on-surface">{pricingCalc.waterTotalEgp} ج.م</span>
               </div>
-              <div className="flex items-center justify-between text-on-primary/80">
+              <div className="flex items-center justify-between text-on-surface-variant">
                 <span>اشتراك التدريب / الباقة</span>
-                <span className="font-bold">{pricingCalc.trainingFeeEgp} ج.م</span>
+                <span className="font-bold text-on-surface">{pricingCalc.trainingFeeEgp} ج.م</span>
               </div>
               {pricingCalc.discountAmountEgp > 0 && (
-                <div className="flex items-center justify-between text-emerald-200 font-bold">
+                <div className="flex items-center justify-between text-primary font-bold">
                   <span>{pricingCalc.discountReasonAr || "الخصم المطبق"}</span>
                   <span>- {pricingCalc.discountAmountEgp} ج.م</span>
                 </div>
               )}
-              <div className="h-px bg-surface-card/20 my-0.5" />
+              <div className="h-px bg-primary/15 my-0.5" />
               <div className="flex items-center justify-between">
-                <span className="font-extrabold">الصافي المستحق للتحصيل</span>
-                <span className="text-xl font-black">{pricingCalc.netTotalEgp} ج.م</span>
+                <span className="font-extrabold text-on-surface">الصافي المستحق للتحصيل</span>
+                <span className="text-xl font-black text-primary">{pricingCalc.netTotalEgp} ج.م</span>
               </div>
             </div>
 

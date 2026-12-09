@@ -52,15 +52,15 @@ export default function Desktop20() {
   return (
     <div className="screen-root bg-canvas-alabaster font-body-default text-body-default text-on-surface antialiased min-h-screen pt-6 pb-16">
       <div className="max-w-[960px] mx-auto px-margin lg:px-margin-desktop flex flex-col gap-space-lg">
-        <section className="rounded-[20px] bg-dark-slate text-surface-card p-8 shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <section className="rounded-2xl bg-surface-card text-on-surface border border-outline-variant p-6 md:p-8 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="flex flex-col gap-2">
-            <span className="px-3 py-1 rounded-full bg-deep-carbon text-electric-volt text-xs font-bold w-fit">
+            <span className="px-3 py-1 rounded-full bg-lime-tint text-primary border border-primary/20 text-xs font-bold w-fit">
               تحديد النطاق الجغرافي
             </span>
-            <h1 className="font-hero-headline text-[28px] md:text-[32px]">
+            <h1 className="font-hero-headline text-[26px] md:text-[32px] text-on-surface">
               أين تبحث عن نادٍ أو كابتن قريب منك؟
             </h1>
-            <p className="font-body-compact text-surface-container-high">
+            <p className="font-body-compact text-on-surface-variant">
               {userLocation.isSpecified
                 ? `موقعك الحالي المختار: ${userLocation.city}، ${userLocation.governorate}`
                 : "لم يتم تحديد موقع بعد — المنصة تعرض حالياً أكاديميات ونوادي متنوعة من أنحاء مصر"}
@@ -73,7 +73,7 @@ export default function Desktop20() {
                 await requestAutoGeolocation();
                 router.push("/explore");
               }}
-              className="px-5 py-3 rounded-full bg-electric-volt text-dark-slate font-card-title-sm flex items-center gap-2 hover:brightness-105"
+              className="px-5 py-3 rounded-full bg-primary hover:bg-tertiary text-on-primary font-card-title-sm flex items-center gap-2 transition-colors"
             >
               <Icon name="near_me" className="text-[18px]" />
               <span>تحديد موقعي بالـ GPS تلقائياً</span>
@@ -86,7 +86,7 @@ export default function Desktop20() {
                   updateSmartFilters({ city: "الكل", sortBy: "rating" });
                   router.push("/explore");
                 }}
-                className="px-4 py-3 rounded-full bg-white/15 text-white text-xs font-bold hover:bg-white/25"
+                className="px-4 py-3 rounded-full bg-canvas-alabaster border border-outline-variant text-on-surface text-xs font-bold hover:bg-lime-tint hover:text-primary transition-colors"
               >
                 عرض كل مصر
               </button>
@@ -167,7 +167,7 @@ export default function Desktop20() {
           />
           <button
             type="submit"
-            className="w-full sm:w-auto px-6 py-3 rounded-full bg-dark-slate text-electric-volt font-badge-label shrink-0"
+            className="w-full sm:w-auto px-6 py-3 rounded-full bg-primary hover:bg-tertiary text-on-primary font-badge-label shrink-0 transition-colors"
           >
             ابحث أو سجّل طلب توسع
           </button>

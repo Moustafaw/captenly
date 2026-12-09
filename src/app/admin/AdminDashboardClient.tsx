@@ -440,7 +440,7 @@ export default function FounderAdminPage() {
       <div className="min-h-screen bg-canvas-alabaster py-14 px-4" dir="rtl">
         <div className="max-w-lg mx-auto rounded-[24px] bg-surface-card border border-outline-variant p-7 sm:p-8 shadow-sm space-y-5">
           <div className="space-y-1.5 text-center">
-            <span className="inline-block px-3 py-1 rounded-full bg-deep-carbon text-electric-volt text-xs font-extrabold">
+            <span className="inline-block px-3 py-1 rounded-full bg-lime-tint text-primary border border-primary/20 text-xs font-extrabold">
               منطقة الإدارة المحمية
             </span>
             <h1 className="font-cairo font-extrabold text-xl sm:text-2xl text-on-surface">
@@ -552,31 +552,31 @@ export default function FounderAdminPage() {
   return (
     <div className="min-h-screen bg-canvas-alabaster py-6 pb-20" dir="rtl">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-        {/* Top Founder Admin Header */}
-        <header className="bg-deep-carbon text-on-primary rounded-3xl p-6 sm:p-8 border border-primary/40 shadow-md space-y-4">
+        {/* Top Founder Admin Header (ADM1 Light Surface) */}
+        <header className="bg-surface-card text-on-surface rounded-2xl p-5 sm:p-6 border border-outline-variant shadow-xs space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1.5">
-              <span className="inline-block bg-lime-tint text-primary text-xs font-black px-3 py-1 rounded-full">
+              <span className="inline-block bg-lime-tint text-primary border border-primary/20 text-xs font-black px-3 py-1 rounded-full">
                 لوحة تحكم الإدارة والرقابة — CAPTENLY
               </span>
-              <h1 className="text-2xl sm:text-3xl font-black pt-0.5 text-on-primary">
+              <h1 className="text-xl sm:text-2xl font-black pt-0.5 text-on-surface">
                 مركز قيادة المنصة وإدارة التوثيق
               </h1>
-              <p className="text-xs sm:text-sm text-lime-tint/85 max-w-2xl leading-relaxed">
+              <p className="text-xs sm:text-sm text-on-surface-variant max-w-2xl leading-relaxed">
                 مراجعة طلبات اعتماد المنشآت والكباتن، فحص مستندات الشارات، متابعة رادار الطلب الميداني، واختبار سيناريوهات التشغيل.
               </p>
             </div>
 
-            <div className="bg-surface-card/10 border border-surface-card/15 px-4 py-3 rounded-2xl text-xs space-y-1">
-              <div className="text-lime-tint font-black">الأرصدة الفعلية بالمنصة:</div>
-              <div className="font-cairo tabular-nums font-extrabold text-on-primary">
+            <div className="bg-canvas-alabaster border border-outline-variant px-4 py-3 rounded-2xl text-xs space-y-1">
+              <div className="text-primary font-black">الأرصدة الفعلية بالمنصة:</div>
+              <div className="font-cairo tabular-nums font-extrabold text-on-surface">
                 {facilities.length} منشآت | {coaches.length} كباتن | {sessionLedgers.length} دفاتر
               </div>
             </div>
           </div>
 
           {/* Mobile Tab Strip (< 1024px) */}
-          <div className="flex lg:hidden flex-wrap gap-2 pt-3 border-t border-surface-card/10">
+          <div className="flex lg:hidden flex-wrap gap-2 pt-3 border-t border-outline-variant">
             {adminNavItems.map((tab) => {
               const IconComp = tab.icon;
               return (
@@ -587,7 +587,7 @@ export default function FounderAdminPage() {
                   className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
                     activeAdminTab === tab.id
                       ? "bg-primary text-on-primary shadow-sm"
-                      : "bg-surface-card/10 text-lime-tint hover:bg-surface-card/20"
+                      : "bg-canvas-alabaster text-on-surface-variant border border-outline-variant hover:text-primary hover:bg-lime-tint"
                   }`}
                 >
                   <IconComp className="w-4 h-4 shrink-0" />
@@ -649,7 +649,7 @@ export default function FounderAdminPage() {
                   {/* Scenario 1: Offline Poolside PIN Check-in */}
                   <div className="bg-canvas-alabaster border border-outline-variant rounded-2xl p-5 space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-black bg-deep-carbon text-electric-volt px-2.5 py-1 rounded-lg">
+                      <span className="text-xs font-black bg-lime-tint text-primary border border-primary/20 px-2.5 py-1 rounded-lg">
                         سيناريو 1 • حضور أوفلاين (PWA)
                       </span>
                       <WifiOff className="w-5 h-5 text-primary" />
@@ -687,7 +687,7 @@ export default function FounderAdminPage() {
                   {/* Scenario 2: Public Data Refresh Simulation */}
                   <div className="bg-canvas-alabaster border border-outline-variant rounded-2xl p-5 space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-black bg-deep-carbon text-electric-volt px-2.5 py-1 rounded-lg">
+                      <span className="text-xs font-black bg-lime-tint text-primary border border-primary/20 px-2.5 py-1 rounded-lg">
                         سيناريو 2 • تحديث بيانات المنشآت
                       </span>
                       <Clock className="w-5 h-5 text-primary" />
@@ -733,7 +733,7 @@ export default function FounderAdminPage() {
                   {/* Scenario 3: Sports Training Scope Validation */}
                   <div className="bg-canvas-alabaster border border-outline-variant rounded-2xl p-5 space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-black bg-deep-carbon text-electric-volt px-2.5 py-1 rounded-lg">
+                      <span className="text-xs font-black bg-lime-tint text-primary border border-primary/20 px-2.5 py-1 rounded-lg">
                         سيناريو 3 • التوثيق والالتزام المهني
                       </span>
                       <FileWarning className="w-5 h-5 text-status-danger" />
@@ -767,7 +767,7 @@ export default function FounderAdminPage() {
                   {/* Scenario 4: Role Switching Matrix */}
                   <div className="bg-canvas-alabaster border border-outline-variant rounded-2xl p-5 space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-black bg-deep-carbon text-electric-volt px-2.5 py-1 rounded-lg">
+                      <span className="text-xs font-black bg-lime-tint text-primary border border-primary/20 px-2.5 py-1 rounded-lg">
                         سيناريو 4 • التبديل بين الحسابات ({allPersonas.length})
                       </span>
                       <Users className="w-5 h-5 text-primary" />
@@ -1684,7 +1684,7 @@ export default function FounderAdminPage() {
                           <div className="flex flex-wrap items-start justify-between gap-3">
                             <div className="space-y-1">
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className="px-2.5 py-0.5 rounded-full bg-deep-carbon text-electric-volt font-extrabold">
+                                <span className="px-2.5 py-0.5 rounded-full bg-lime-tint text-primary border border-primary/20 font-extrabold">
                                   {claim.claimType === "facility" ? "إدارة منشأة" : "كابتن سباحة"}
                                 </span>
                                 <span className="font-black text-base text-on-surface">

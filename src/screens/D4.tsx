@@ -66,20 +66,20 @@ export default function Desktop4() {
     <div className="screen-root bg-canvas-alabaster font-body-default text-body-default text-on-surface antialiased">
       <div className="w-full pt-6 bg-canvas-alabaster min-h-screen pb-16">
         <div className="max-w-[1280px] mx-auto px-margin lg:px-margin-desktop py-space-lg flex flex-col gap-space-lg">
-          {/* Header Banner */}
-          <section className="rounded-2xl bg-dark-slate text-surface-card p-6 lg:p-8 shadow-card border border-deep-carbon grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          {/* Header Banner (P03 Light Surface) */}
+          <section className="rounded-2xl bg-surface-card text-on-surface p-6 lg:p-8 shadow-xs border border-outline-variant grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
             <div className="lg:col-span-8 flex flex-col gap-3">
-              <span className="px-3 py-1 rounded-full bg-deep-carbon text-electric-volt font-badge-label text-xs w-fit">
+              <span className="px-3 py-1 rounded-full bg-lime-tint text-primary border border-primary/20 font-badge-label text-xs w-fit">
                 دليل المسابح ومدارس السباحة • {userLocation.isSpecified ? userLocation.city : "كل مصر"}
               </span>
-              <h1 className="font-hero-headline text-[26px] md:text-[34px] text-surface-card leading-tight">
+              <h1 className="font-hero-headline text-[26px] md:text-[34px] text-on-surface leading-tight">
                 مسابح أوليمبية ونصف أوليمبية ومدفأة شتاءً لتأسيس الأطفال والأبطال
               </h1>
-              <p className="font-body-default text-surface-container-high leading-relaxed">
+              <p className="font-body-default text-on-surface-variant leading-relaxed">
                 قارن نوع المسبح (50م / 25م / تعليمي)، التدفئة الشتوية، كثافة الحارة، والباقات الشهرية المتاحة قبل التسجيل.
               </p>
             </div>
-            <div className="lg:col-span-4 h-44 rounded-2xl overflow-hidden relative border border-deep-carbon">
+            <div className="lg:col-span-4 h-44 rounded-2xl overflow-hidden relative border border-outline-variant">
               <CaptenlyImage
                 src="/screens/20b781f698f9.jpg"
                 alt="مسبح مدفأ"
@@ -88,7 +88,7 @@ export default function Desktop4() {
                 sizes="(max-width: 1024px) 100vw, 420px"
                 className="object-cover"
               />
-              <div className="absolute bottom-3 right-3 px-3 py-1 rounded-lg bg-dark-slate/90 text-electric-volt text-xs font-bold">
+              <div className="absolute bottom-3 right-3 px-3 py-1 rounded-lg bg-surface-card/95 border border-outline-variant text-primary text-xs font-bold shadow-xs">
                 {!publicSupplyHydrated && poolFacilities.length === 0
                   ? "جاري التحميل..."
                   : `${poolFacilities.length} حمام سباحة متاح`}
@@ -106,7 +106,7 @@ export default function Desktop4() {
                   onClick={() => setCity(c)}
                   className={`px-4 py-2 rounded-full text-xs font-bold transition-colors ${
                     city === c
-                      ? "bg-dark-slate text-electric-volt"
+                      ? "bg-primary text-on-primary"
                       : "bg-surface-snow text-text-muted hover:text-dark-slate border border-border-hairline"
                   }`}
                 >
@@ -157,7 +157,7 @@ export default function Desktop4() {
             {compareFacilityIds.length > 0 && (
               <Link
                 href="/compare"
-                className="px-4 py-2 rounded-full bg-dark-slate text-electric-volt text-xs font-bold flex items-center gap-1.5 hover:bg-deep-carbon transition-colors"
+                className="px-4 py-2 rounded-full bg-primary text-on-primary text-xs font-bold flex items-center gap-1.5 hover:bg-tertiary transition-colors"
               >
                 <Icon name="compare_arrows" className="text-[15px]" />
                 <span>جدول المقارنة ({compareFacilityIds.length} من 4)</span>

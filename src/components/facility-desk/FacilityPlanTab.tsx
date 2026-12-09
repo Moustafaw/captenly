@@ -116,16 +116,16 @@ export function FacilityPlanTab({ facility, readOnly = false, onFeedback }: Faci
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Current Subscription Card */}
-      <section className="rounded-3xl bg-deep-carbon text-on-primary p-6 border border-primary/40 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Current Subscription Card (F11 Light Surface) */}
+      <section className="rounded-2xl bg-surface-card text-on-surface p-5 md:p-6 border border-outline-variant shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <span className="inline-block px-3 py-1 rounded-full bg-lime-tint text-primary text-xs font-black">
+          <span className="inline-block px-3 py-1 rounded-full bg-lime-tint text-primary border border-primary/20 text-xs font-black">
             الباقة الفعّالة حالياً
           </span>
-          <h2 className="text-xl font-black text-on-primary mt-2">
+          <h2 className="text-xl font-black text-on-surface mt-2">
             {TIER_LABELS[currentTier] || TIER_LABELS.free_founding}
           </h2>
-          <p className="text-xs text-lime-tint/85 mt-1 leading-relaxed max-w-xl">
+          <p className="text-xs text-on-surface-variant mt-1 leading-relaxed max-w-xl">
             يتم تفعيل الترقيات في هذه المرحلة عبر مراجعة إيصال التحويل اليدوي (InstaPay / فودافون كاش / تحويل بنكي) من قِبل إدارة كابتنلي.
           </p>
         </div>
@@ -133,7 +133,7 @@ export function FacilityPlanTab({ facility, readOnly = false, onFeedback }: Faci
         <button
           type="button"
           onClick={() => loadPlanRequests()}
-          className="px-4 py-2 rounded-full bg-surface-card/15 hover:bg-surface-card/25 text-on-primary text-xs font-bold shrink-0 cursor-pointer"
+          className="px-4 py-2 rounded-full bg-canvas-alabaster hover:bg-lime-tint text-on-surface hover:text-primary border border-outline-variant text-xs font-bold shrink-0 cursor-pointer transition-colors"
         >
           تحديث حالة الطلبات ↻
         </button>

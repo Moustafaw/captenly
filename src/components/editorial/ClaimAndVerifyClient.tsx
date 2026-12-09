@@ -388,34 +388,34 @@ export function ClaimAndVerifyClient({
   return (
     <div className="min-h-screen bg-canvas-alabaster pt-6 pb-16">
       <div className="max-w-[1120px] mx-auto px-margin lg:px-margin-desktop py-space-lg flex flex-col gap-space-lg">
-        {/* Hero */}
-        <section className="rounded-[20px] bg-dark-slate text-surface-card p-8 md:p-10 shadow-lg flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+        {/* Hero (F01 Light Surface) */}
+        <section className="rounded-2xl bg-surface-card text-on-surface p-6 md:p-8 shadow-xs border border-outline-variant flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="flex flex-col gap-3 max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-deep-carbon text-electric-volt font-badge-label text-badge-label w-fit">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-lime-tint text-primary border border-primary/20 font-badge-label text-badge-label w-fit">
               <Icon name="verified" className="text-[16px]" />
               <span>التوثيق والمطالبة المجانية بالصفحات — 0% عمولة على الاشتراكات</span>
             </div>
-            <h1 className="font-hero-headline text-[30px] md:text-[34px] text-surface-card leading-tight">
+            <h1 className="font-hero-headline text-[26px] md:text-[32px] text-on-surface leading-tight">
               {lockedRoleMode === "facility"
                 ? "أضف منشأتك أو أكاديميتك وحدد موقعها على الخريطة مجاناً"
                 : lockedRoleMode === "coach"
                 ? "وثّق ملفك وشهاداتك ككابتن معتمد في أقل من 3 دقائق"
                 : "سجّل منشأتك أو أكاديميتك مجاناً أو وثّق ملفك ككابتن"}
             </h1>
-            <p className="font-body-default text-surface-container-high">
+            <p className="font-body-default text-on-surface-variant">
               تظهر المنشأة أو الأكاديمية للسبّاحين فوراً فور حفظ بياناتها وتحديد موقعها على الخريطة، بينما تبقى أوراق التوثيق بالشارة الخضراء خطوة اختيارية لتعزيز الثقة والأفضلية في الظهور.
             </p>
           </div>
 
           {!lockedRoleMode ? (
-            <div className="flex flex-col sm:flex-row gap-2 shrink-0 bg-deep-carbon p-1.5 rounded-full">
+            <div className="flex flex-col sm:flex-row gap-2 shrink-0 bg-surface-container-low border border-outline-variant p-1.5 rounded-full">
               <button
                 type="button"
                 onClick={() => switchTabMode("facility")}
                 className={`px-5 py-2.5 rounded-full font-badge-label text-badge-label transition-all ${
                   effectiveMode === "facility"
-                    ? "bg-electric-volt text-dark-slate"
-                    : "text-surface-container-high hover:text-white"
+                    ? "bg-primary text-on-primary shadow-xs"
+                    : "text-on-surface-variant hover:text-primary"
                 }`}
               >
                 إدارة نادي / أكاديمية
@@ -425,15 +425,15 @@ export function ClaimAndVerifyClient({
                 onClick={() => switchTabMode("coach")}
                 className={`px-5 py-2.5 rounded-full font-badge-label text-badge-label transition-all ${
                   effectiveMode === "coach"
-                    ? "bg-electric-volt text-dark-slate"
-                    : "text-surface-container-high hover:text-white"
+                    ? "bg-primary text-on-primary shadow-xs"
+                    : "text-on-surface-variant hover:text-primary"
                 }`}
               >
                 تسجيل وتوثيق كابتن
               </button>
             </div>
           ) : (
-            <div className="px-4 py-2 rounded-full bg-deep-carbon text-electric-volt font-badge-label text-badge-label shrink-0">
+            <div className="px-4 py-2 rounded-full bg-lime-tint text-primary border border-primary/20 font-badge-label text-badge-label shrink-0">
               {lockedRoleMode === "facility" ? "صلاحية حساب منشأة / أكاديمية ✓" : "صلاحية حساب كابتن ✓"}
             </div>
           )}
@@ -544,7 +544,7 @@ export function ClaimAndVerifyClient({
                 <>
                   <Link
                     href={`/academy/${publishedFacilitySlug}`}
-                    className="px-4 py-2 rounded-full bg-dark-slate text-electric-volt font-badge-label text-badge-label shadow-sm"
+                    className="px-4 py-2 rounded-full bg-primary text-on-primary font-badge-label text-badge-label shadow-sm hover:bg-tertiary transition-colors"
                   >
                     عرض الصفحة العامة ←
                   </Link>
@@ -797,7 +797,7 @@ export function ClaimAndVerifyClient({
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full py-3.5 rounded-full bg-dark-slate text-electric-volt font-card-title text-card-title hover:opacity-95 transition-opacity shadow-md disabled:opacity-60"
+                className="w-full py-3.5 rounded-full bg-primary hover:bg-tertiary text-on-primary font-card-title text-card-title transition-colors shadow-md disabled:opacity-60"
               >
                 {submitting
                   ? "جاري النشر والحفظ..."
@@ -1087,7 +1087,7 @@ export function ClaimAndVerifyClient({
                           onClick={() => toggleSpec(spec)}
                           className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${
                             active
-                              ? "bg-dark-slate text-electric-volt"
+                              ? "bg-primary text-on-primary"
                               : "bg-surface-snow text-text-muted hover:text-dark-slate"
                           }`}
                         >
@@ -1102,7 +1102,7 @@ export function ClaimAndVerifyClient({
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full py-3.5 rounded-full bg-dark-slate text-electric-volt font-card-title text-card-title hover:opacity-95 transition-opacity shadow-md disabled:opacity-60"
+                className="w-full py-3.5 rounded-full bg-primary hover:bg-tertiary text-on-primary font-card-title text-card-title transition-colors shadow-md disabled:opacity-60"
               >
                 {submitting ? "جاري إرسال طلب التوثيق..." : "إرسال طلب التوثيق ككابتن للمراجعة الإدارية ←"}
               </button>

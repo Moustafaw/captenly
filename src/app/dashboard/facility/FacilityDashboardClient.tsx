@@ -264,7 +264,7 @@ export default function FacilityDashboardPage() {
         <div className="max-w-3xl mx-auto px-4 flex flex-col gap-6">
           <div className="rounded-3xl bg-surface-card p-6 md:p-8 shadow-sm border border-outline-variant flex flex-col gap-5">
             <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-2xl bg-deep-carbon text-on-primary flex items-center justify-center">
+              <div className="w-12 h-12 rounded-2xl bg-lime-tint text-primary border border-primary/20 flex items-center justify-center">
                 <Icon name="pool" size={24} />
               </div>
               <div>
@@ -420,21 +420,20 @@ export default function FacilityDashboardPage() {
           </div>
         )}
 
-        {/* Facility Header */}
-        <section className="rounded-3xl bg-deep-carbon text-on-primary p-6 md:p-8 shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-6 border border-primary/40">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
+        {/* Facility Header (F02 Light Surface) */}
+        <section className="rounded-2xl bg-surface-card text-on-surface p-5 md:p-6 shadow-xs border border-outline-variant flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
             {!isStaffMode || staffRole === "general_staff" ? (
               <AvatarUploader
                 size="lg"
                 shape="rounded"
-                darkSurface
                 initialUrl={facility.heroImage}
                 titleAr="ضبط وتكبير صورة أو شعار المنشأة"
                 labelAr="تغيير صورة المنشأة"
                 onLocalSelect={(dataUrl) => updateFacilityHeroImage(facility.id, dataUrl)}
               />
             ) : (
-              <div className="w-20 h-20 rounded-2xl overflow-hidden bg-surface-card/10 border-2 border-surface-card/25 flex items-center justify-center shrink-0">
+              <div className="w-20 h-20 rounded-2xl overflow-hidden bg-lime-tint border border-primary/20 text-primary flex items-center justify-center shrink-0">
                 {facility.heroImage ? (
                   <img
                     src={facility.heroImage}
@@ -447,15 +446,15 @@ export default function FacilityDashboardPage() {
               </div>
             )}
 
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-1.5">
               <div className="flex items-center gap-2 flex-wrap">
                 <span
                   className={`text-xs font-bold px-3 py-1 rounded-full ${
                     isUnclaimed
-                      ? "bg-amber-400/20 text-amber-200"
+                      ? "bg-amber-50 text-amber-800 border border-amber-200"
                       : facility.supplyStatus === "verified_active"
-                        ? "bg-emerald-400/20 text-emerald-100 border border-emerald-300/30"
-                        : "bg-surface-card/15 text-on-primary"
+                        ? "bg-lime-tint text-primary border border-primary/20"
+                        : "bg-surface-container-low text-on-surface border border-outline-variant"
                   }`}
                 >
                   {isUnclaimed
@@ -464,7 +463,7 @@ export default function FacilityDashboardPage() {
                       ? "✓ منشأة موثقة رسمياً بالشارة الخضراء"
                       : "✓ منشأة منشورة وتُدار عبر حسابك"}
                 </span>
-                <span className="text-xs text-lime-tint/90">
+                <span className="text-xs font-bold text-on-surface-variant">
                   {facility.city}
                   {facility.district ? ` • ${facility.district}` : ""}
                   {facility.locations && facility.locations.length > 1
@@ -474,8 +473,8 @@ export default function FacilityDashboardPage() {
                 <span
                   className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
                     effectiveOffline
-                      ? "bg-amber-400 text-deep-carbon"
-                      : "bg-surface-card/15 text-lime-tint"
+                      ? "bg-amber-100 text-amber-900 border border-amber-300"
+                      : "bg-lime-tint text-primary border border-primary/20"
                   }`}
                 >
                   {effectiveOffline
@@ -484,19 +483,19 @@ export default function FacilityDashboardPage() {
                 </span>
               </div>
 
-              <h1 className="text-2xl md:text-3xl font-black text-on-primary">
+              <h1 className="text-xl md:text-2xl font-black text-on-surface">
                 {isStaffMode && activeStaffAssignment
                   ? `${facility.nameAr} — (${activeStaffAssignment.roleTitleAr})`
-                  : `غرفة عمليات وإدارة المنشأة: ${facility.nameAr}`}
+                  : `لوحة إدارة المنشأة: ${facility.nameAr}`}
               </h1>
-              <p className="text-xs md:text-sm text-lime-tint/85 max-w-2xl leading-relaxed">
+              <p className="text-xs md:text-sm text-on-surface-variant max-w-2xl leading-relaxed">
                 بوابة QR ميدانية أوفلاين، رقابة حضور اليوم، تسعير مية ديناميكي لكل منشأة مع
                 الخصومات، ربط الأكاديميات وصلاحيات مسح الكباتن.
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             {(pendingOfflineCount > 0 || (syncStatusSummary?.failedCount ?? 0) > 0) && (
               <button
                 type="button"
@@ -526,7 +525,7 @@ export default function FacilityDashboardPage() {
                 className={`px-4 py-2.5 rounded-full text-xs font-black cursor-pointer ${
                   (syncStatusSummary?.failedCount ?? 0) > 0
                     ? "bg-error text-on-primary hover:opacity-90"
-                    : "bg-amber-400 text-deep-carbon hover:bg-amber-300"
+                    : "bg-amber-100 text-amber-900 border border-amber-300 hover:bg-amber-200"
                 }`}
               >
                 {(syncStatusSummary?.failedCount ?? 0) > 0
@@ -541,7 +540,7 @@ export default function FacilityDashboardPage() {
               <>
                 <Link
                   href="/dashboard/facility/gate"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-surface-card text-deep-carbon font-black text-xs hover:bg-lime-tint shadow-sm transition-all"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-primary text-on-primary font-black text-xs hover:bg-tertiary shadow-xs transition-all"
                 >
                   <Icon name="qr_code_scanner" size={18} />
                   <span>فتح كشك البوابة QR</span>
@@ -549,7 +548,7 @@ export default function FacilityDashboardPage() {
                 <button
                   type="button"
                   onClick={() => setScannerOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-primary text-on-primary font-bold text-xs hover:bg-tertiary border border-surface-card/20 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-lime-tint text-primary font-bold text-xs hover:bg-primary/15 border border-primary/20 cursor-pointer transition-colors"
                 >
                   <Icon name="photo_camera" size={16} />
                   <span>مسح سريع من اللوحة</span>
@@ -559,13 +558,13 @@ export default function FacilityDashboardPage() {
 
             <Link
               href="/claim"
-              className="px-4 py-2.5 rounded-full bg-surface-card/10 hover:bg-surface-card/20 text-on-primary font-bold text-xs text-center border border-surface-card/15"
+              className="px-4 py-2.5 rounded-full bg-canvas-alabaster hover:bg-lime-tint text-on-surface hover:text-primary font-bold text-xs text-center border border-outline-variant transition-colors"
             >
               تعديل المواقع والفروع
             </Link>
             <Link
               href={`/academy/${facility.slug}`}
-              className="px-4 py-2.5 rounded-full bg-surface-card/10 hover:bg-surface-card/20 text-on-primary font-bold text-xs text-center border border-surface-card/15"
+              className="px-4 py-2.5 rounded-full bg-canvas-alabaster hover:bg-lime-tint text-on-surface hover:text-primary font-bold text-xs text-center border border-outline-variant transition-colors"
             >
               معاينة صفحة المنشأة العامة ←
             </Link>

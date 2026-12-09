@@ -60,22 +60,22 @@ export default function Desktop14() {
           </Link>
         </div>
 
-        <div className="rounded-xl lg:rounded-[20px] bg-dark-slate text-on-primary p-6 md:p-8 shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-5">
+        <div className="rounded-xl lg:rounded-2xl bg-surface-card text-on-surface border border-outline-variant p-6 md:p-8 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-5">
           <div className="flex flex-col gap-2">
-            <span className="self-start px-3 py-1 rounded-full bg-primary/85 text-on-primary font-badge-label text-[11px]">
+            <span className="self-start px-3 py-1 rounded-full bg-lime-tint text-primary border border-primary/20 font-badge-label text-[11px]">
               دفتر الحصص QR · 0% عمولة
             </span>
-            <h1 className="font-hero-headline-mobile lg:font-hero-headline text-on-primary">
+            <h1 className="font-hero-headline-mobile lg:font-hero-headline text-on-surface">
               اختر نوع حسابك للبدء أو توليد كود عضويتك
             </h1>
-            <p className="font-body-compact text-on-primary/80 max-w-xl">
+            <p className="font-body-compact text-on-surface-variant max-w-xl">
               سجّل بضغطة واحدة عبر Google أو اختر نوع الحساب المناسب لك؛ يحصل كل متدرب على كود عضوية فريد (CAP-M-XXXX) لتفعيل الـ QR مع أي كابتن أو أكاديمية.
             </p>
           </div>
           <div className="flex flex-col gap-2.5 shrink-0">
             <GoogleSignInButton
               labelAr="المتابعة عبر حساب Google"
-              variant="dark"
+              variant="light"
               className="sm:min-w-[235px]"
             />
             <Link

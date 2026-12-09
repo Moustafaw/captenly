@@ -154,8 +154,8 @@ export default function Phone12() {
       className="screen-root bg-canvas-alabaster font-body-default min-h-screen px-4 pt-5 pb-24 flex flex-col gap-4"
       dir="rtl"
     >
-      {/* Coach Header */}
-      <section className="rounded-3xl bg-deep-carbon text-on-primary p-5 shadow-sm flex flex-col gap-3 border border-primary/40">
+      {/* Coach Header (C01 Mobile Light Surface) */}
+      <section className="rounded-2xl bg-surface-card text-on-surface p-4 shadow-xs flex flex-col gap-3 border border-outline-variant">
         {activeCoach ? (
           <>
             <div className="flex items-center gap-3">
@@ -163,29 +163,31 @@ export default function Phone12() {
                 <img
                   src={coachAvatarUrl}
                   alt={activeCoach.fullNameAr}
-                  className="w-12 h-12 rounded-2xl object-cover border-2 border-lime-tint/50 shrink-0"
+                  className="w-12 h-12 rounded-2xl object-cover border-2 border-primary/25 shrink-0"
                 />
               ) : (
-                <div className="w-12 h-12 rounded-2xl bg-primary/30 text-on-primary flex items-center justify-center font-black text-base border-2 border-lime-tint/40 shrink-0">
+                <div className="w-12 h-12 rounded-2xl bg-lime-tint text-primary flex items-center justify-center font-black text-base border border-primary/20 shrink-0">
                   {activeCoach.fullNameAr.slice(0, 2)}
                 </div>
               )}
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-surface-card/15 text-lime-tint">
+                  <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-lime-tint text-primary border border-primary/20">
                     {activeCoach.isVerifiedCoach
                       ? `✓ موثق (${activeCoach.SingleCoachId})`
                       : `● كابتن نشط (${activeCoach.SingleCoachId})`}
                   </span>
                   <span
                     className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                      effectiveOffline ? "bg-amber-400 text-deep-carbon" : "bg-surface-card/10 text-lime-tint"
+                      effectiveOffline
+                        ? "bg-amber-100 text-amber-900 border border-amber-300"
+                        : "bg-surface-container-low text-on-surface-variant border border-outline-variant"
                     }`}
                   >
                     {effectiveOffline ? "أوفلاين" : "مزامن"}
                   </span>
                 </div>
-                <h1 className="font-black text-base truncate mt-1 text-on-primary">
+                <h1 className="font-black text-base truncate mt-1 text-on-surface">
                   أهلاً كابتن {activeCoach.fullNameAr}
                 </h1>
               </div>
@@ -193,20 +195,20 @@ export default function Phone12() {
             <div className="flex flex-wrap gap-2">
               <Link
                 href={`/c/${activeCoach.slug}`}
-                className="px-3.5 py-1.5 rounded-full bg-surface-card text-deep-carbon text-xs font-black"
+                className="px-3.5 py-1.5 rounded-full bg-primary text-on-primary text-xs font-black"
               >
                 عرض ملفي العام
               </Link>
               <Link
                 href="/dashboard/athlete/settings"
-                className="px-3 py-1.5 rounded-full bg-surface-card/15 text-on-primary text-xs font-bold"
+                className="px-3 py-1.5 rounded-full bg-canvas-alabaster text-on-surface border border-outline-variant text-xs font-bold"
               >
                 الإعدادات
               </Link>
               {!activeCoach.isVerifiedCoach && (
                 <Link
                   href="/claim?mode=coach"
-                  className="px-3 py-1.5 rounded-full bg-primary text-on-primary text-xs font-bold"
+                  className="px-3 py-1.5 rounded-full bg-lime-tint text-primary border border-primary/20 text-xs font-bold"
                 >
                   توثيق اختياري ←
                 </Link>
@@ -214,24 +216,24 @@ export default function Phone12() {
             </div>
           </>
         ) : (
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-2.5">
             <div className="flex items-center gap-3">
               {coachAvatarUrl ? (
                 <img
                   src={coachAvatarUrl}
                   alt={currentPersona.fullNameAr}
-                  className="w-12 h-12 rounded-2xl object-cover border-2 border-lime-tint/50 shrink-0"
+                  className="w-12 h-12 rounded-2xl object-cover border-2 border-primary/25 shrink-0"
                 />
               ) : (
-                <div className="w-12 h-12 rounded-2xl bg-primary/30 text-on-primary flex items-center justify-center font-black text-base border-2 border-lime-tint/40 shrink-0">
+                <div className="w-12 h-12 rounded-2xl bg-lime-tint text-primary flex items-center justify-center font-black text-base border border-primary/20 shrink-0">
                   {currentPersona.fullNameAr.slice(0, 2)}
                 </div>
               )}
               <div>
-                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-surface-card/15 text-lime-tint w-fit">
+                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-lime-tint text-primary border border-primary/20 w-fit">
                   بوابة الكابتن وتفعيل السباحين
                 </span>
-                <h1 className="font-black text-base text-on-primary mt-1">
+                <h1 className="font-black text-base text-on-surface mt-1">
                   أهلاً كابتن {currentPersona.fullNameAr} — وثّق ملفك لإصدار الشارات
                 </h1>
               </div>
@@ -239,13 +241,13 @@ export default function Phone12() {
             <div className="flex flex-wrap gap-2">
               <Link
                 href="/claim?mode=coach"
-                className="px-4 py-2 rounded-full bg-surface-card text-deep-carbon text-xs font-black"
+                className="px-4 py-2 rounded-full bg-primary text-on-primary text-xs font-black"
               >
                 وثّق حسابك ككابتن الآن ✓
               </Link>
               <Link
                 href="/dashboard/athlete/settings"
-                className="px-3.5 py-2 rounded-full bg-surface-card/10 text-on-primary text-xs font-bold"
+                className="px-3.5 py-2 rounded-full bg-canvas-alabaster text-on-surface border border-outline-variant text-xs font-bold"
               >
                 الإعدادات والصورة
               </Link>

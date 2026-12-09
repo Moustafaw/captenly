@@ -46,22 +46,22 @@ export default function Desktop17() {
   return (
     <div className="screen-root bg-canvas-alabaster font-body-default text-body-default text-on-surface antialiased min-h-screen pt-6 pb-16">
       <div className="max-w-[1180px] mx-auto px-margin lg:px-margin-desktop flex flex-col gap-space-lg">
-        <section className="rounded-2xl bg-dark-slate text-surface-card p-8 md:p-10 shadow-card border border-deep-carbon flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <section className="rounded-2xl bg-surface-card text-on-surface p-6 md:p-8 shadow-xs border border-outline-variant flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="flex flex-col gap-3 max-w-2xl">
-            <span className="px-3 py-1 rounded-full bg-deep-carbon text-electric-volt text-xs font-extrabold tracking-wide w-fit">
+            <span className="px-3 py-1 rounded-full bg-lime-tint text-primary border border-primary/20 text-xs font-extrabold tracking-wide w-fit">
               منظومة شارات التوثيق الخمس المعتمدة (01–05)
             </span>
-            <h1 className="font-hero-headline text-[26px] md:text-[32px] leading-[1.38] text-surface-card">
+            <h1 className="font-hero-headline text-[26px] md:text-[32px] leading-[1.38] text-on-surface">
               كيف تراجع كابتنلي مستندات الكباتن والمنشآت وتعرض شارات التوثيق؟
             </h1>
-            <p className="font-body-default text-surface-container-high leading-relaxed">
+            <p className="font-body-default text-on-surface-variant leading-relaxed">
               لا تُنشر أي ملفات كباتن دون مراجعة المستندات وتوثيق رقم الهاتف. تعني الشارة حرفياً «راجعنا [المستند] بتاريخ [التاريخ]» ولا تُعد اعتماداً حكومياً أو من وزارة الشباب والرياضة.
             </p>
           </div>
           {(isFacilityManager || isCoach || !isAuthenticated) && (
             <Link
               href={isFacilityManager ? "/dashboard/facility" : isCoach ? "/dashboard/coach" : "/claim"}
-              className="px-6 py-3 rounded-full bg-electric-volt text-dark-slate font-card-title-sm shrink-0 text-center hover:brightness-95 transition"
+              className="px-6 py-3 rounded-full bg-primary hover:bg-tertiary text-on-primary font-card-title-sm shrink-0 text-center transition"
             >
               {isFacilityManager ? "لوحة إدارة منشأتك" : isCoach ? "إدارة ملفك وشهاداتك" : "وثّق منشأتك أو ملفك الآن"}
             </Link>
