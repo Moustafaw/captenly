@@ -129,6 +129,12 @@ export default function CoachPublicProfilePage() {
     ? coach.badges.filter((b) => !b.status || b.status === "active")
     : [];
   const isOfficiallyVerified = Boolean(coach.isVerifiedCoach && activeBadges.length > 0);
+  const isOwnCoachProfile =
+    isAuthenticated &&
+    (currentPersona.linkedCoachId === coach.id ||
+      (Boolean(currentPersona.memberCode) &&
+        coach.SingleCoachId.toUpperCase() === (currentPersona.memberCode || "").toUpperCase()));
+  const isFacilityAccount = isAuthenticated && currentPersona.role === "facility_manager";
 
   return (
     <div className="min-h-screen bg-canvas-alabaster pt-6 pb-20 lg:pb-16">
@@ -227,37 +233,73 @@ export default function CoachPublicProfilePage() {
               </div>
             </div>
 
-            <ContactChannelsBar
-              supplyStatus="verified_active"
-              whatsappNumber={coach.whatsappNumber}
-              facebookUrl={coach.facebookUrl}
-              instagramUrl={coach.instagramUrl}
-              onWhatsappClick={handleWhatsappLead}
-              fullWidthPrimary
-            />
+            {isOwnCoachProfile ? (
+              <div className="rounded-2xl bg-lime-tint/80 border border-primary/25 p-4 flex flex-col gap-2.5">
+                <div className="text-xs font-extrabold text-on-surface flex items-center gap-1.5">
+                  <Icon name="verified_user" className="text-[16px] text-primary shrink-0" />
+                  <span>أنت تعاين ملفك العام ككابتن</span>
+                </div>
+                <p className="text-[11px] text-on-surface-variant leading-relaxed">
+                  تعديل الأسعار، المواعيد، والشهادات يتم مباشرة من لوحة الكابتن.
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Link
+                    href="/dashboard/coach"
+                    className="flex-1 py-2.5 px-4 rounded-full bg-primary hover:bg-tertiary text-on-primary text-xs font-bold text-center shadow-xs transition-colors"
+                  >
+                    إدارة ملفي والباقات ←
+                  </Link>
+                  <ShareButton
+                    title={`${coach.fullNameAr} — ${coach.titleAr || "كابتن سباحة موثق"} | كابتنلي`}
+                    text={`ملف ${coach.fullNameAr} المعتمد على منصة كابتنلي (${coach.city})`}
+                    label="مشاركة"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-full bg-surface-card border border-outline-variant text-on-surface hover:text-primary text-xs font-bold transition cursor-pointer"
+                  />
+                </div>
+              </div>
+            ) : (
+              <>
+                <ContactChannelsBar
+                  supplyStatus="verified_active"
+                  whatsappNumber={coach.whatsappNumber}
+                  facebookUrl={coach.facebookUrl}
+                  instagramUrl={coach.instagramUrl}
+                  onWhatsappClick={handleWhatsappLead}
+                  fullWidthPrimary
+                />
 
-            <button
-              type="button"
-              onClick={() => setJoinModalOpen(true)}
-              className="w-full py-2.5 px-4 rounded-full bg-dark-slate hover:bg-deep-carbon text-electric-volt text-xs font-bold text-center inline-flex items-center justify-center gap-1.5 shadow-sm transition-colors"
-            >
-              <Icon name="person_add" className="text-[16px]" />
-              <span>إرسال طلب انضمام</span>
-            </button>
+                {!isFacilityAccount ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setJoinModalOpen(true)}
+                      className="w-full py-2.5 px-4 rounded-full bg-dark-slate hover:bg-deep-carbon text-electric-volt text-xs font-bold text-center inline-flex items-center justify-center gap-1.5 shadow-sm transition-colors"
+                    >
+                      <Icon name="person_add" className="text-[16px]" />
+                      <span>إرسال طلب انضمام</span>
+                    </button>
 
-            <Link
-              href={`/booking?coach=${coach.slug}`}
-              onClick={(e) => {
-                if (!isAuthenticated) {
-                  e.preventDefault();
-                  openAuthGateModal(`تجهيز حجز تدريب مع ${coach.fullNameAr}`);
-                }
-              }}
-              className="w-full py-2.5 px-4 rounded-full bg-primary hover:bg-tertiary text-on-primary text-xs font-bold text-center inline-flex items-center justify-center gap-1.5 shadow-sm transition-colors"
-            >
-              <Icon name="calendar_month" className="text-[16px]" />
-              <span>تجهيز طلب حجز باقة وربط الكود ←</span>
-            </Link>
+                    <Link
+                      href={`/booking?coach=${coach.slug}`}
+                      onClick={(e) => {
+                        if (!isAuthenticated) {
+                          e.preventDefault();
+                          openAuthGateModal(`تجهيز حجز تدريب مع ${coach.fullNameAr}`);
+                        }
+                      }}
+                      className="w-full py-2.5 px-4 rounded-full bg-primary hover:bg-tertiary text-on-primary text-xs font-bold text-center inline-flex items-center justify-center gap-1.5 shadow-sm transition-colors"
+                    >
+                      <Icon name="calendar_month" className="text-[16px]" />
+                      <span>تجهيز طلب حجز باقة وربط الكود ←</span>
+                    </Link>
+                  </>
+                ) : (
+                  <p className="rounded-xl bg-surface-container-low border border-outline-variant p-3 text-[11px] font-bold text-on-surface-variant text-center">
+                    أنت تتصفح بحساب منشأة — الحجز متاح لحسابات السباحين وأولياء الأمور
+                  </p>
+                )}
+              </>
+            )}
 
             {leadCode && (
               <span className="text-xs text-primary font-bold font-mono text-center">

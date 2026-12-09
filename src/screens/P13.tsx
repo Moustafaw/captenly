@@ -130,6 +130,16 @@ export default function Phone13() {
           st.facilityId === facility.id &&
           (!st.invitationStatus || st.invitationStatus === "accepted")
       ));
+  const isOwnFacility =
+    isAuthenticated &&
+    (currentPersona.linkedFacilityId === facility.id ||
+      myStaffAssignments.some(
+        (st) =>
+          st.facilityId === facility.id &&
+          (!st.invitationStatus || st.invitationStatus === "accepted")
+      ));
+  const isOtherFacilityManager =
+    isAuthenticated && currentPersona.role === "facility_manager" && !isOwnFacility;
   const branchLocations =
     Array.isArray(facility.locations) && facility.locations.length > 0
       ? facility.locations
@@ -533,37 +543,71 @@ export default function Phone13() {
       </div>
 
       {/* Action Buttons */}
-      {!isUnclaimed && (
-        <div className="flex flex-col gap-2.5 pt-1">
-          <ContactChannelsBar
-            supplyStatus={facility.supplyStatus}
-            whatsappNumber={facility.whatsappNumber}
-            facebookUrl={facility.facebookUrl}
-            instagramUrl={facility.instagramUrl}
-            onWhatsappClick={handleWhatsapp}
-            fullWidthPrimary
-          />
-          <button
-            type="button"
-            onClick={() => setJoinModalOpen(true)}
-            className="py-3 rounded-full bg-dark-slate hover:bg-deep-carbon text-electric-volt text-xs font-black inline-flex items-center justify-center gap-1.5 shadow-sm transition"
-          >
-            <Icon name="person_add" className="text-[16px]" />
-            <span>إرسال طلب انضمام</span>
-          </button>
-          <Link
-            href={`/booking?facility=${facility.slug}`}
-            onClick={(e) => {
-              if (!isAuthenticated) {
-                e.preventDefault();
-                openAuthGateModal("تجهيز الحجز والتسجيل");
-              }
-            }}
-            className="py-3 rounded-full bg-primary hover:bg-tertiary text-on-primary text-xs font-black text-center shadow-sm transition"
-          >
-            تجهيز الحجز ←
-          </Link>
+      {isOwnFacility ? (
+        <div className="rounded-2xl bg-lime-tint/80 border border-primary/25 p-4 flex flex-col gap-2.5">
+          <div className="text-xs font-extrabold text-on-surface flex items-center gap-1.5">
+            <Icon name="verified_user" className="text-[16px] text-primary shrink-0" />
+            <span>أنت تعاين صفحة منشأتك العامة</span>
+          </div>
+          <p className="text-[11px] text-on-surface-variant leading-relaxed">
+            هذه معاينة لصفحتك كما يراها الجمهور؛ يمكنك إدارة الباقات وطلبات الانضمام مباشرة من لوحة المنشأة.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/dashboard/facility"
+              className="flex-1 py-2.5 px-4 rounded-full bg-primary hover:bg-tertiary text-on-primary text-xs font-black text-center shadow-xs transition"
+            >
+              إدارة المنشأة والباقات ←
+            </Link>
+            <ShareButton
+              title={`${facility.nameAr} — ${facility.city} | كابتنلي`}
+              text={`تعرّف على مواعيد وباقات ${facility.nameAr} على منصة كابتنلي`}
+              label="مشاركة"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-full bg-surface-card border border-outline-variant text-on-surface text-xs font-bold cursor-pointer"
+            />
+          </div>
         </div>
+      ) : (
+        !isUnclaimed && (
+          <div className="flex flex-col gap-2.5 pt-1">
+            <ContactChannelsBar
+              supplyStatus={facility.supplyStatus}
+              whatsappNumber={facility.whatsappNumber}
+              facebookUrl={facility.facebookUrl}
+              instagramUrl={facility.instagramUrl}
+              onWhatsappClick={handleWhatsapp}
+              fullWidthPrimary
+            />
+            {!isOtherFacilityManager ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setJoinModalOpen(true)}
+                  className="py-3 rounded-full bg-dark-slate hover:bg-deep-carbon text-electric-volt text-xs font-black inline-flex items-center justify-center gap-1.5 shadow-sm transition"
+                >
+                  <Icon name="person_add" className="text-[16px]" />
+                  <span>إرسال طلب انضمام</span>
+                </button>
+                <Link
+                  href={`/booking?facility=${facility.slug}`}
+                  onClick={(e) => {
+                    if (!isAuthenticated) {
+                      e.preventDefault();
+                      openAuthGateModal("تجهيز الحجز والتسجيل");
+                    }
+                  }}
+                  className="py-3 rounded-full bg-primary hover:bg-tertiary text-on-primary text-xs font-black text-center shadow-sm transition"
+                >
+                  تجهيز الحجز ←
+                </Link>
+              </>
+            ) : (
+              <p className="rounded-xl bg-surface-container-low border border-outline-variant p-3 text-[11px] font-bold text-on-surface-variant text-center">
+                أنت تتصفح بحساب منشأة — الحجز متاح لحسابات السباحين وأولياء الأمور
+              </p>
+            )}
+          </div>
+        )
       )}
       <GuestFloatingAuthBar contextLabelAr={`أنشئ حسابك على Captenly لحفظ ${facility.nameAr} أو مقارنتها والتواصل المباشر`} />
       <JoinRequestModal

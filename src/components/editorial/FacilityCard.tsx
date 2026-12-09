@@ -40,6 +40,8 @@ export function FacilityCard({
   const inCompare = compareFacilityIds.includes(facility.id);
   const isUnclaimed = facility.supplyStatus === "seeded_unclaimed";
   const isVerified = facility.supplyStatus === "verified_active";
+  const isOwnFacility =
+    currentPersona.role !== "guest" && currentPersona.linkedFacilityId === facility.id;
   const bookablePackages = getFacilityBookablePackages(facility);
   const basePackage = bookablePackages[0];
   const startingPrice = getFacilityStartingPriceEgp(facility);
@@ -247,7 +249,7 @@ export function FacilityCard({
                 : "bg-primary hover:bg-tertiary text-on-primary"
             }`}
           >
-            {isUnclaimed ? "عرض الموقع" : "التفاصيل"}
+            {isOwnFacility ? "صفحتي" : isUnclaimed ? "عرض الموقع" : "التفاصيل"}
           </Link>
           <button
             type="button"
@@ -483,16 +485,25 @@ export function FacilityCard({
             href={`/academy/${facility.slug}`}
             className="px-3.5 py-2 rounded-full bg-primary hover:bg-tertiary text-on-primary font-badge-label text-[12px] transition-colors shrink-0"
           >
-            التفاصيل
+            {isOwnFacility ? "معاينة صفحتي" : "التفاصيل"}
           </Link>
-          <ContactChannelsBar
-            supplyStatus={facility.supplyStatus}
-            whatsappNumber={facility.whatsappNumber}
-            facebookUrl={facility.facebookUrl}
-            instagramUrl={facility.instagramUrl}
-            onWhatsappClick={handleWhatsappLead}
-            compact
-          />
+          {isOwnFacility ? (
+            <Link
+              href="/dashboard/facility"
+              className="px-3.5 py-2 rounded-full bg-lime-tint text-primary hover:bg-primary/15 font-badge-label text-[12px] transition-colors shrink-0"
+            >
+              لوحة المنشأة
+            </Link>
+          ) : (
+            <ContactChannelsBar
+              supplyStatus={facility.supplyStatus}
+              whatsappNumber={facility.whatsappNumber}
+              facebookUrl={facility.facebookUrl}
+              instagramUrl={facility.instagramUrl}
+              onWhatsappClick={handleWhatsappLead}
+              compact
+            />
+          )}
         </div>
 
         <button

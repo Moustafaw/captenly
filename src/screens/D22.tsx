@@ -131,6 +131,16 @@ export default function Desktop22() {
           st.facilityId === facility.id &&
           (!st.invitationStatus || st.invitationStatus === "accepted")
       ));
+  const isOwnFacility =
+    isAuthenticated &&
+    (currentPersona.linkedFacilityId === facility.id ||
+      myStaffAssignments.some(
+        (st) =>
+          st.facilityId === facility.id &&
+          (!st.invitationStatus || st.invitationStatus === "accepted")
+      ));
+  const isOtherFacilityManager =
+    isAuthenticated && currentPersona.role === "facility_manager" && !isOwnFacility;
   const branchLocations =
     Array.isArray(facility.locations) && facility.locations.length > 0
       ? facility.locations
@@ -323,36 +333,59 @@ export default function Desktop22() {
 
             <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-[#0F172A]/8">
               <div className="flex flex-wrap items-center gap-2.5">
-                <ContactChannelsBar
-                  supplyStatus={facility.supplyStatus}
-                  whatsappNumber={facility.whatsappNumber}
-                  facebookUrl={facility.facebookUrl}
-                  instagramUrl={facility.instagramUrl}
-                  onWhatsappClick={handleDirectWhatsapp}
-                />
-
-                {!isUnclaimed && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => setJoinModalOpen(true)}
-                      className="px-5 py-2.5 rounded-full bg-dark-slate hover:bg-deep-carbon text-electric-volt font-card-title-sm inline-flex items-center gap-1.5 shadow-sm transition-colors"
-                    >
-                      <Icon name="person_add" className="text-[16px]" />
-                      <span>إرسال طلب انضمام</span>
-                    </button>
+                {isOwnFacility ? (
+                  <div className="flex flex-wrap items-center gap-2.5 rounded-2xl bg-lime-tint/80 border border-primary/25 px-3.5 py-2">
+                    <Icon name="verified_user" className="text-[17px] text-primary shrink-0" />
+                    <span className="text-xs font-extrabold text-on-surface">
+                      أنت تعاين صفحة منشأتك العامة
+                    </span>
                     <Link
-                      href={`/booking?facility=${facility.slug}`}
-                      onClick={(e) => {
-                        if (!isAuthenticated) {
-                          e.preventDefault();
-                          openAuthGateModal("تجهيز بيانات التسجيل والحجز");
-                        }
-                      }}
-                      className="px-5 py-2.5 rounded-full bg-primary hover:bg-tertiary text-on-primary font-card-title-sm shadow-sm transition-colors"
+                      href="/dashboard/facility"
+                      className="px-4 py-1.5 rounded-full bg-primary hover:bg-tertiary text-on-primary text-xs font-bold transition-colors"
                     >
-                      تجهيز الحجز والانضمام
+                      إدارة المنشأة والباقات ←
                     </Link>
+                  </div>
+                ) : (
+                  <>
+                    <ContactChannelsBar
+                      supplyStatus={facility.supplyStatus}
+                      whatsappNumber={facility.whatsappNumber}
+                      facebookUrl={facility.facebookUrl}
+                      instagramUrl={facility.instagramUrl}
+                      onWhatsappClick={handleDirectWhatsapp}
+                    />
+
+                    {!isUnclaimed && !isOtherFacilityManager && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setJoinModalOpen(true)}
+                          className="px-5 py-2.5 rounded-full bg-dark-slate hover:bg-deep-carbon text-electric-volt font-card-title-sm inline-flex items-center gap-1.5 shadow-sm transition-colors"
+                        >
+                          <Icon name="person_add" className="text-[16px]" />
+                          <span>إرسال طلب انضمام</span>
+                        </button>
+                        <Link
+                          href={`/booking?facility=${facility.slug}`}
+                          onClick={(e) => {
+                            if (!isAuthenticated) {
+                              e.preventDefault();
+                              openAuthGateModal("تجهيز بيانات التسجيل والحجز");
+                            }
+                          }}
+                          className="px-5 py-2.5 rounded-full bg-primary hover:bg-tertiary text-on-primary font-card-title-sm shadow-sm transition-colors"
+                        >
+                          تجهيز الحجز والانضمام
+                        </Link>
+                      </>
+                    )}
+
+                    {!isUnclaimed && isOtherFacilityManager && (
+                      <span className="px-3 py-1.5 rounded-full bg-surface-container-low border border-outline-variant text-[11px] font-bold text-on-surface-variant">
+                        أنت تتصفح بحساب منشأة — الحجز متاح لحسابات السباحين وأولياء الأمور
+                      </span>
+                    )}
                   </>
                 )}
               </div>
@@ -696,7 +729,31 @@ export default function Desktop22() {
               </div>
             )}
 
-            {!isUnclaimed ? (
+            {isOwnFacility ? (
+              <div className="rounded-2xl bg-lime-tint/80 border border-primary/25 p-4 flex flex-col gap-2.5">
+                <div className="text-xs font-extrabold text-on-surface flex items-center gap-1.5">
+                  <Icon name="verified_user" className="text-[16px] text-primary shrink-0" />
+                  <span>أنت تعاين صفحة منشأتك العامة</span>
+                </div>
+                <p className="text-[11px] text-on-surface-variant leading-relaxed">
+                  هذه معاينة لصفحتك كما يراها السباحون وأولياء الأمور؛ إدارة الباقات وطلبات الانضمام تتم من لوحة المنشأة.
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Link
+                    href="/dashboard/facility"
+                    className="flex-1 py-2.5 px-4 rounded-full bg-primary hover:bg-tertiary text-on-primary font-card-title-sm text-center text-xs shadow-xs transition-colors"
+                  >
+                    إدارة المنشأة والباقات ←
+                  </Link>
+                  <ShareButton
+                    title={`${facility.nameAr} — ${facility.city} | كابتنلي`}
+                    text={`تعرّف على مواعيد وباقات ${facility.nameAr} على منصة كابتنلي`}
+                    label="مشاركة"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-full bg-surface-card border border-outline-variant text-on-surface hover:text-primary text-xs font-bold transition-colors cursor-pointer"
+                  />
+                </div>
+              </div>
+            ) : !isUnclaimed ? (
               <>
                 <ContactChannelsBar
                   supplyStatus={facility.supplyStatus}
@@ -706,26 +763,34 @@ export default function Desktop22() {
                   onWhatsappClick={handleDirectWhatsapp}
                   fullWidthPrimary
                 />
-                <button
-                  type="button"
-                  onClick={() => setJoinModalOpen(true)}
-                  className="w-full py-3 rounded-full bg-dark-slate hover:bg-deep-carbon text-electric-volt font-card-title-sm inline-flex items-center justify-center gap-1.5 shadow-sm transition-colors"
-                >
-                  <Icon name="person_add" className="text-[16px]" />
-                  <span>إرسال طلب انضمام</span>
-                </button>
-                <Link
-                  href={`/booking?facility=${facility.slug}`}
-                  onClick={(e) => {
-                    if (!isAuthenticated) {
-                      e.preventDefault();
-                      openAuthGateModal("تجهيز بيانات التسجيل والحجز");
-                    }
-                  }}
-                  className="w-full py-3 rounded-full bg-primary hover:bg-tertiary text-on-primary font-card-title-sm text-center shadow-sm transition-colors"
-                >
-                  تجهيز بيانات التسجيل ←
-                </Link>
+                {!isOtherFacilityManager ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setJoinModalOpen(true)}
+                      className="w-full py-3 rounded-full bg-dark-slate hover:bg-deep-carbon text-electric-volt font-card-title-sm inline-flex items-center justify-center gap-1.5 shadow-sm transition-colors"
+                    >
+                      <Icon name="person_add" className="text-[16px]" />
+                      <span>إرسال طلب انضمام</span>
+                    </button>
+                    <Link
+                      href={`/booking?facility=${facility.slug}`}
+                      onClick={(e) => {
+                        if (!isAuthenticated) {
+                          e.preventDefault();
+                          openAuthGateModal("تجهيز بيانات التسجيل والحجز");
+                        }
+                      }}
+                      className="w-full py-3 rounded-full bg-primary hover:bg-tertiary text-on-primary font-card-title-sm text-center shadow-sm transition-colors"
+                    >
+                      تجهيز بيانات التسجيل ←
+                    </Link>
+                  </>
+                ) : (
+                  <p className="rounded-xl bg-surface-container-low border border-outline-variant p-3 text-[11px] font-bold text-on-surface-variant text-center">
+                    أنت تتصفح بحساب منشأة — الحجز متاح لحسابات السباحين وأولياء الأمور
+                  </p>
+                )}
               </>
             ) : (
               facility.publicDescriptionAr && (

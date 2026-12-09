@@ -22,7 +22,7 @@ export function VerifiedCoachCard({ coach, layout = "default" }: VerifiedCoachCa
     currentPersona.role !== "guest" &&
     (currentPersona.linkedCoachId === coach.id ||
       (Boolean(currentPersona.memberCode) &&
-        coach.SingleCoachId.toUpperCase() === currentPersona.memberCode.toUpperCase()));
+        coach.SingleCoachId.toUpperCase() === (currentPersona.memberCode || "").toUpperCase()));
 
   const handleWhatsappLead = () => {
     const { whatsappUrl } = createStructuredWhatsappLead({

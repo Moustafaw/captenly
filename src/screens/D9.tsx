@@ -43,6 +43,16 @@ function Desktop9Inner() {
   const [selectedCoachId, setSelectedCoachId] = useState(initialCoach?.id || coaches[0]?.id || "");
   const facility = facilities.find((f) => f.id === selectedFacId) || initialFacility;
   const coach = coaches.find((c) => c.id === selectedCoachId) || initialCoach || coaches[0];
+  const isSelfFacilityBooking =
+    bookingTargetType === "facility" &&
+    Boolean(facility) &&
+    currentPersona.linkedFacilityId === facility?.id;
+  const isSelfCoachBooking =
+    bookingTargetType === "coach" &&
+    Boolean(coach) &&
+    (currentPersona.linkedCoachId === coach?.id ||
+      (Boolean(currentPersona.memberCode) &&
+        coach?.SingleCoachId.toUpperCase() === (currentPersona.memberCode || "").toUpperCase()));
 
   const facilityPackages = useMemo(
     () => (facility ? getFacilityBookablePackages(facility) : []),
@@ -95,6 +105,30 @@ function Desktop9Inner() {
         titleAr="يرجى إنشاء حساب أو تسجيل الدخول لتجهيز الحجز"
         descriptionAr="لتجهيز طلب الحجز وإرسال كود عضويتك للأكاديمية أو الكابتن مباشرة بدون عمولة، يرجى تسجيل الدخول أولاً."
       />
+    );
+  }
+
+  if (isSelfFacilityBooking || isSelfCoachBooking) {
+    return (
+      <div className="screen-root bg-canvas-alabaster font-body-default min-h-screen flex items-center justify-center p-6" dir="rtl">
+        <div className="max-w-md w-full rounded-[24px] bg-surface-card border border-outline-variant p-8 text-center flex flex-col items-center gap-4 shadow-xs">
+          <div className="w-12 h-12 rounded-2xl bg-lime-tint text-primary border border-primary/20 flex items-center justify-center">
+            <Icon name="verified_user" className="text-[26px]" />
+          </div>
+          <h1 className="font-section-title text-on-surface">
+            لا يمكنك إرسال طلب حجز لصفحتك الخاصة
+          </h1>
+          <p className="text-xs text-on-surface-variant leading-relaxed">
+            أنت مسجل حالياً بصلاحية إدارة هذا الحساب؛ استخدم لوحة التحكم لإدارة الباقات والمشتركين.
+          </p>
+          <Link
+            href={isSelfFacilityBooking ? "/dashboard/facility" : "/dashboard/coach"}
+            className="px-6 py-2.5 rounded-full bg-primary hover:bg-tertiary text-on-primary text-xs font-bold transition-colors"
+          >
+            {isSelfFacilityBooking ? "الانتقال إلى لوحة المنشأة ←" : "الانتقال إلى لوحة الكابتن ←"}
+          </Link>
+        </div>
+      </div>
     );
   }
 
