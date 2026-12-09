@@ -210,11 +210,18 @@ export default function CoachesDirectoryPage() {
                 label="جاري تحميل قائمة الكباتن والمدربين..."
               />
             ) : matchingCoaches.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-desktop">
-                {matchingCoaches.map((coach) => (
-                  <VerifiedCoachCard key={coach.id} coach={coach} />
-                ))}
-              </div>
+              <>
+                <div className="lg:hidden grid grid-cols-2 gap-2.5 items-stretch">
+                  {matchingCoaches.map((coach) => (
+                    <VerifiedCoachCard key={coach.id} coach={coach} layout="compact-grid" />
+                  ))}
+                </div>
+                <div className="hidden lg:grid lg:grid-cols-4 gap-gutter-desktop">
+                  {matchingCoaches.map((coach) => (
+                    <VerifiedCoachCard key={coach.id} coach={coach} />
+                  ))}
+                </div>
+              </>
             ) : (
               <ScreenEmptyState
                 icon="workspace_premium"

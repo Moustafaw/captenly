@@ -406,9 +406,9 @@ function Phone6Inner() {
                   الكباتن والمدربون المطابقون ({matchingCoaches.length})
                 </h2>
               </div>
-              <div className="flex flex-col gap-2.5">
+              <div className="grid grid-cols-2 gap-2.5 items-stretch">
                 {matchingCoaches.map((coach) => (
-                  <VerifiedCoachCard key={coach.id} coach={coach} layout="compact-row" />
+                  <VerifiedCoachCard key={coach.id} coach={coach} layout="compact-grid" />
                 ))}
               </div>
             </div>

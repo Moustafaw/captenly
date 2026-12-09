@@ -9,7 +9,7 @@ import { CaptenlyImage } from "@/components/CaptenlyImage";
 
 interface VerifiedCoachCardProps {
   coach: Coach;
-  layout?: "default" | "compact-row";
+  layout?: "default" | "compact-row" | "compact-grid";
 }
 
 export function VerifiedCoachCard({ coach, layout = "default" }: VerifiedCoachCardProps) {
@@ -18,6 +18,28 @@ export function VerifiedCoachCard({ coach, layout = "default" }: VerifiedCoachCa
   const fav = isFavorite(coach.id);
 
   const hasVerifiedBadges = Boolean(coach.isVerifiedCoach && coach.badges.length > 0);
+  const isOwnCoachProfile =
+    currentPersona.role !== "guest" &&
+    (currentPersona.linkedCoachId === coach.id ||
+      (Boolean(currentPersona.memberCode) &&
+        coach.SingleCoachId.toUpperCase() === currentPersona.memberCode.toUpperCase()));
+
+  const handleWhatsappLead = () => {
+    const { whatsappUrl } = createStructuredWhatsappLead({
+      targetType: "coach",
+      targetId: coach.id,
+      targetNameAr: coach.fullNameAr,
+      whatsappNumber: coach.whatsappNumber,
+      inquirerNameAr: currentPersona.fullNameAr,
+      inquirerPhone: currentPersona.phone,
+      athleteAge: minorAthletes[0]?.age || 25,
+      requestedSpecialtyAr: coach.specialties[0]?.nameAr || "حصة تقييم",
+      preferredScheduleAr: "بالتنسيق مع الكابتن",
+    });
+    if (whatsappUrl) {
+      window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+    }
+  };
 
   if (layout === "compact-row") {
     return (
@@ -77,29 +99,120 @@ export function VerifiedCoachCard({ coach, layout = "default" }: VerifiedCoachCa
             href={`/c/${coach.slug}`}
             className="px-3 py-1.5 rounded-full bg-primary hover:bg-tertiary text-on-primary text-[11px] font-bold transition-colors"
           >
-            الملف
+            {isOwnCoachProfile ? "ملفي" : "الملف"}
           </Link>
         </div>
       </article>
     );
   }
 
-  const handleWhatsappLead = () => {
-    const { whatsappUrl } = createStructuredWhatsappLead({
-      targetType: "coach",
-      targetId: coach.id,
-      targetNameAr: coach.fullNameAr,
-      whatsappNumber: coach.whatsappNumber,
-      inquirerNameAr: currentPersona.fullNameAr,
-      inquirerPhone: currentPersona.phone,
-      athleteAge: minorAthletes[0]?.age || 25,
-      requestedSpecialtyAr: coach.specialties[0]?.nameAr || "حصة تقييم",
-      preferredScheduleAr: "بالتنسيق مع الكابتن",
-    });
-    if (whatsappUrl) {
-      window.open(whatsappUrl, "_blank", "noopener,noreferrer");
-    }
-  };
+  if (layout === "compact-grid") {
+    return (
+      <article className="bg-surface-card border border-border-hairline rounded-xl p-2.5 shadow-xs flex flex-col justify-between gap-2 h-full hover:border-primary/35 transition-colors">
+        <div className="flex flex-col gap-2">
+          <div className="flex items-start justify-between gap-1.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <Link href={`/c/${coach.slug}`} className="relative shrink-0">
+                {coach.avatarUrl ? (
+                  <CaptenlyImage
+                    width={44}
+                    height={44}
+                    className="w-11 h-11 rounded-full object-cover border border-outline-variant bg-surface-container-low"
+                    alt={coach.fullNameAr}
+                    src={coach.avatarUrl}
+                  />
+                ) : (
+                  <div className="w-11 h-11 rounded-full bg-primary text-on-primary flex items-center justify-center font-bold text-xs">
+                    {coach.fullNameAr.slice(0, 2)}
+                  </div>
+                )}
+                {hasVerifiedBadges && (
+                  <span
+                    title="كابتن موثق بالشارات الرسمية"
+                    className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-primary text-on-primary flex items-center justify-center text-[9px] font-bold border-2 border-surface-card"
+                  >
+                    ✓
+                  </span>
+                )}
+              </Link>
+              <div className="min-w-0">
+                <Link href={`/c/${coach.slug}`} className="hover:text-primary transition-colors">
+                  <h3 className="font-card-title-sm text-xs text-on-surface line-clamp-1">
+                    {coach.fullNameAr}
+                  </h3>
+                </Link>
+                <p className="font-mono text-[10px] text-primary font-bold tabular-nums truncate">
+                  {coach.SingleCoachId}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => toggleFavorite(coach.id)}
+              aria-label={fav ? "إزالة الكابتن من المفضلة" : "حفظ الكابتن"}
+              className={`w-7 h-7 rounded-full border flex items-center justify-center transition-colors shrink-0 ${
+                fav
+                  ? "bg-primary border-primary text-on-primary"
+                  : "bg-surface-card border-outline-variant text-on-surface-variant hover:text-primary"
+              }`}
+            >
+              <Icon name={fav ? "bookmark" : "bookmark_border"} className="text-[13px]" />
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1">
+            {hasVerifiedBadges ? (
+              <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-lime-tint text-primary text-[10px] font-bold">
+                <Icon name="verified" className="text-[11px]" />
+                <span>موثق ({coach.badges.length} شارات)</span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-surface-container-low text-on-surface-variant border border-outline-variant text-[10px] font-bold">
+                <span>مسجّل</span>
+              </span>
+            )}
+          </div>
+
+          <p className="text-[11px] text-on-surface-variant truncate">
+            {coach.specialties[0]?.nameAr || coach.titleAr || coach.city} · {coach.city}
+          </p>
+
+          <p className="text-xs font-black text-primary tabular-nums">
+            {coach.privatePackage8Egp > 0
+              ? `${coach.privatePackage8Egp.toLocaleString("en-US")} ج.م`
+              : "بالتواصل المباشر"}
+          </p>
+        </div>
+
+        <footer className="pt-2 border-t border-border-hairline flex items-center gap-1.5">
+          <Link
+            href={`/c/${coach.slug}`}
+            className="flex-1 py-1.5 px-2 rounded-full bg-primary hover:bg-tertiary text-on-primary text-[11px] font-bold text-center transition-colors"
+          >
+            {isOwnCoachProfile ? "ملفي" : "الملف"}
+          </Link>
+          {isOwnCoachProfile ? (
+            <Link
+              href="/dashboard/coach"
+              className="px-2.5 py-1.5 rounded-full bg-lime-tint text-primary text-[11px] font-bold shrink-0 hover:bg-primary/15 transition-colors"
+            >
+              إدارة
+            </Link>
+          ) : (
+            coach.whatsappNumber && (
+              <button
+                type="button"
+                onClick={handleWhatsappLead}
+                className="px-2.5 py-1.5 rounded-full bg-lime-tint text-primary text-[11px] font-bold shrink-0 hover:bg-primary/15 transition-colors cursor-pointer"
+              >
+                واتساب
+              </button>
+            )
+          )}
+        </footer>
+      </article>
+    );
+  }
 
   return (
     <article className="bg-surface-card border border-border-hairline rounded-xl p-4 shadow-[0_4px_20px_rgba(15,23,42,0.04)] flex flex-col justify-between gap-3 h-full hover:border-primary/35 transition-all">
@@ -201,19 +314,28 @@ export function VerifiedCoachCard({ coach, layout = "default" }: VerifiedCoachCa
           href={`/c/${coach.slug}`}
           className="flex-1 min-w-[100px] py-2 px-3 rounded-full bg-primary hover:bg-tertiary text-on-primary font-badge-label text-[12px] transition-colors text-center"
         >
-          الملف والشارات
+          {isOwnCoachProfile ? "معاينة ملفي" : "الملف والشارات"}
         </Link>
-        <div className="flex-1 min-w-[116px] flex justify-end">
-          <ContactChannelsBar
-            supplyStatus="verified_active"
-            whatsappNumber={coach.whatsappNumber}
-            facebookUrl={coach.facebookUrl}
-            instagramUrl={coach.instagramUrl}
-            onWhatsappClick={handleWhatsappLead}
-            compact
-            fullWidthPrimary
-          />
-        </div>
+        {isOwnCoachProfile ? (
+          <Link
+            href="/dashboard/coach"
+            className="flex-1 min-w-[116px] py-2 px-3 rounded-full bg-lime-tint text-primary font-badge-label text-[12px] hover:bg-primary/15 transition-colors text-center"
+          >
+            لوحة الكابتن
+          </Link>
+        ) : (
+          <div className="flex-1 min-w-[116px] flex justify-end">
+            <ContactChannelsBar
+              supplyStatus="verified_active"
+              whatsappNumber={coach.whatsappNumber}
+              facebookUrl={coach.facebookUrl}
+              instagramUrl={coach.instagramUrl}
+              onWhatsappClick={handleWhatsappLead}
+              compact
+              fullWidthPrimary
+            />
+          </div>
+        )}
       </footer>
     </article>
   );

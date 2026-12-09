@@ -432,9 +432,9 @@ export default function Phone21({
           </div>
 
           {visibleCoaches.length > 0 ? (
-            <div className="flex flex-col gap-2">
+            <div className="grid grid-cols-2 gap-2.5 items-stretch">
               {visibleCoaches.map((coach) => (
-                <VerifiedCoachCard key={coach.id} coach={coach} layout="compact-row" />
+                <VerifiedCoachCard key={coach.id} coach={coach} layout="compact-grid" />
               ))}
             </div>
           ) : (
