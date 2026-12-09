@@ -14,7 +14,6 @@ const ALLOWED_PAYMENT_METHODS = new Set(["instapay", "vodafone_cash", "bank_tran
 interface FacilityRowShape {
   id: string;
   name_ar?: string;
-  subscription_tier?: string;
   payload?: Partial<Facility>;
 }
 
@@ -26,7 +25,7 @@ async function fetchFacilityById(
     try {
       const { data, error } = await admin
         .from("captenly_facilities")
-        .select("id, name_ar, subscription_tier, payload")
+        .select("id, name_ar, payload")
         .eq("id", facilityId)
         .maybeSingle();
       if (!error) {
@@ -39,7 +38,7 @@ async function fetchFacilityById(
 
   const pgRes = await withPgClient(async (client) => {
     const { rows } = await client.query(
-      `select id, name_ar, subscription_tier, payload from public.captenly_facilities where id = $1 limit 1`,
+      `select id, name_ar, payload from public.captenly_facilities where id = $1 limit 1`,
       [facilityId]
     );
     return (rows[0] as FacilityRowShape | undefined) || null;
@@ -57,7 +56,7 @@ async function fetchAllFacilitiesForPlanRequests(
     try {
       const { data, error } = await admin
         .from("captenly_facilities")
-        .select("id, name_ar, subscription_tier, payload")
+        .select("id, name_ar, payload")
         .limit(500);
       if (!error && Array.isArray(data)) {
         return { ok: true, rows: data as FacilityRowShape[] };
@@ -69,7 +68,7 @@ async function fetchAllFacilitiesForPlanRequests(
 
   const pgRes = await withPgClient(async (client) => {
     const { rows } = await client.query(
-      `select id, name_ar, subscription_tier, payload from public.captenly_facilities limit 500`
+      `select id, name_ar, payload from public.captenly_facilities limit 500`
     );
     return rows as FacilityRowShape[];
   });
@@ -83,23 +82,18 @@ async function updateFacilityPlanData(
   params: {
     facilityId: string;
     nextPayload: Partial<Facility>;
-    nextSubscriptionTier?: string;
   },
   admin: ReturnType<typeof getSupabaseAdminClient>
 ): Promise<{ ok: boolean; reason?: string }> {
   const nowIso = new Date().toISOString();
   if (admin) {
     try {
-      const patch: Record<string, unknown> = {
-        payload: params.nextPayload,
-        updated_at: nowIso,
-      };
-      if (params.nextSubscriptionTier) {
-        patch.subscription_tier = params.nextSubscriptionTier;
-      }
       const { error } = await admin
         .from("captenly_facilities")
-        .update(patch)
+        .update({
+          payload: params.nextPayload,
+          updated_at: nowIso,
+        })
         .eq("id", params.facilityId);
       if (!error) return { ok: true };
     } catch {
@@ -108,21 +102,12 @@ async function updateFacilityPlanData(
   }
 
   const pgRes = await withPgClient(async (client) => {
-    if (params.nextSubscriptionTier) {
-      await client.query(
-        `update public.captenly_facilities
-         set payload = $2::jsonb, subscription_tier = $3, updated_at = now()
-         where id = $1`,
-        [params.facilityId, JSON.stringify(params.nextPayload), params.nextSubscriptionTier]
-      );
-    } else {
-      await client.query(
-        `update public.captenly_facilities
-         set payload = $2::jsonb, updated_at = now()
-         where id = $1`,
-        [params.facilityId, JSON.stringify(params.nextPayload)]
-      );
-    }
+    await client.query(
+      `update public.captenly_facilities
+       set payload = $2::jsonb, updated_at = now()
+       where id = $1`,
+      [params.facilityId, JSON.stringify(params.nextPayload)]
+    );
     return true;
   });
 
@@ -205,8 +190,7 @@ export async function GET(request: Request) {
         (b.createdAtIso || "").localeCompare(a.createdAtIso || "")
       )
     : [];
-  const subscriptionTier =
-    facRes.row.payload?.subscriptionTier || facRes.row.subscription_tier || "free_founding";
+  const subscriptionTier = facRes.row.payload?.subscriptionTier || "free_founding";
 
   return NextResponse.json(
     { ok: true, items, subscriptionTier },
@@ -403,9 +387,7 @@ export async function PATCH(request: Request) {
     const nextSubscriptionTier =
       decision === "approved"
         ? target.requestedTier
-        : existingPayload.subscriptionTier ||
-          (facRes.row.subscription_tier as Facility["subscriptionTier"]) ||
-          "free_founding";
+        : existingPayload.subscriptionTier || "free_founding";
 
     const nextPayload: Partial<Facility> = {
       ...existingPayload,
@@ -421,7 +403,6 @@ export async function PATCH(request: Request) {
       {
         facilityId,
         nextPayload,
-        ...(decision === "approved" ? { nextSubscriptionTier } : {}),
       },
       admin
     );
