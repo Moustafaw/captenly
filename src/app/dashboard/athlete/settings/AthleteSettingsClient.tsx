@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCaptenly } from "@/context/CaptenlyContext";
 import { Icon } from "@/components/Icon";
+import { CaptenlyImage } from "@/components/CaptenlyImage";
 import { AvatarUploader } from "@/components/editorial/AvatarUploader";
 import { AthleteProfileSocialEditor } from "@/components/editorial/AthleteProfileSocialEditor";
 import { GuestAccountGateScreen } from "@/components/auth/GuestAccountGateScreen";
@@ -483,6 +484,64 @@ export default function SettingsHubPage() {
             </div>
           )}
         </div>
+
+        {/* 8. Platform Info, Verification Standards & Legal Docs (Moved from mobile footer) */}
+        <section
+          aria-labelledby="settings-about-captenly"
+          className="p-5 md:p-6 rounded-[24px] bg-surface-card border border-outline-variant shadow-xs flex flex-col gap-4"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-col gap-1.5">
+              <CaptenlyImage
+                alt="شعار كابتنلي"
+                width={148}
+                height={36}
+                loading="lazy"
+                className="h-9 w-auto object-contain self-start"
+                src="/images/logo/captenly-logo-horizontal-dark.png"
+              />
+              <h2
+                id="settings-about-captenly"
+                className="font-cairo font-bold text-card-title-sm text-primary"
+              >
+                اختار صح.. وثّق تطورك.. واحفظ حقك
+              </h2>
+              <p className="text-micro-caption text-on-surface-variant leading-relaxed">
+                عن كابتنلي والوثائق القانونية — 0% عمولة وساطة، ودفتر حصص QR أوفلاين عند المسبح.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-1.5 shrink-0">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-lime-tint text-primary font-badge-label text-[11px]">
+                <Icon name="verified" className="text-[14px]" />
+                <span>معايير التدريب والإنقاذ المائي ✓</span>
+              </span>
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container-low text-on-surface font-badge-label text-[11px] border border-outline-variant">
+                <Icon name="shield" className="text-[14px] text-primary" />
+                <span>القانون 151 لسنة 2020 ✓</span>
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-2 border-t border-outline-variant">
+            {[
+              { href: "/about", label: "عن منصة كابتنلي", icon: "info" },
+              { href: "/badges", label: "معايير توثيق الكباتن والمنشآت", icon: "verified" },
+              { href: "/magazine", label: "المجلة والأدلة الرياضية", icon: "article" },
+              { href: "/support", label: "مركز الدعم والوثائق", icon: "help" },
+              { href: "/privacy", label: "الخصوصية وحماية القُصّر", icon: "shield" },
+              { href: "/terms", label: "الشروط والأحكام", icon: "description" },
+            ].map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="flex items-center gap-2 rounded-2xl bg-canvas-alabaster hover:bg-lime-tint border border-outline-variant px-3.5 py-3 text-xs font-bold text-on-surface hover:text-primary transition-colors"
+              >
+                <Icon name={item.icon} className="text-[17px] text-primary shrink-0" />
+                <span className="truncate">{item.label}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
       </div>
     </div>
   );
