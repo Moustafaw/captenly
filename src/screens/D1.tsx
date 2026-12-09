@@ -2,6 +2,7 @@
 
 import React, { Suspense, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
 import { useCaptenly } from "@/context/CaptenlyContext";
 import { GuestAccountGateScreen } from "@/components/auth/GuestAccountGateScreen";
 import { Icon } from "@/components/Icon";
@@ -10,6 +11,7 @@ import type { AccountIntent } from "@/types/captenly";
 
 function Desktop1Inner() {
   const router = useRouter();
+  const { data: oauthSession, status: oauthStatus } = useSession();
   const { isAuthenticated, currentPersona, completeGoogleOnboarding } = useCaptenly();
 
   const [selectedRole, setSelectedRole] = useState<
@@ -20,6 +22,23 @@ function Desktop1Inner() {
   const [city, setCity] = useState("كل مصر");
   const [saving, setSaving] = useState(false);
 
+  const pendingEmail =
+    typeof window !== "undefined"
+      ? (() => {
+          try {
+            return window.sessionStorage.getItem("captenly_pending_onboarding_email");
+          } catch {
+            return null;
+          }
+        })()
+      : null;
+  const oauthEmail = oauthSession?.user?.email?.trim().toLowerCase() || "";
+  const currentEmail = currentPersona.email?.trim().toLowerCase() || "";
+  const awaitingGoogleSync =
+    oauthStatus === "loading" ||
+    Boolean(pendingEmail && currentEmail !== pendingEmail.toLowerCase()) ||
+    Boolean(oauthEmail && currentEmail !== oauthEmail);
+
   const dashHref =
     currentPersona.role === "facility_manager"
       ? "/dashboard/facility"
@@ -28,9 +47,20 @@ function Desktop1Inner() {
         : "/dashboard/athlete";
 
   useEffect(() => {
-    if (!isAuthenticated || currentPersona.needsOnboarding || saving) return;
+    if (awaitingGoogleSync || !isAuthenticated || currentPersona.needsOnboarding || saving) return;
     router.replace(dashHref);
-  }, [isAuthenticated, currentPersona.needsOnboarding, saving, dashHref, router]);
+  }, [awaitingGoogleSync, isAuthenticated, currentPersona.needsOnboarding, saving, dashHref, router]);
+
+  if (awaitingGoogleSync) {
+    return (
+      <div className="screen-root min-h-screen bg-canvas-alabaster flex items-center justify-center p-6" dir="rtl">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-7 h-7 rounded-full border-2 border-surface-container border-t-deep-olive animate-spin" />
+          <p className="text-sm font-bold text-dark-slate">جاري تجهيز خطوة إعداد الحساب...</p>
+        </div>
+      </div>
+    );
+  }
 
   if (!isAuthenticated) {
     return (
@@ -67,6 +97,13 @@ function Desktop1Inner() {
         city: city.trim() || "كل مصر",
         hasParentSupervision: hasParent,
       });
+      if (typeof window !== "undefined") {
+        try {
+          window.sessionStorage.removeItem("captenly_pending_onboarding_email");
+        } catch {
+          // ignore storage errors
+        }
+      }
       router.replace(res.nextPath || "/dashboard/athlete");
     } catch {
       setSaving(false);

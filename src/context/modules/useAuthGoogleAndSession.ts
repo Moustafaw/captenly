@@ -433,6 +433,11 @@ export function createAuthSessionActions({
       }
     }
     if (typeof window !== "undefined") {
+      try {
+        window.sessionStorage.removeItem("captenly_pending_onboarding_email");
+      } catch {
+        // ignore storage errors
+      }
       fetch("/api/auth/member-auth", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -462,6 +467,11 @@ export function createAuthSessionActions({
     let serverOk = true;
     if (typeof window !== "undefined") {
       try {
+        window.sessionStorage.removeItem("captenly_pending_onboarding_email");
+      } catch {
+        // ignore storage errors
+      }
+      try {
         const res = await fetch("/api/auth/member-auth", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -476,7 +486,7 @@ export function createAuthSessionActions({
       } catch {
         // Proceed with local cleanup
       }
-      nextAuthSignOut({ redirect: false }).catch(() => {});
+      await nextAuthSignOut({ redirect: false }).catch(() => {});
     }
 
     clearSnapshotKeys(targetPersona);

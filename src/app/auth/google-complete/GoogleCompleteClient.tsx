@@ -37,14 +37,27 @@ export default function GoogleCompletePage() {
         return;
       }
 
-      const targetPath =
-        res.isNewUser || res.persona.needsOnboarding
-          ? "/auth/onboarding"
-          : res.persona.role === "coach"
-            ? "/dashboard/coach"
-            : res.persona.role === "facility_manager"
-              ? "/dashboard/facility"
-              : "/dashboard/athlete";
+      const cleanEmail = user.email.trim().toLowerCase();
+      const requiresOnboarding = Boolean(res.isNewUser || res.persona.needsOnboarding);
+      if (typeof window !== "undefined") {
+        try {
+          if (requiresOnboarding) {
+            window.sessionStorage.setItem("captenly_pending_onboarding_email", cleanEmail);
+          } else {
+            window.sessionStorage.removeItem("captenly_pending_onboarding_email");
+          }
+        } catch {
+          // ignore storage errors
+        }
+      }
+
+      const targetPath = requiresOnboarding
+        ? "/auth/onboarding"
+        : res.persona.role === "coach"
+          ? "/dashboard/coach"
+          : res.persona.role === "facility_manager"
+            ? "/dashboard/facility"
+            : "/dashboard/athlete";
 
       router.replace(targetPath);
       if (typeof window !== "undefined") {
