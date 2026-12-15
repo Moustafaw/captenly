@@ -17,8 +17,17 @@ interface StoredProfile {
 }
 
 const profileStore = new Map<string, StoredProfile>();
+const membershipStore: Array<{
+  facility_id: string;
+  member_code: string;
+  role: string;
+  invitation_status: string;
+  is_active: boolean;
+}> = [];
+const legacyFacilitiesStore: Array<{ id: string; payload: Record<string, unknown> }> = [];
 let simulateDbError = false;
 let simulateNoDb = false;
+let simulateMembershipTableMissing = false;
 
 const mockModule = mock.module.bind(mock) as unknown as (
   specifier: string,
@@ -34,7 +43,41 @@ mockModule("@/lib/supabase/server", {
     getSupabaseAdminClient: () => {
       if (simulateNoDb) return null;
       return {
-        from() {
+        from(table: string) {
+          if (table === "captenly_facility_staff_memberships") {
+            return {
+              select() {
+                let eqCode = "";
+                const chain: Record<string, unknown> = {
+                  eq(_col: string, val: string) {
+                    eqCode = val.toUpperCase();
+                    return chain;
+                  },
+                  then(res: (v: { data: typeof membershipStore | null; error: { code: string } | null }) => unknown) {
+                    if (simulateMembershipTableMissing) {
+                      return Promise.resolve({ data: null, error: { code: "42P01" } }).then(res);
+                    }
+                    const rows = membershipStore.filter((m) => m.member_code.toUpperCase() === eqCode);
+                    return Promise.resolve({ data: rows, error: null }).then(res);
+                  },
+                };
+                return chain;
+              },
+            };
+          }
+          if (table === "captenly_facilities") {
+            return {
+              select() {
+                const chain: Record<string, unknown> = {
+                  limit() { return chain; },
+                  then(res: (v: { data: typeof legacyFacilitiesStore; error: null }) => unknown) {
+                    return Promise.resolve({ data: legacyFacilitiesStore, error: null }).then(res);
+                  },
+                };
+                return chain;
+              },
+            };
+          }
           return {
             select() {
               let eqVal = "";
@@ -89,6 +132,8 @@ mockModule("@/lib/supabase/pgFallback", {
 const {
   buildMemberSessionCookieValue,
   bumpMemberSessionVersion,
+  callerHasAnyStaffRole,
+  getCallerAuthorizedFacilityIds,
   getServerCaller,
   MEMBER_COOKIE_NAME,
 } = await import("@/lib/memberSession");
@@ -185,5 +230,40 @@ describe("session-h4: DB-authoritative claims, sessionVersion revocation & fail-
     simulateNoDb = true;
     const noDbCaller = await runWithCookie(token, () => getServerCaller());
     assert.equal(noDbCaller.authenticated, false);
+  });
+
+  it("uses indexed captenly_facility_staff_memberships and falls back gracefully on 42P01 (Q-2)", async () => {
+    membershipStore.length = 0;
+    legacyFacilitiesStore.length = 0;
+    simulateMembershipTableMissing = false;
+
+    membershipStore.push({
+      facility_id: "fac-indexed-1",
+      member_code: "CAP-M-USER1",
+      role: "subscriptions_manager",
+      invitation_status: "accepted",
+      is_active: true,
+    });
+
+    const callerCtx = {
+      authenticated: true,
+      isAdmin: false,
+      memberCode: "CAP-M-USER1",
+      role: "adult_athlete" as const,
+    };
+
+    assert.equal(await callerHasAnyStaffRole(callerCtx, ["subscriptions_manager"]), true);
+    assert.equal(await callerHasAnyStaffRole(callerCtx, ["accounts_manager"]), false);
+    const facIds = await getCallerAuthorizedFacilityIds(callerCtx);
+    assert.equal(facIds.has("fac-indexed-1"), true);
+
+    // Pre-migration 42P01 fallback reads captenly_facilities
+    simulateMembershipTableMissing = true;
+    legacyFacilitiesStore.push({
+      id: "fac-legacy-2",
+      payload: { ownerMemberCode: "CAP-M-USER1", staffMembers: [] },
+    });
+    const legacyIds = await getCallerAuthorizedFacilityIds(callerCtx);
+    assert.equal(legacyIds.has("fac-legacy-2"), true);
   });
 });

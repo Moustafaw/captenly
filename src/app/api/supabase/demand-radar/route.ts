@@ -3,6 +3,8 @@ import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { withPgClient } from "@/lib/supabase/pgFallback";
 import { getServerCaller } from "@/lib/memberSession";
 import { enforceRateLimit, getClientIp, rateLimitExceededResponse } from "@/lib/server/rateLimit";
+import { parseJsonBodyBounded, readEnum, readTrimmedString } from "@/lib/server/apiValidation";
+import { isMissingColumnError } from "@/lib/server/dbHelpers";
 
 export const dynamic = "force-dynamic";
 
@@ -114,28 +116,23 @@ export async function POST(request: Request) {
   const caller = await getServerCaller();
 
   try {
-    const body = await request.json();
-    const targetFacilityId =
-      typeof body.targetFacilityId === "string" && body.targetFacilityId.trim()
-        ? body.targetFacilityId.trim().slice(0, 120)
-        : null;
-    const targetFacilityNameAr =
-      typeof body.targetFacilityNameAr === "string" && body.targetFacilityNameAr.trim()
-        ? body.targetFacilityNameAr.trim().slice(0, 140)
-        : null;
+    const parsedBody = await parseJsonBodyBounded(request, 32 * 1024);
+    if (!parsedBody.ok) {
+      return NextResponse.json({ persisted: false, error: parsedBody.error }, { status: parsedBody.status });
+    }
+    const body = parsedBody.data;
+    const targetFacilityId = readTrimmedString(body.targetFacilityId, { maxLength: 120 }) || null;
+    const targetFacilityNameAr = readTrimmedString(body.targetFacilityNameAr, { maxLength: 140 }) || null;
     const fullNameAr =
-      (typeof body.fullNameAr === "string" ? body.fullNameAr.trim().slice(0, 120) : "") ||
+      readTrimmedString(body.fullNameAr, { maxLength: 120 }) ||
       (targetFacilityId ? "طلب زائر لتوثيق أكاديمية" : "");
     const phone =
-      (typeof body.phone === "string" ? body.phone.trim().slice(0, 32) : "") ||
+      readTrimmedString(body.phone, { maxLength: 32 }) ||
       (caller.phone ? caller.phone.slice(0, 32) : "") ||
       (targetFacilityId ? caller.memberCode || "web_demand_vote" : "");
-    const city = typeof body.city === "string" ? body.city.trim().slice(0, 80) : "";
-    const governorate = typeof body.governorate === "string" ? body.governorate.trim().slice(0, 80) : "";
-    const targetSport =
-      typeof body.targetSport === "string" && ALLOWED_SPORTS.has(body.targetSport)
-        ? body.targetSport
-        : "swimming";
+    const city = readTrimmedString(body.city, { maxLength: 80 });
+    const governorate = readTrimmedString(body.governorate, { maxLength: 80 });
+    const targetSport = readEnum(body.targetSport, ALLOWED_SPORTS, "swimming");
 
     if (!fullNameAr || !phone || !city) {
       return NextResponse.json({ persisted: false, error: "missing_required_fields" }, { status: 400 });
@@ -153,7 +150,7 @@ export async function POST(request: Request) {
         ...(targetFacilityNameAr ? { target_facility_name_ar: targetFacilityNameAr } : {}),
       };
       let { error } = await admin.from("captenly_demand_radar").insert(payloadWithFacility);
-      if (error && (error.code === "42703" || error.code === "PGRST204" || error.code === "23514")) {
+      if (error && (isMissingColumnError(error) || error.code === "23514")) {
         const retry = await admin.from("captenly_demand_radar").insert({
           full_name_ar: fullNameAr,
           phone,

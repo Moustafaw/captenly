@@ -630,6 +630,143 @@ export async function hasFacilityStaffAccess(
   return allowedStaffRoles.includes(accessRole);
 }
 
+export async function syncFacilityStaffMemberships(
+  facilityId: string,
+  ownerMemberCode?: string,
+  staffMembers?: StoredStaffEntry[]
+): Promise<void> {
+  const cleanFacId = (facilityId || "").trim();
+  if (!cleanFacId) return;
+
+  const entries = new Map<
+    string,
+    { facility_id: string; member_code: string; role: string; invitation_status: string; is_active: boolean }
+  >();
+  if (ownerMemberCode && ownerMemberCode.trim()) {
+    const code = ownerMemberCode.trim().toUpperCase();
+    entries.set(code, {
+      facility_id: cleanFacId,
+      member_code: code,
+      role: "owner",
+      invitation_status: "accepted",
+      is_active: true,
+    });
+  }
+  if (Array.isArray(staffMembers)) {
+    for (const st of staffMembers) {
+      const code = st.linkedMemberCode?.trim().toUpperCase();
+      if (!code || entries.has(code)) continue;
+      entries.set(code, {
+        facility_id: cleanFacId,
+        member_code: code,
+        role:
+          st.role === "accounts_manager" || st.role === "subscriptions_manager"
+            ? st.role
+            : "general_staff",
+        invitation_status: st.invitationStatus || "accepted",
+        is_active: st.isActive !== false,
+      });
+    }
+  }
+
+  const rowsToUpsert = Array.from(entries.values());
+  const admin = getSupabaseAdminClient();
+  if (admin) {
+    try {
+      const { error: delErr } = await admin
+        .from("captenly_facility_staff_memberships")
+        .delete()
+        .eq("facility_id", cleanFacId);
+      if (!delErr && rowsToUpsert.length > 0) {
+        await admin
+          .from("captenly_facility_staff_memberships")
+          .upsert(rowsToUpsert, { onConflict: "facility_id,member_code" });
+        return;
+      }
+      if (!delErr) return;
+      if (delErr.code !== "42P01" && delErr.code !== "PGRST205") return;
+    } catch {
+      // fall through
+    }
+  }
+
+  await withPgClient(async (client) => {
+    try {
+      await client.query(`delete from public.captenly_facility_staff_memberships where facility_id = $1`, [cleanFacId]);
+      for (const r of rowsToUpsert) {
+        await client.query(
+          `insert into public.captenly_facility_staff_memberships
+            (facility_id, member_code, role, invitation_status, is_active, updated_at)
+           values ($1, $2, $3, $4, $5, now())
+           on conflict (facility_id, member_code) do update set
+             role = excluded.role,
+             invitation_status = excluded.invitation_status,
+             is_active = excluded.is_active,
+             updated_at = now()`,
+          [r.facility_id, r.member_code, r.role, r.invitation_status, r.is_active]
+        );
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }).catch(() => {});
+}
+
+type IndexedMembershipLookupResult =
+  | { available: true; rows: Array<{ facility_id: string; role: string; invitation_status?: string; is_active?: boolean }> }
+  | { available: false };
+
+async function lookupIndexedStaffMemberships(
+  memberCode: string
+): Promise<IndexedMembershipLookupResult> {
+  const admin = getSupabaseAdminClient();
+  if (admin) {
+    try {
+      const { data, error } = await admin
+        .from("captenly_facility_staff_memberships")
+        .select("facility_id, role, invitation_status, is_active")
+        .eq("member_code", memberCode);
+      if (!error && Array.isArray(data)) {
+        return {
+          available: true,
+          rows: data as Array<{ facility_id: string; role: string; invitation_status?: string; is_active?: boolean }>,
+        };
+      }
+      if (error && error.code !== "42P01" && error.code !== "PGRST205") {
+        return { available: false };
+      }
+    } catch {
+      // fall through
+    }
+  }
+
+  const pgRes = await withPgClient(async (client) => {
+    const { rows } = await client.query(
+      `select facility_id, role, invitation_status, is_active
+       from public.captenly_facility_staff_memberships
+       where upper(member_code) = upper($1)`,
+      [memberCode]
+    );
+    return rows as Array<{ facility_id: string; role: string; invitation_status?: string; is_active?: boolean }>;
+  });
+  if (pgRes.ok) {
+    return { available: true, rows: pgRes.value };
+  }
+  return { available: false };
+}
+
+function isIndexedMembershipAuthorized(
+  row: { role?: string; invitation_status?: string; is_active?: boolean },
+  allowedStaffRoles?: FacilityStaffRole[]
+): boolean {
+  if (row.is_active === false) return false;
+  if (row.invitation_status && row.invitation_status !== "accepted") return false;
+  if (row.role === "owner") return true;
+  if (!allowedStaffRoles || allowedStaffRoles.length === 0) return true;
+  return Boolean(row.role && allowedStaffRoles.includes(row.role as FacilityStaffRole));
+}
+
 export async function callerHasAnyStaffRole(
   caller: ServerCallerContext,
   allowedStaffRoles?: FacilityStaffRole[]
@@ -639,6 +776,11 @@ export async function callerHasAnyStaffRole(
 
   const callerCode = (caller.memberCode || "").trim().toUpperCase();
   if (!callerCode) return false;
+
+  const indexed = await lookupIndexedStaffMemberships(callerCode);
+  if (indexed.available) {
+    return indexed.rows.some((r) => isIndexedMembershipAuthorized(r, allowedStaffRoles));
+  }
 
   const inspectFacilities = (rows: Array<{ payload?: unknown }>) =>
     rows.some((r) => {
@@ -684,6 +826,17 @@ export async function getCallerAuthorizedFacilityIds(
 
   const callerCode = (caller.memberCode || "").trim().toUpperCase();
   if (!callerCode) return ids;
+
+  const indexed = await lookupIndexedStaffMemberships(callerCode);
+  if (indexed.available) {
+    for (const r of indexed.rows) {
+      const facId = String(r.facility_id || "").trim();
+      if (facId && isIndexedMembershipAuthorized(r, allowedStaffRoles)) {
+        ids.add(facId);
+      }
+    }
+    return ids;
+  }
 
   const collectFromRows = (rows: Array<{ id?: unknown; payload?: unknown }>) => {
     for (const r of rows) {

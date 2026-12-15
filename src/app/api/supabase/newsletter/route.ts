@@ -3,6 +3,8 @@ import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { withPgClient } from "@/lib/supabase/pgFallback";
 import { getServerCaller } from "@/lib/memberSession";
 import { enforceRateLimit, getClientIp, rateLimitExceededResponse } from "@/lib/server/rateLimit";
+import { parseJsonBodyBounded, readTrimmedString } from "@/lib/server/apiValidation";
+import { runRestThenPg } from "@/lib/server/dbHelpers";
 
 export const runtime = "nodejs";
 
@@ -21,9 +23,15 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = (await request.json().catch(() => null)) as { email?: string; source?: string } | null;
-    const email = (body?.email || "").trim().toLowerCase();
-    if (!email || !EMAIL_RE.test(email) || email.length > 180) {
+    const parsedBody = await parseJsonBodyBounded(request, 16 * 1024);
+    if (!parsedBody.ok) {
+      return NextResponse.json(
+        { ok: false, persisted: false, messageAr: "بيانات غير صالحة." },
+        { status: parsedBody.status === 413 ? 413 : 400 }
+      );
+    }
+    const email = readTrimmedString(parsedBody.data.email, { maxLength: 180, toLowerCase: true });
+    if (!email || !EMAIL_RE.test(email)) {
       return NextResponse.json(
         { ok: false, persisted: false, messageAr: "يرجى إدخال بريد إلكتروني صحيح." },
         { status: 400 }
@@ -32,11 +40,12 @@ export async function POST(request: Request) {
 
     const caller = await getServerCaller().catch(() => null);
     const memberCode = caller?.authenticated && caller.memberCode ? caller.memberCode : null;
-    const source = body?.source ? String(body.source).slice(0, 40) : "magazine";
+    const source = readTrimmedString(parsedBody.data.source, { maxLength: 40 }) || "magazine";
 
     const admin = getSupabaseAdminClient();
-    if (admin) {
-      try {
+    const dbRes = await runRestThenPg({
+      tryRest: async () => {
+        if (!admin) return { ok: false, errorCode: "supabase_unconfigured" };
         const { error } = await admin.from("captenly_newsletter_subscribers").upsert(
           {
             email,
@@ -47,32 +56,24 @@ export async function POST(request: Request) {
           },
           { onConflict: "email" }
         );
-        if (!error) {
-          return NextResponse.json({
-            ok: true,
-            persisted: true,
-            messageAr: "تم تسجيل بريدك الإلكتروني بنجاح في قائمة نشرة كابتنلي الرياضية ✓",
-          });
-        }
-      } catch {
-        // fall through to PG
-      }
-    }
-
-    const pg = await withPgClient(async (client) => {
-      await client.query(
-        `insert into public.captenly_newsletter_subscribers (email, member_code, status, source, updated_at)
-         values ($1, $2, 'active', $3, now())
-         on conflict (email) do update set
-           member_code = coalesce(excluded.member_code, public.captenly_newsletter_subscribers.member_code),
-           status = 'active',
-           updated_at = now()`,
-        [email, memberCode, source]
-      );
-      return true;
+        return error ? { ok: false, errorCode: error.code } : { ok: true, value: true };
+      },
+      tryPg: () =>
+        withPgClient(async (client) => {
+          await client.query(
+            `insert into public.captenly_newsletter_subscribers (email, member_code, status, source, updated_at)
+             values ($1, $2, 'active', $3, now())
+             on conflict (email) do update set
+               member_code = coalesce(excluded.member_code, public.captenly_newsletter_subscribers.member_code),
+               status = 'active',
+               updated_at = now()`,
+            [email, memberCode, source]
+          );
+          return true;
+        }),
     });
 
-    if (pg.ok) {
+    if (dbRes.ok) {
       return NextResponse.json({
         ok: true,
         persisted: true,

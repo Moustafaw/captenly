@@ -33,5 +33,10 @@ export function ResponsiveScreen({
     return <div className="w-full">{ssrFallback}</div>;
   }
 
-  return <div className="hidden lg:block w-full">{desktop}</div>;
+  return (
+    <>
+      <div className="hidden lg:block w-full">{desktop}</div>
+      <div className="block lg:hidden w-full">{phone}</div>
+    </>
+  );
 }

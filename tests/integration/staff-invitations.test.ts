@@ -25,6 +25,7 @@ mockModule("@/lib/memberSession", {
         .replace(/[,()*%'"\\;\r\n]/g, "")
         .trim()
         .slice(0, 120),
+    syncFacilityStaffMemberships: async () => {},
   },
 });
 

@@ -21,6 +21,7 @@ mockModule("@/lib/memberSession", {
     getCallerFacilityAccessRole: async () => currentAccessRole,
     hasFacilityStaffAccess: async () => currentAccessRole === "owner" || currentAccessRole === "general_staff",
     getCallerAuthorizedFacilityIds: async () => new Set<string>(),
+    syncFacilityStaffMemberships: async () => {},
   },
 });
 
@@ -336,7 +337,7 @@ describe("API integration: /api/supabase/public-supply H-1 allowlists, H-8 DTOs 
   });
 
   it("filters pending facilities, drafts, payment details, unverified WhatsApp, and extra payload keys for guests (H-8)", async () => {
-    const guestRes = await GET();
+    const guestRes = await GET(new Request("https://captenly.test/api/supabase/public-supply"));
     assert.equal(guestRes.status, 200);
     const guestBody = (await guestRes.json()) as {
       facilities: Array<Facility & Record<string, unknown>>;
@@ -374,7 +375,7 @@ describe("API integration: /api/supabase/public-supply H-1 allowlists, H-8 DTOs 
       memberCode: "CAP-M-MEMBER",
       role: "adult_athlete",
     };
-    const authRes = await GET();
+    const authRes = await GET(new Request("https://captenly.test/api/supabase/public-supply"));
     const authBody = (await authRes.json()) as {
       facilities: Facility[];
       coaches: Coach[];

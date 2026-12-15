@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { withPgClient } from "@/lib/supabase/pgFallback";
-import { getServerCaller, sanitizeFilterToken } from "@/lib/memberSession";
+import { getServerCaller, sanitizeFilterToken, syncFacilityStaffMemberships } from "@/lib/memberSession";
 import type { Facility, FacilityStaffMember } from "@/types/captenly";
 
 export const dynamic = "force-dynamic";
@@ -325,6 +325,12 @@ export async function POST(request: Request) {
       { status: 500 }
     );
   }
+
+  await syncFacilityStaffMemberships(
+    facilityId,
+    typeof nextPayload.ownerMemberCode === "string" ? nextPayload.ownerMemberCode : undefined,
+    nextStaffMembers
+  ).catch(() => {});
 
   const safeFacilityResponse = {
     id: facilityId,

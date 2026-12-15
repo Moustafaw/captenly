@@ -19,6 +19,7 @@ mockModule("@/lib/memberSession", {
     hasFacilityStaffAccess: async () => false,
     callerHasAnyStaffRole: async () => false,
     getCallerAuthorizedFacilityIds: async () => new Set<string>(),
+    syncFacilityStaffMemberships: async () => {},
   },
 });
 

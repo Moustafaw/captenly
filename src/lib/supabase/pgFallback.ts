@@ -39,6 +39,25 @@ export function getPostgresCandidates(): string[] {
   return Array.from(new Set(raw));
 }
 
+const globalForPgPools = globalThis as unknown as {
+  __captenlyPgPools?: Map<string, import("pg").Pool>;
+};
+
+function getPoolStore(): Map<string, import("pg").Pool> {
+  if (!globalForPgPools.__captenlyPgPools) {
+    globalForPgPools.__captenlyPgPools = new Map();
+  }
+  return globalForPgPools.__captenlyPgPools;
+}
+
+export async function closePgPools(): Promise<void> {
+  const store = globalForPgPools.__captenlyPgPools;
+  if (!store) return;
+  const pools = Array.from(store.values());
+  store.clear();
+  await Promise.all(pools.map((p) => p.end().catch(() => {})));
+}
+
 export async function withPgClient<T>(
   fn: (client: import("pg").Client) => Promise<T>
 ): Promise<{ ok: true; value: T } | { ok: false; errorCode: string }> {
@@ -46,24 +65,45 @@ export async function withPgClient<T>(
   if (candidates.length === 0) {
     return { ok: false, errorCode: "missing_postgres_url" };
   }
-  const { Client } = await import("pg");
+  const { Pool } = await import("pg");
+  const poolStore = getPoolStore();
   let lastErrorCode = "pg_connect_failed";
 
   for (const connStr of candidates) {
-    const client = new Client({
-      connectionString: connStr,
-      ssl: buildPgSslConfig(connStr),
-      connectionTimeoutMillis: 6000,
-    });
+    let pool = poolStore.get(connStr);
+    if (!pool) {
+      pool = new Pool({
+        connectionString: connStr,
+        ssl: buildPgSslConfig(connStr),
+        max: 5,
+        idleTimeoutMillis: 15_000,
+        connectionTimeoutMillis: 6_000,
+        allowExitOnIdle: true,
+      });
+      poolStore.set(connStr, pool);
+    }
+
+    let client: import("pg").PoolClient | null = null;
+    let shouldDestroy = false;
     try {
-      await client.connect();
-      const value = await fn(client);
-      await client.end().catch(() => {});
+      client = await pool.connect();
+      const value = await fn(client as unknown as import("pg").Client);
       return { ok: true, value };
     } catch (err) {
-      await client.end().catch(() => {});
       const e = err as { code?: string; message?: string };
       lastErrorCode = e?.code || (e?.message ? e.message.slice(0, 48) : "pg_error");
+      // Evict broken pooled connections (network/reset errors, not query/table errors)
+      if (!e?.code || !/^[0-9A-Z]{5}$/.test(e.code)) {
+        shouldDestroy = true;
+      }
+    } finally {
+      if (client) {
+        try {
+          client.release(shouldDestroy);
+        } catch {
+          // ignore release error
+        }
+      }
     }
   }
   return { ok: false, errorCode: lastErrorCode };

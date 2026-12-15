@@ -6,6 +6,7 @@ import {
   getCallerFacilityAccessRole,
   getServerCaller,
   hasFacilityStaffAccess,
+  syncFacilityStaffMemberships,
   type ServerCallerContext,
 } from "@/lib/memberSession";
 import { findExistingCoachById } from "@/lib/server/coachDb";
@@ -18,7 +19,11 @@ import { getClientIp } from "@/lib/server/rateLimit";
 import type { Coach, Facility } from "@/types/captenly";
 
 export const dynamic = "force-dynamic";
-const NO_STORE_HEADERS = { "Cache-Control": "no-store, max-age=0" };
+const NO_STORE_HEADERS = { "Cache-Control": "no-store, max-age=0", Vary: "Cookie" };
+const PUBLIC_CATALOG_CACHE_HEADERS = {
+  "Cache-Control": "public, max-age=30, s-maxage=60, stale-while-revalidate=300",
+  Vary: "Cookie",
+};
 
 function externalizeLargeDataUrl(
   rawUrl: unknown,
@@ -378,27 +383,58 @@ function mapCoachRow(row: Record<string, unknown>, caller?: ServerCallerContext)
   };
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  let limit = 80;
+  let offset = 0;
+  if (request?.url) {
+    try {
+      const sp = new URL(request.url).searchParams;
+      const rawLimit = Number(sp.get("limit"));
+      const rawOffset = Number(sp.get("offset"));
+      if (Number.isFinite(rawLimit) && rawLimit > 0) {
+        limit = Math.min(100, Math.max(1, Math.floor(rawLimit)));
+      }
+      if (Number.isFinite(rawOffset) && rawOffset >= 0) {
+        offset = Math.min(5000, Math.floor(rawOffset));
+      }
+    } catch {
+      // Ignore malformed request URL in unit tests
+    }
+  }
+
   const caller = await getServerCaller();
+  const responseHeaders = caller.authenticated ? NO_STORE_HEADERS : PUBLIC_CATALOG_CACHE_HEADERS;
   const admin = getSupabaseAdminClient();
   if (admin) {
     try {
+      const facCols = "id, slug, supply_status, rating, reviews_count, whatsapp_phone, payload";
+      const coachCols = "id, slug, trust_tier, rating, reviews_count, payload";
+      const facQuery = admin
+        .from("captenly_facilities")
+        .select(facCols)
+        .neq("supply_status", "seeded_unclaimed")
+        .order("updated_at", { ascending: false });
+      const coachQuery = admin
+        .from("captenly_coaches")
+        .select(coachCols)
+        .order("updated_at", { ascending: false });
+
+      const pagedFac =
+        typeof facQuery.range === "function"
+          ? facQuery.range(offset, offset + limit - 1)
+          : facQuery.limit(limit);
+      const pagedCoach =
+        typeof coachQuery.range === "function"
+          ? coachQuery.range(offset, offset + limit - 1)
+          : coachQuery.limit(limit);
+
       const [
         { data: facRows, error: facErr },
         { data: coachRows, error: coachErr },
         articleRes,
       ] = await Promise.all([
-        admin
-          .from("captenly_facilities")
-          .select("*")
-          .neq("supply_status", "seeded_unclaimed")
-          .order("updated_at", { ascending: false })
-          .limit(80),
-        admin
-          .from("captenly_coaches")
-          .select("*")
-          .order("updated_at", { ascending: false })
-          .limit(80),
+        pagedFac,
+        pagedCoach,
         admin
           .from("captenly_articles")
           .select("payload")
@@ -421,8 +457,8 @@ export async function GET() {
               .map(sanitizeArticlePayload)
           : [];
         return NextResponse.json(
-          { ok: true, facilities, coaches, articles },
-          { headers: NO_STORE_HEADERS }
+          { ok: true, facilities, coaches, articles, pagination: { limit, offset } },
+          { headers: responseHeaders }
         );
       }
     } catch {
@@ -432,10 +468,19 @@ export async function GET() {
 
   const pgRes = await withPgClient(async (client) => {
     const facRes = await client.query(
-      `select * from public.captenly_facilities where supply_status <> 'seeded_unclaimed' order by updated_at desc limit 80`
+      `select id, slug, supply_status, rating, reviews_count, whatsapp_phone, payload
+       from public.captenly_facilities
+       where supply_status <> 'seeded_unclaimed'
+       order by updated_at desc
+       limit $1 offset $2`,
+      [limit, offset]
     );
     const coachRes = await client.query(
-      `select * from public.captenly_coaches order by updated_at desc limit 80`
+      `select id, slug, trust_tier, rating, reviews_count, payload
+       from public.captenly_coaches
+       order by updated_at desc
+       limit $1 offset $2`,
+      [limit, offset]
     );
     let articleRows: Record<string, unknown>[] = [];
     try {
@@ -462,8 +507,8 @@ export async function GET() {
       .filter((a) => isArticleVisibleToCaller(a, caller))
       .map(sanitizeArticlePayload);
     return NextResponse.json(
-      { ok: true, facilities, coaches, articles },
-      { headers: NO_STORE_HEADERS }
+      { ok: true, facilities, coaches, articles, pagination: { limit, offset } },
+      { headers: responseHeaders }
     );
   }
 
@@ -473,6 +518,7 @@ export async function GET() {
       facilities: [],
       coaches: [],
       articles: [],
+      pagination: { limit, offset },
       reason: pgRes.errorCode || (admin ? "db_query_failed" : "supabase_not_configured"),
     },
     { headers: NO_STORE_HEADERS }
@@ -1058,6 +1104,11 @@ export async function POST(request: Request) {
       }
 
       if (facilityPersisted) {
+        await syncFacilityStaffMemberships(
+          row.id,
+          payloadWithStableSlug.ownerMemberCode,
+          payloadWithStableSlug.staffMembers
+        ).catch(() => {});
         if (caller.isAdmin) {
           await recordAdminAuditEvent({
             actorEmail: caller.email,

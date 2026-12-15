@@ -3,6 +3,7 @@ import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { withPgClient } from "@/lib/supabase/pgFallback";
 import { getServerCaller, hasFacilityStaffAccess } from "@/lib/memberSession";
 import { enforceRateLimit, getClientIp, rateLimitExceededResponse } from "@/lib/server/rateLimit";
+import { countHttpUrls, parseJsonBodyBounded, readBoundedNumber, readEnum, readTrimmedString } from "@/lib/server/apiValidation";
 
 export const runtime = "nodejs";
 
@@ -138,44 +139,44 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = (await request.json()) as Record<string, unknown>;
-    const facilityId = typeof body.facilityId === "string" ? body.facilityId.trim().slice(0, 120) : "";
+    const parsedBody = await parseJsonBodyBounded(request, 64 * 1024);
+    if (!parsedBody.ok) {
+      return NextResponse.json({ persisted: false, reason: parsedBody.error }, { status: parsedBody.status });
+    }
+    const body = parsedBody.data;
+    const facilityId = readTrimmedString(body.facilityId, { maxLength: 120 });
     if (!facilityId) {
       return NextResponse.json({ persisted: false, reason: "missing_facility_id" }, { status: 400 });
     }
 
-    const rawNotes = typeof body.notes === "string" ? body.notes.trim().slice(0, 1000) : null;
-    if (rawNotes) {
-      const urls = rawNotes.match(/https?:\/\/\S+/gi) || [];
-      if (urls.length > 2) {
-        return NextResponse.json(
-          { persisted: false, reason: "too_many_links", messageAr: "يُمنع تضمين أكثر من رابطين في الملاحظات." },
-          { status: 400 }
-        );
-      }
+    const rawNotes = readTrimmedString(body.notes, { maxLength: 1000 }) || null;
+    if (rawNotes && countHttpUrls(rawNotes) > 2) {
+      return NextResponse.json(
+        { persisted: false, reason: "too_many_links", messageAr: "يُمنع تضمين أكثر من رابطين في الملاحظات." },
+        { status: 400 }
+      );
     }
 
-    const rawEstimate =
-      body.estimatedTotalEgp !== undefined && body.estimatedTotalEgp !== null
-        ? Number(body.estimatedTotalEgp)
-        : null;
-    const boundedEstimate =
-      rawEstimate !== null && Number.isFinite(rawEstimate)
-        ? Math.max(0, Math.min(1_000_000, Math.round(rawEstimate)))
-        : null;
+    const boundedEstimate = readBoundedNumber(body.estimatedTotalEgp, {
+      min: 0,
+      max: 1_000_000,
+      round: true,
+    });
 
     const resolvedMemberCode =
-      caller.isAdmin && body.memberCode ? String(body.memberCode).trim().slice(0, 64) : caller.memberCode || null;
+      caller.isAdmin && body.memberCode
+        ? readTrimmedString(body.memberCode, { maxLength: 64, toUpperCase: true })
+        : caller.memberCode || null;
     const allowedStatuses = new Set(["pending", "whatsapp_initiated"]);
-    const rawStatus = body.status ? String(body.status).trim() : "whatsapp_initiated";
-    const status = caller.isAdmin || allowedStatuses.has(rawStatus) ? rawStatus : "whatsapp_initiated";
+    const rawStatus = readTrimmedString(body.status) || "whatsapp_initiated";
+    const status = caller.isAdmin ? rawStatus : readEnum(rawStatus, allowedStatuses, "whatsapp_initiated");
     const row = {
       facility_id: facilityId,
-      facility_name_ar: body.facilityNameAr ? String(body.facilityNameAr).trim().slice(0, 160) : null,
+      facility_name_ar: readTrimmedString(body.facilityNameAr, { maxLength: 160 }) || null,
       member_code: resolvedMemberCode,
-      member_name_ar: body.memberNameAr ? String(body.memberNameAr).trim().slice(0, 120) : null,
-      phone: body.phone ? String(body.phone).trim().slice(0, 30) : null,
-      package_name_ar: body.packageNameAr ? String(body.packageNameAr).trim().slice(0, 160) : null,
+      member_name_ar: readTrimmedString(body.memberNameAr, { maxLength: 120 }) || null,
+      phone: readTrimmedString(body.phone, { maxLength: 30 }) || null,
+      package_name_ar: readTrimmedString(body.packageNameAr, { maxLength: 160 }) || null,
       estimated_total_egp: boundedEstimate,
       status,
       notes: rawNotes,

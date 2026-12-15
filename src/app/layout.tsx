@@ -64,11 +64,17 @@ export default function RootLayout({
   return (
     <html lang="ar" dir="rtl" className={cairo.variable}>
       <body className="min-h-screen flex flex-col bg-canvas-alabaster text-on-surface antialiased font-cairo">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:right-3 focus:z-[200] focus:px-4 focus:py-2 focus:rounded-full focus:bg-primary focus:text-on-primary focus:font-bold focus:shadow-lg"
+        >
+          تخطّ إلى المحتوى الرئيسي
+        </a>
         <AuthSessionWrapper>
           <CaptenlyProvider>
             <SiteHeader />
             <MobileHeader />
-            <main id="main-content" className="flex-1 w-full">
+            <main id="main-content" tabIndex={-1} className="flex-1 w-full">
               {children}
             </main>
             <SiteFooter />
