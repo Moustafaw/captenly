@@ -258,12 +258,23 @@ describe("API integration: /api/supabase/staff-invitations", () => {
       ok: boolean;
       persisted: boolean;
       invitationStatus: string;
-      facility: { ownerMemberCode?: string; staffMembers: Array<Record<string, unknown>> };
+      facility: {
+        ownerMemberCode?: string;
+        poolDeskConfig?: unknown;
+        instapayHandle?: string;
+        vodafoneCashNumber?: string;
+        coachRoster?: unknown;
+        staffMembers: Array<Record<string, unknown>>;
+      };
     };
     assert.equal(body.ok, true);
     assert.equal(body.persisted, true);
     assert.equal(body.invitationStatus, "accepted");
     assert.equal(body.facility.ownerMemberCode, undefined);
+    assert.equal(body.facility.poolDeskConfig, undefined);
+    assert.equal(body.facility.instapayHandle, undefined);
+    assert.equal(body.facility.vodafoneCashNumber, undefined);
+    assert.equal(body.facility.coachRoster, undefined);
     assert.equal(body.facility.staffMembers.length, 1);
     assert.equal(body.facility.staffMembers[0].role, "subscriptions_manager");
     assert.equal(body.facility.staffMembers[0].isActive, true);

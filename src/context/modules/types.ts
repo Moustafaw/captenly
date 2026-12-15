@@ -115,9 +115,19 @@ export interface CaptenlyContextType {
     payload: RegisterMemberPayload & { password: string }
   ) => Promise<{
     ok: boolean;
+    verificationRequired?: boolean;
     persona?: PersonaAccount;
     memberCode?: string;
     nextPath?: string;
+    messageAr?: string;
+  }>;
+  restoreProfileByLogin: (
+    query: string,
+    password?: string
+  ) => Promise<{
+    ok: boolean;
+    verificationRequired?: boolean;
+    persona?: PersonaAccount;
     messageAr?: string;
   }>;
   loginOrCreateWithGoogle: (payload: {
@@ -132,14 +142,6 @@ export interface CaptenlyContextType {
     image?: string | null;
     isSimulatedPreview?: boolean;
   }) => Promise<{ ok: boolean; isNewUser: boolean; persona: PersonaAccount; memberCode: string }>;
-  restoreProfileByLogin: (
-    query: string,
-    password?: string
-  ) => Promise<{
-    ok: boolean;
-    persona?: PersonaAccount;
-    messageAr?: string;
-  }>;
   completeGoogleOnboarding: (payload: {
     role: "adult_athlete" | "parent" | "coach" | "facility_manager";
     accountIntent?: AccountIntent;

@@ -11,12 +11,48 @@ import { enforceRateLimit, getClientIp, rateLimitExceededResponse } from "@/lib/
 
 export const runtime = "nodejs";
 
-function generateDeterministicMemberCode(email: string, attempt = 0): string {
-  const clean = email.trim().toLowerCase();
-  const seed = attempt === 0 ? clean : `${clean}#${attempt}`;
-  const hash = crypto.createHash("sha256").update(seed).digest();
-  const digits = 1000 + (hash.readUInt16BE(0) % 9000);
-  return `CAP-M-${digits}`;
+type OtpPurpose = "email_verify" | "login" | "password_reset";
+
+const MIN_PASSWORD_LEN = 8;
+const MAX_PASSWORD_LEN = 128;
+const OTP_MAX_ATTEMPTS = 5;
+const MEMBER_CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+
+function generateServerMemberCode(): string {
+  const bytes = crypto.randomBytes(6);
+  let suffix = "";
+  for (let i = 0; i < 6; i += 1) {
+    suffix += MEMBER_CODE_ALPHABET[bytes[i] & 31];
+  }
+  return `CAP-M-${suffix}`;
+}
+
+function isValidSignupEmail(raw: string): boolean {
+  return /^[^\s@%]+@[^\s@%]+\.[^\s@%]+$/.test(raw) && raw.length <= 254;
+}
+
+function validatePasswordPolicy(pw: string): { ok: boolean; messageAr?: string } {
+  if (typeof pw !== "string" || pw.length < MIN_PASSWORD_LEN) {
+    return {
+      ok: false,
+      messageAr: `كلمة المرور يجب أن لا تقل عن ${MIN_PASSWORD_LEN} أحرف.`,
+    };
+  }
+  if (pw.length > MAX_PASSWORD_LEN) {
+    return {
+      ok: false,
+      messageAr: `كلمة المرور يجب أن لا تتجاوز ${MAX_PASSWORD_LEN} حرفاً.`,
+    };
+  }
+  return { ok: true };
+}
+
+function isRowEmailVerified(row: Record<string, unknown> | null | undefined): boolean {
+  if (!row) return false;
+  if (row.email_verified === false) return false;
+  const social = row.social_links as Record<string, unknown> | undefined;
+  if (social && social._emailVerified === false) return false;
+  return true;
 }
 
 function normalizePhoneDigits(phone?: string | null): string {
@@ -31,7 +67,7 @@ function hashPassword(plain: string): string {
 }
 
 function verifyPassword(plain: string, storedHash?: string | null): boolean {
-  if (!storedHash || !plain) return false;
+  if (!storedHash || !plain || plain.length > MAX_PASSWORD_LEN) return false;
   const parts = storedHash.split("$");
   if (parts.length !== 3 || parts[0] !== "scrypt") return false;
   const [, salt, hexKey] = parts;
@@ -58,10 +94,148 @@ function getOtpHmacSecret(): string | null {
   return globalForOtpSecret.__captenlyOtpDevSecret;
 }
 
-function hashOtp(otp: string, targetKey: string): string | null {
+function hashOtp(
+  otp: string,
+  targetKey: string,
+  purpose: OtpPurpose = "password_reset"
+): string | null {
+  const secret = getOtpHmacSecret();
+  if (!secret) return null;
+  return crypto
+    .createHmac("sha256", secret)
+    .update(`${purpose}:${targetKey}:${otp}`)
+    .digest("hex");
+}
+
+function hashLegacyOtp(otp: string, targetKey: string): string | null {
   const secret = getOtpHmacSecret();
   if (!secret) return null;
   return crypto.createHmac("sha256", secret).update(`${targetKey}:${otp}`).digest("hex");
+}
+
+async function clearOtpInDb(
+  memberCode: string,
+  extra?: { markEmailVerified?: boolean; existingSocialLinks?: Record<string, unknown> }
+): Promise<boolean> {
+  const admin = getSupabaseAdminClient();
+  const nowIso = new Date().toISOString();
+  const fullPatch: Record<string, unknown> = {
+    otp_code_hash: null,
+    otp_expires_at: null,
+    otp_purpose: null,
+    otp_attempts: 0,
+    updated_at: nowIso,
+  };
+  const fallbackPatch: Record<string, unknown> = {
+    otp_code_hash: null,
+    otp_expires_at: null,
+    updated_at: nowIso,
+  };
+
+  if (extra?.markEmailVerified) {
+    const cleanedSocial = { ...(extra.existingSocialLinks || {}) };
+    delete cleanedSocial._emailVerified;
+    fullPatch.email_verified = true;
+    fullPatch.email_verified_at = nowIso;
+    fullPatch.social_links = cleanedSocial;
+    fallbackPatch.social_links = cleanedSocial;
+  }
+
+  if (admin) {
+    const { error } = await admin
+      .from("captenly_profiles")
+      .update(fullPatch)
+      .eq("member_code", memberCode);
+    if (!error) return true;
+    if (error.code === "42703" || error.code === "PGRST204") {
+      const retry = await admin
+        .from("captenly_profiles")
+        .update(fallbackPatch)
+        .eq("member_code", memberCode);
+      if (!retry.error) return true;
+    }
+  }
+
+  const pgRes = await withPgClient(async (client) => {
+    try {
+      if (extra?.markEmailVerified) {
+        await client.query(
+          `update public.captenly_profiles
+              set otp_code_hash = null,
+                  otp_expires_at = null,
+                  otp_purpose = null,
+                  otp_attempts = 0,
+                  email_verified = true,
+                  email_verified_at = now(),
+                  social_links = $2::jsonb,
+                  updated_at = now()
+            where member_code = $1`,
+          [memberCode, JSON.stringify(fullPatch.social_links || {})]
+        );
+      } else {
+        await client.query(
+          `update public.captenly_profiles
+              set otp_code_hash = null,
+                  otp_expires_at = null,
+                  otp_purpose = null,
+                  otp_attempts = 0,
+                  updated_at = now()
+            where member_code = $1`,
+          [memberCode]
+        );
+      }
+      return true;
+    } catch {
+      await client.query(
+        `update public.captenly_profiles
+            set otp_code_hash = null,
+                otp_expires_at = null,
+                updated_at = now()
+          where member_code = $1`,
+        [memberCode]
+      );
+      return true;
+    }
+  });
+  return pgRes.ok;
+}
+
+async function recordFailedOtpAttempt(
+  memberCode: string,
+  currentAttempts: number
+): Promise<{ invalidated: boolean }> {
+  const nextAttempts = Math.max(0, Number(currentAttempts || 0)) + 1;
+  if (nextAttempts >= OTP_MAX_ATTEMPTS) {
+    await clearOtpInDb(memberCode);
+    return { invalidated: true };
+  }
+
+  const admin = getSupabaseAdminClient();
+  if (admin) {
+    const { error } = await admin
+      .from("captenly_profiles")
+      .update({ otp_attempts: nextAttempts })
+      .eq("member_code", memberCode);
+    if (!error) return { invalidated: false };
+    if (error.code === "42703" || error.code === "PGRST204") {
+      // Legacy schema without otp_attempts column: fail safe by clearing OTP on first mismatch
+      await clearOtpInDb(memberCode);
+      return { invalidated: true };
+    }
+  }
+
+  const pgRes = await withPgClient(async (client) => {
+    await client.query(
+      `update public.captenly_profiles set otp_attempts = $2 where member_code = $1`,
+      [memberCode, nextAttempts]
+    );
+    return true;
+  });
+  if (!pgRes.ok) {
+    await clearOtpInDb(memberCode);
+    return { invalidated: true };
+  }
+  return { invalidated: false };
 }
 
 function constantTimeStrEquals(a: string, b: string): boolean {
@@ -210,12 +384,28 @@ async function sendExternalOtpIfConfigured(params: {
   phone?: string;
   fullNameAr: string;
   otp: string;
+  purpose?: OtpPurpose;
+  emailOnly?: boolean;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
 }): Promise<{ delivered: boolean; channel?: "email" | "sms"; detailAr?: string }> {
   const fetchImpl = params.fetchImpl || fetch;
   const timeoutMs = params.timeoutMs ?? 8000;
   const resendKey = process.env.RESEND_API_KEY;
+  const purpose = params.purpose || "password_reset";
+  const subjectText =
+    purpose === "email_verify"
+      ? "تأكيد البريد الإلكتروني لحساب كابتنلي — Captenly"
+      : purpose === "login"
+        ? "رمز تسجيل الدخول إلى كابتنلي — Captenly"
+        : "رمز التحقق لاستعادة حساب كابتنلي — Captenly";
+  const introText =
+    purpose === "email_verify"
+      ? "رمز تأكيد بريدك الإلكتروني وتفعيل حسابك في كابتنلي هو:"
+      : purpose === "login"
+        ? "رمز تسجيل الدخول الخاص بحسابك في كابتنلي هو:"
+        : "رمز التحقق الخاص باستعادة حسابك في كابتنلي هو:";
+
   if (resendKey && params.email && params.email.includes("@")) {
     try {
       const fromEmail = process.env.RESEND_FROM_EMAIL || "Captenly <no-reply@captenly.com>";
@@ -231,10 +421,10 @@ async function sendExternalOtpIfConfigured(params: {
           body: JSON.stringify({
             from: fromEmail,
             to: [params.email],
-            subject: "رمز التحقق لاستعادة حساب كابتنلي — Captenly",
+            subject: subjectText,
             html: `<div dir="rtl" style="font-family:sans-serif;line-height:1.8">
             <h2>مرحباً ${safeName}</h2>
-            <p>رمز التحقق الخاص باستعادة حسابك في كابتنلي هو:</p>
+            <p>${introText}</p>
             <p style="font-size:28px;font-weight:900;letter-spacing:4px">${params.otp}</p>
             <p>صلاحية الرمز 10 دقائق فقط. لا تشاركه مع أي شخص.</p>
           </div>`,
@@ -253,6 +443,10 @@ async function sendExternalOtpIfConfigured(params: {
     } catch {
       // fall through
     }
+  }
+
+  if (params.emailOnly) {
+    return { delivered: false };
   }
 
   const twilioSid = process.env.TWILIO_ACCOUNT_SID;
@@ -301,11 +495,20 @@ export async function POST(request: Request) {
     const body = (await request.json()) as Record<string, unknown>;
     const action = String(body.action || "");
 
+    const ipLimitMap: Record<string, { limit: number; windowSec: number }> = {
+      login: { limit: 10, windowSec: 60 },
+      register: { limit: 5, windowSec: 600 },
+      request_otp: { limit: 5, windowSec: 300 },
+      verify_otp: { limit: 10, windowSec: 300 },
+      reset_password: { limit: 5, windowSec: 300 },
+    };
+    const ipPolicy = ipLimitMap[action] || { limit: 20, windowSec: 60 };
     const rl = await enforceRateLimit({
       bucket: `auth:member:${action || "unknown"}`,
       identifier: getClientIp(request),
-      limit: 25,
-      windowSec: 60,
+      limit: ipPolicy.limit,
+      windowSec: ipPolicy.windowSec,
+      failClosed: true,
     });
     if (!rl.allowed) {
       return rateLimitExceededResponse(rl.retryAfterSec);
@@ -325,201 +528,349 @@ export async function POST(request: Request) {
     if (action === "register") {
       const fullNameAr = String(body.fullNameAr || "").trim();
       const phone = String(body.phone || "").trim();
-      const email = typeof body.email === "string" && body.email.trim() ? body.email.trim().toLowerCase() : null;
+      const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
       const password = String(body.password || "");
-      const memberCode = String(body.memberCode || "").trim().toUpperCase();
       const city = String(body.city || "").trim() || "كل مصر";
       const governorate = String(body.governorate || "").trim() || "مصر";
       const rawRole = String(body.role || "adult_athlete");
-      const allowedSignupRoles = new Set(["adult_athlete", "parent", "coach", "facility_manager"]);
-      const role: AccountRole = allowedSignupRoles.has(rawRole)
-        ? (rawRole as AccountRole)
-        : "adult_athlete";
+      // C-5: Self-signup only allows standard member roles; coach/facility_manager require verified role-claims approval.
+      const role: AccountRole = rawRole === "parent" ? "parent" : "adult_athlete";
       const hasParentSupervision = Boolean(body.hasParentSupervision) || role === "parent";
-      const linkedCoachId = role === "coach" ? getDeterministicCoachId(memberCode) : undefined;
-      const initialSocialLinks: Record<string, unknown> = linkedCoachId
-        ? { _linkedCoachId: linkedCoachId }
-        : {};
 
-      if (!fullNameAr || !memberCode || password.length < 6) {
+      if (!fullNameAr) {
         return NextResponse.json(
-          { ok: false, reason: "invalid_input", messageAr: "يرجى إدخال الاسم وكلمة مرور لا تقل عن 6 أحرف." },
+          { ok: false, reason: "invalid_input", messageAr: "يرجى إدخال الاسم بالكامل." },
           { status: 400 }
         );
       }
-      if (!phone && !email) {
-        return NextResponse.json(
-          { ok: false, reason: "missing_contact", messageAr: "يرجى إدخال رقم الهاتف أو البريد الإلكتروني." },
-          { status: 400 }
-        );
-      }
-
-      const existingCode = await findProfileByQuery(memberCode);
-      if (existingCode.dbAvailable && existingCode.row) {
+      if (!email || !isValidSignupEmail(email)) {
         return NextResponse.json(
           {
             ok: false,
-            reason: "code_conflict",
-            messageAr: "كود العضوية قيد الاستخدام بالفعل، يرجى المحاولة مرة أخرى لتوليد كود جديد.",
+            reason: "missing_email",
+            messageAr: "البريد الإلكتروني مطلوب بصيغة صحيحة لتأكيد وتفعيل الحساب.",
+          },
+          { status: 400 }
+        );
+      }
+      const pwCheck = validatePasswordPolicy(password);
+      if (!pwCheck.ok) {
+        return NextResponse.json(
+          { ok: false, reason: "invalid_password", messageAr: pwCheck.messageAr },
+          { status: 400 }
+        );
+      }
+
+      const acctRl = await enforceRateLimit({
+        bucket: "auth:register:email",
+        identifier: email,
+        limit: 5,
+        windowSec: 600,
+        failClosed: true,
+      });
+      if (!acctRl.allowed) {
+        return rateLimitExceededResponse(acctRl.retryAfterSec);
+      }
+
+      const existingEmail = await findProfileByQuery(email);
+      if (!existingEmail.dbAvailable) {
+        return NextResponse.json(
+          {
+            ok: false,
+            persisted: false,
+            reason: "database_not_configured",
+            messageAr: "قاعدة البيانات غير متصلة حالياً لتسجيل الحسابات.",
+          },
+          { status: 503 }
+        );
+      }
+      if (existingEmail.row && isRowEmailVerified(existingEmail.row)) {
+        return NextResponse.json(
+          {
+            ok: false,
+            reason: "already_exists",
+            messageAr: "هذا البريد الإلكتروني مسجل بالفعل على كابتنلي. استخدم صفحة تسجيل الدخول.",
           },
           { status: 409 }
         );
       }
 
-      if (phone) {
-        const existingPhone = await findProfileByQuery(phone);
-        if (existingPhone.dbAvailable && existingPhone.row) {
-          return NextResponse.json(
-            {
-              ok: false,
-              reason: "already_exists",
-              messageAr: "رقم الهاتف مسجل بالفعل على كابتنلي. استخدم صفحة تسجيل الدخول.",
-            },
-            { status: 409 }
-          );
+      // Server-generated high-entropy memberCode; never trust client-supplied memberCode on signup
+      let memberCode =
+        existingEmail.row && typeof existingEmail.row.member_code === "string"
+          ? existingEmail.row.member_code.trim().toUpperCase()
+          : generateServerMemberCode();
+      if (!existingEmail.row) {
+        for (let attempt = 0; attempt < 5; attempt += 1) {
+          const existingCode = await findProfileByQuery(memberCode);
+          if (!existingCode.row) break;
+          memberCode = generateServerMemberCode();
         }
       }
-      if (email) {
-        const existingEmail = await findProfileByQuery(email);
-        if (existingEmail.dbAvailable && existingEmail.row) {
-          return NextResponse.json(
-            {
-              ok: false,
-              reason: "already_exists",
-              messageAr: "هذا البريد الإلكتروني مسجل بالفعل على كابتنلي. استخدم صفحة تسجيل الدخول.",
-            },
-            { status: 409 }
-          );
-        }
+
+      const otp = String(crypto.randomInt(100000, 1000000));
+      const otpHash = hashOtp(otp, memberCode, "email_verify");
+      if (!otpHash) {
+        return NextResponse.json(
+          {
+            ok: false,
+            deliveryUnavailable: true,
+            messageAr: "مفتاح تشفير OTP غير مضبوط في بيئة الإنتاج.",
+          },
+          { status: 503 }
+        );
+      }
+      const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+
+      const delivery = await sendExternalOtpIfConfigured({
+        email,
+        fullNameAr,
+        otp,
+        purpose: "email_verify",
+        emailOnly: true,
+      });
+
+      if (!delivery.delivered) {
+        return NextResponse.json(
+          {
+            ok: false,
+            deliveryUnavailable: true,
+            hasGoogleOption: true,
+            messageAr:
+              "تعذر إرسال رمز تأكيد البريد الإلكتروني حالياً. يرجى المحاولة لاحقاً أو التسجيل عبر حساب Google.",
+          },
+          { status: 503 }
+        );
       }
 
       const passwordHash = hashPassword(password);
+      const existingSocial =
+        existingEmail.row?.social_links && typeof existingEmail.row.social_links === "object"
+          ? ({ ...(existingEmail.row.social_links as Record<string, unknown>) })
+          : {};
+      delete existingSocial._linkedCoachId;
+      delete existingSocial._linkedFacilityId;
+      const initialSocialLinks: Record<string, unknown> = {
+        ...existingSocial,
+        _emailVerified: false,
+      };
+      const nowIso = new Date().toISOString();
 
       const admin = getSupabaseAdminClient();
+      let persisted = false;
       if (admin) {
-        const { data, error } = await admin
-          .from("captenly_profiles")
-          .insert({
-            member_code: memberCode,
-            email,
-            full_name_ar: fullNameAr,
-            role,
-            phone: phone || null,
-            city,
-            governorate,
-            auth_provider: "phone_otp",
-            has_parent_supervision: hasParentSupervision,
-            needs_onboarding: false,
-            social_links: initialSocialLinks,
-            password_hash: passwordHash,
-            updated_at: new Date().toISOString(),
-          })
-          .select("*")
-          .limit(1);
+        const baseFields = {
+          member_code: memberCode,
+          email,
+          full_name_ar: fullNameAr,
+          role,
+          phone: phone || null,
+          city,
+          governorate,
+          auth_provider: "phone_otp",
+          has_parent_supervision: hasParentSupervision,
+          needs_onboarding: false,
+          social_links: initialSocialLinks,
+          password_hash: passwordHash,
+          otp_code_hash: otpHash,
+          otp_expires_at: expiresAt,
+          updated_at: nowIso,
+        };
+        const fullFields = {
+          ...baseFields,
+          email_verified: false,
+          email_verified_at: null,
+          otp_purpose: "email_verify",
+          otp_attempts: 0,
+        };
 
-        if (error && (error.code === "23505" || String(error.message || "").toLowerCase().includes("duplicate"))) {
-          return NextResponse.json(
-            { ok: false, reason: "already_exists", messageAr: "الحساب أو كود العضوية مسجل بالفعل." },
-            { status: 409 }
-          );
-        }
-
-        if (!error && Array.isArray(data) && data.length > 0) {
-          const profile = sanitizeProfileRow(data[0] as Record<string, unknown>);
-          if (profile.role === "coach") {
-            await ensureSelfRegisteredCoachInDb({
-              memberCode: profile.memberCode,
-              fullNameAr: profile.fullNameAr,
-              city: profile.city,
-              governorate: profile.governorate,
-              phone: profile.phone,
-              email: profile.email,
-              linkedCoachId: profile.linkedCoachId,
-            }).catch(() => {});
+        if (existingEmail.row) {
+          const upd = await admin
+            .from("captenly_profiles")
+            .update(fullFields)
+            .eq("member_code", memberCode);
+          if (!upd.error) {
+            persisted = true;
+          } else if (upd.error.code === "42703" || upd.error.code === "PGRST204") {
+            const retry = await admin
+              .from("captenly_profiles")
+              .update(baseFields)
+              .eq("member_code", memberCode);
+            persisted = !retry.error;
           }
-          const res = NextResponse.json({
-            ok: true,
-            persisted: true,
-            profile,
-          });
-          return attachMemberSessionCookie(res, {
-            memberCode: profile.memberCode,
-            role: (profile.role as AccountRole) || "adult_athlete",
-            email: profile.email,
-            phone: profile.phone,
-            linkedFacilityId: profile.linkedFacilityId,
-            linkedCoachId: profile.linkedCoachId,
-          });
+        } else {
+          const ins = await admin.from("captenly_profiles").insert(fullFields);
+          if (!ins.error) {
+            persisted = true;
+          } else if (ins.error.code === "42703" || ins.error.code === "PGRST204") {
+            const retry = await admin.from("captenly_profiles").insert(baseFields);
+            if (!retry.error) persisted = true;
+            else if (
+              retry.error.code === "23505" ||
+              String(retry.error.message || "").toLowerCase().includes("duplicate")
+            ) {
+              return NextResponse.json(
+                { ok: false, reason: "already_exists", messageAr: "الحساب مسجل بالفعل." },
+                { status: 409 }
+              );
+            }
+          } else if (
+            ins.error.code === "23505" ||
+            String(ins.error.message || "").toLowerCase().includes("duplicate")
+          ) {
+            return NextResponse.json(
+              { ok: false, reason: "already_exists", messageAr: "الحساب مسجل بالفعل." },
+              { status: 409 }
+            );
+          }
         }
       }
 
-      const pgRes = await withPgClient(async (client) => {
-        const { rows } = await client.query(
-          `insert into public.captenly_profiles
-            (member_code, email, full_name_ar, role, phone, city, governorate, auth_provider, has_parent_supervision, needs_onboarding, social_links, password_hash, updated_at)
-           values ($1,$2,$3,$4,$5,$6,$7,'phone_otp',$8,false,$9::jsonb,$10,now())
-           on conflict (member_code) do nothing
-           returning *`,
-          [
-            memberCode,
-            email,
-            fullNameAr,
-            role,
-            phone || null,
-            city,
-            governorate,
-            hasParentSupervision,
-            JSON.stringify(initialSocialLinks),
-            passwordHash,
-          ]
-        );
-        return (rows[0] as Record<string, unknown>) || null;
-      });
+      if (!persisted) {
+        const pgRes = await withPgClient(async (client) => {
+          try {
+            if (existingEmail.row) {
+              await client.query(
+                `update public.captenly_profiles
+                    set full_name_ar = $2,
+                        role = $3,
+                        phone = $4,
+                        city = $5,
+                        governorate = $6,
+                        auth_provider = 'phone_otp',
+                        has_parent_supervision = $7,
+                        needs_onboarding = false,
+                        social_links = $8::jsonb,
+                        password_hash = $9,
+                        otp_code_hash = $10,
+                        otp_expires_at = $11,
+                        email_verified = false,
+                        email_verified_at = null,
+                        otp_purpose = 'email_verify',
+                        otp_attempts = 0,
+                        updated_at = now()
+                  where member_code = $1`,
+                [
+                  memberCode,
+                  fullNameAr,
+                  role,
+                  phone || null,
+                  city,
+                  governorate,
+                  hasParentSupervision,
+                  JSON.stringify(initialSocialLinks),
+                  passwordHash,
+                  otpHash,
+                  expiresAt,
+                ]
+              );
+              return true;
+            }
+            const { rowCount } = await client.query(
+              `insert into public.captenly_profiles
+                (member_code, email, full_name_ar, role, phone, city, governorate, auth_provider, has_parent_supervision, needs_onboarding, social_links, password_hash, otp_code_hash, otp_expires_at, email_verified, otp_purpose, otp_attempts, updated_at)
+               values ($1,$2,$3,$4,$5,$6,$7,'phone_otp',$8,false,$9::jsonb,$10,$11,$12,false,'email_verify',0,now())
+               on conflict (member_code) do nothing`,
+              [
+                memberCode,
+                email,
+                fullNameAr,
+                role,
+                phone || null,
+                city,
+                governorate,
+                hasParentSupervision,
+                JSON.stringify(initialSocialLinks),
+                passwordHash,
+                otpHash,
+                expiresAt,
+              ]
+            );
+            return (rowCount ?? 0) > 0;
+          } catch {
+            if (existingEmail.row) {
+              await client.query(
+                `update public.captenly_profiles
+                    set full_name_ar = $2,
+                        role = $3,
+                        phone = $4,
+                        city = $5,
+                        governorate = $6,
+                        auth_provider = 'phone_otp',
+                        has_parent_supervision = $7,
+                        needs_onboarding = false,
+                        social_links = $8::jsonb,
+                        password_hash = $9,
+                        otp_code_hash = $10,
+                        otp_expires_at = $11,
+                        updated_at = now()
+                  where member_code = $1`,
+                [
+                  memberCode,
+                  fullNameAr,
+                  role,
+                  phone || null,
+                  city,
+                  governorate,
+                  hasParentSupervision,
+                  JSON.stringify(initialSocialLinks),
+                  passwordHash,
+                  otpHash,
+                  expiresAt,
+                ]
+              );
+              return true;
+            }
+            const { rowCount } = await client.query(
+              `insert into public.captenly_profiles
+                (member_code, email, full_name_ar, role, phone, city, governorate, auth_provider, has_parent_supervision, needs_onboarding, social_links, password_hash, otp_code_hash, otp_expires_at, updated_at)
+               values ($1,$2,$3,$4,$5,$6,$7,'phone_otp',$8,false,$9::jsonb,$10,$11,$12,now())
+               on conflict (member_code) do nothing`,
+              [
+                memberCode,
+                email,
+                fullNameAr,
+                role,
+                phone || null,
+                city,
+                governorate,
+                hasParentSupervision,
+                JSON.stringify(initialSocialLinks),
+                passwordHash,
+                otpHash,
+                expiresAt,
+              ]
+            );
+            return (rowCount ?? 0) > 0;
+          }
+        });
+        persisted = pgRes.ok && Boolean(pgRes.value);
+      }
 
-      if (pgRes.ok && pgRes.value === null) {
+      if (!persisted) {
         return NextResponse.json(
-          { ok: false, reason: "code_conflict", messageAr: "كود العضوية قيد الاستخدام بالفعل." },
-          { status: 409 }
+          {
+            ok: false,
+            persisted: false,
+            reason: "persist_failed",
+            messageAr: "تعذر حفظ الحساب المبدئي في قاعدة البيانات حالياً.",
+          },
+          { status: 503 }
         );
       }
 
-      if (pgRes.ok && pgRes.value) {
-        const profile = sanitizeProfileRow(pgRes.value);
-        if (profile.role === "coach") {
-          await ensureSelfRegisteredCoachInDb({
-            memberCode: profile.memberCode,
-            fullNameAr: profile.fullNameAr,
-            city: profile.city,
-            governorate: profile.governorate,
-            phone: profile.phone,
-            email: profile.email,
-            linkedCoachId: profile.linkedCoachId,
-          }).catch(() => {});
-        }
-        const res = NextResponse.json({
-          ok: true,
-          persisted: true,
-          profile,
-        });
-        return attachMemberSessionCookie(res, {
-          memberCode: profile.memberCode,
-          role: (profile.role as AccountRole) || "adult_athlete",
-          email: profile.email,
-          phone: profile.phone,
-          linkedFacilityId: profile.linkedFacilityId,
-          linkedCoachId: profile.linkedCoachId,
-        });
-      }
-
+      // C-5: Never issue session cookie before email OTP verification!
       return NextResponse.json(
         {
-          ok: false,
-          persisted: false,
-          reason: "database_not_configured",
-          messageAr:
-            "قاعدة البيانات غير متصلة حالياً لتخزين الحسابات بشكل دائم (يرجى التأكد من إعداد Supabase / Postgres في متغيرات البيئة).",
+          ok: true,
+          persisted: true,
+          verificationRequired: true,
+          channel: "email",
+          email,
+          memberCode,
+          messageAr: `تم إرسال رمز تأكيد مكون من 6 أرقام إلى بريدك الإلكتروني (${email}). أدخله لتفعيل حسابك.`,
         },
-        { status: 503 }
+        { status: 201 }
       );
     }
 
@@ -530,6 +881,24 @@ export async function POST(request: Request) {
         return NextResponse.json(
           { ok: false, reason: "missing_credentials", messageAr: "يرجى إدخال كود العضوية أو الهاتف أو البريد وكلمة المرور." },
           { status: 400 }
+        );
+      }
+
+      const acctRl = await enforceRateLimit({
+        bucket: "auth:login:account",
+        identifier: query.toLowerCase().slice(0, 100),
+        limit: 8,
+        windowSec: 300,
+        failClosed: true,
+      });
+      if (!acctRl.allowed) {
+        return rateLimitExceededResponse(acctRl.retryAfterSec);
+      }
+
+      if (password.length > MAX_PASSWORD_LEN) {
+        return NextResponse.json(
+          { ok: false, reason: "invalid_credentials", messageAr: "بيانات الدخول غير صحيحة." },
+          { status: 401 }
         );
       }
 
@@ -544,36 +913,25 @@ export async function POST(request: Request) {
           { status: 503 }
         );
       }
-      if (!found.row) {
-        return NextResponse.json(
-          {
-            ok: false,
-            reason: "not_found",
-            messageAr: "لم يتم العثور على حساب مطابق لهذا الكود أو الهاتف أو البريد.",
-          },
-          { status: 404 }
-        );
-      }
 
-      const storedHash = typeof found.row.password_hash === "string" ? found.row.password_hash : "";
-      if (!storedHash) {
-        const isGoogle = found.row.auth_provider === "google";
+      const storedHash =
+        found.row && typeof found.row.password_hash === "string" ? found.row.password_hash : "";
+      if (!found.row || !storedHash || !verifyPassword(password, storedHash)) {
         return NextResponse.json(
-          {
-            ok: false,
-            reason: isGoogle ? "google_account_no_password" : "password_not_set",
-            messageAr: isGoogle
-              ? "هذا الحساب مسجل عبر Google ولم تُعيّن له كلمة مرور بعد. سجّل الدخول بزر Google أو أنشئ كلمة مرور من الإعدادات."
-              : "لم تُعيّن كلمة مرور لهذا الحساب بعد. يرجى إنشاء حساب بكلمة مرور أو استخدام استعادة الحساب عبر البريد المرتبط.",
-          },
+          { ok: false, reason: "invalid_credentials", messageAr: "بيانات الدخول غير صحيحة." },
           { status: 401 }
         );
       }
 
-      if (!verifyPassword(password, storedHash)) {
+      if (!isRowEmailVerified(found.row)) {
         return NextResponse.json(
-          { ok: false, reason: "invalid_password", messageAr: "كلمة المرور غير صحيحة." },
-          { status: 401 }
+          {
+            ok: false,
+            reason: "email_not_verified",
+            verificationRequired: true,
+            messageAr: "يرجى تأكيد بريدك الإلكتروني أولاً باستخدام رمز التحقق المرسل إليك.",
+          },
+          { status: 403 }
         );
       }
 
@@ -654,26 +1012,73 @@ export async function POST(request: Request) {
 
       if (existing.row && !Boolean(existing.row.needs_onboarding)) {
         const existingCode = String(existing.row.member_code || "").trim().toUpperCase();
+        const wasUnverified = !isRowEmailVerified(existing.row);
         const existingRole = String(existing.row.role || "adult_athlete");
         const existingSocial = (existing.row.social_links || {}) as Record<string, unknown>;
         const needsAvatarBackfill = !existing.row.avatar_url && Boolean(incomingAvatar);
         const needsCoachLinkBackfill =
-          existingRole === "coach" && typeof existingSocial._linkedCoachId !== "string" && Boolean(existingCode);
+          !wasUnverified &&
+          existingRole === "coach" &&
+          typeof existingSocial._linkedCoachId !== "string" &&
+          Boolean(existingCode);
         const derivedCoachId = needsCoachLinkBackfill ? getDeterministicCoachId(existingCode) : undefined;
-        const nextSocialLinks = derivedCoachId
+        let nextSocialLinks: Record<string, unknown> = derivedCoachId
           ? { ...existingSocial, _linkedCoachId: derivedCoachId }
-          : existingSocial;
+          : { ...existingSocial };
+        let effectiveRole = existingRole;
 
-        if ((needsAvatarBackfill || needsCoachLinkBackfill) && existingCode) {
+        if (wasUnverified) {
+          // C-5 pre-hijacking defense: clear attacker-set password, OTP, and unverified role
+          delete nextSocialLinks._emailVerified;
+          if (existingRole !== "super_admin") {
+            effectiveRole = existingRole === "parent" ? "parent" : "adult_athlete";
+            delete nextSocialLinks._linkedCoachId;
+            delete nextSocialLinks._linkedFacilityId;
+          }
+        }
+
+        const needsVerificationBackfill = existing.row.email_verified !== true;
+
+        if (
+          (wasUnverified || needsAvatarBackfill || needsCoachLinkBackfill || needsVerificationBackfill) &&
+          existingCode
+        ) {
+          const nowIso = new Date().toISOString();
           const patchPayload: Record<string, unknown> = {
-            updated_at: new Date().toISOString(),
+            updated_at: nowIso,
+          };
+          const fallbackPatch: Record<string, unknown> = {
+            updated_at: nowIso,
           };
           if (needsAvatarBackfill) {
             patchPayload.avatar_url = incomingAvatar;
+            fallbackPatch.avatar_url = incomingAvatar;
           }
-          if (needsCoachLinkBackfill) {
+          if (needsCoachLinkBackfill || wasUnverified) {
             patchPayload.social_links = nextSocialLinks;
+            fallbackPatch.social_links = nextSocialLinks;
           }
+          if (wasUnverified) {
+            patchPayload.password_hash = null;
+            patchPayload.otp_code_hash = null;
+            patchPayload.otp_expires_at = null;
+            patchPayload.otp_purpose = null;
+            patchPayload.otp_attempts = 0;
+            patchPayload.auth_provider = "google";
+            patchPayload.role = effectiveRole;
+            patchPayload.email_verified = true;
+            patchPayload.email_verified_at = nowIso;
+
+            fallbackPatch.password_hash = null;
+            fallbackPatch.otp_code_hash = null;
+            fallbackPatch.otp_expires_at = null;
+            fallbackPatch.auth_provider = "google";
+            fallbackPatch.role = effectiveRole;
+          } else if (needsVerificationBackfill) {
+            patchPayload.email_verified = true;
+            patchPayload.email_verified_at = nowIso;
+          }
+
           const admin = getSupabaseAdminClient();
           let updated = false;
           if (admin) {
@@ -681,18 +1086,62 @@ export async function POST(request: Request) {
               .from("captenly_profiles")
               .update(patchPayload)
               .eq("member_code", existingCode);
-            updated = !error;
+            if (!error) {
+              updated = true;
+            } else if (error.code === "42703" || error.code === "PGRST204") {
+              const retry = await admin
+                .from("captenly_profiles")
+                .update(fallbackPatch)
+              .eq("member_code", existingCode);
+              updated = !retry.error;
+            }
           }
           if (!updated) {
             await withPgClient(async (client) => {
-              await client.query(
-                `update public.captenly_profiles
-                 set avatar_url = coalesce(avatar_url, $2),
-                     social_links = $3::jsonb,
-                     updated_at = now()
-                 where upper(member_code) = upper($1)`,
-                [existingCode, incomingAvatar, JSON.stringify(nextSocialLinks)]
-              );
+              try {
+                if (wasUnverified) {
+                  await client.query(
+                    `update public.captenly_profiles
+                        set avatar_url = coalesce(avatar_url, $2),
+                            social_links = $3::jsonb,
+                            password_hash = null,
+                            otp_code_hash = null,
+                            otp_expires_at = null,
+                            otp_purpose = null,
+                            otp_attempts = 0,
+                            auth_provider = 'google',
+                            role = $4,
+                            email_verified = true,
+                            email_verified_at = now(),
+                            updated_at = now()
+                      where upper(member_code) = upper($1)`,
+                    [existingCode, incomingAvatar, JSON.stringify(nextSocialLinks), effectiveRole]
+                  );
+                } else {
+                  await client.query(
+                    `update public.captenly_profiles
+                        set avatar_url = coalesce(avatar_url, $2),
+                            social_links = $3::jsonb,
+                            email_verified = true,
+                            email_verified_at = coalesce(email_verified_at, now()),
+                            updated_at = now()
+                      where upper(member_code) = upper($1)`,
+                    [existingCode, incomingAvatar, JSON.stringify(nextSocialLinks)]
+                  );
+                }
+              } catch {
+                await client.query(
+                  `update public.captenly_profiles
+                      set avatar_url = coalesce(avatar_url, $2),
+                          social_links = $3::jsonb,
+                          ${wasUnverified ? "password_hash = null, otp_code_hash = null, otp_expires_at = null, auth_provider = 'google', role = $4," : ""}
+                          updated_at = now()
+                    where upper(member_code) = upper($1)`,
+                  wasUnverified
+                    ? [existingCode, incomingAvatar, JSON.stringify(nextSocialLinks), effectiveRole]
+                    : [existingCode, incomingAvatar, JSON.stringify(nextSocialLinks)]
+                );
+              }
               return true;
             });
           }
@@ -700,6 +1149,8 @@ export async function POST(request: Request) {
 
         const profile = sanitizeProfileRow({
           ...existing.row,
+          role: effectiveRole,
+          ...(wasUnverified ? { password_hash: null, auth_provider: "google" } : {}),
           social_links: nextSocialLinks,
           avatar_url: existing.row.avatar_url || incomingAvatar || undefined,
         });
@@ -721,6 +1172,7 @@ export async function POST(request: Request) {
           ok: true,
           persisted: true,
           isNewUser: false,
+          ...(wasUnverified ? { passwordClearedForSecurity: true } : {}),
           profile,
         });
         return attachMemberSessionCookie(res, {
@@ -739,12 +1191,22 @@ export async function POST(request: Request) {
         existing.row && typeof existing.row.member_code === "string"
           ? existing.row.member_code.trim().toUpperCase()
           : "";
-      let chosenCode = staleRowCode || generateDeterministicMemberCode(cleanEmail, 0);
+      const staleWasUnverified = Boolean(existing.row && !isRowEmailVerified(existing.row));
+      if (staleWasUnverified && staleRowCode) {
+        const admin = getSupabaseAdminClient();
+        if (admin) {
+          await admin
+            .from("captenly_profiles")
+            .update({ password_hash: null, otp_code_hash: null, otp_expires_at: null })
+            .eq("member_code", staleRowCode);
+        }
+      }
+      let chosenCode = staleRowCode || generateServerMemberCode();
       if (!staleRowCode) {
-        for (let attempt = 1; attempt <= 12; attempt++) {
+        for (let attempt = 0; attempt < 5; attempt++) {
           const codeCheck = await findProfileByQuery(chosenCode);
           if (!codeCheck.row) break;
-          chosenCode = generateDeterministicMemberCode(cleanEmail, attempt);
+          chosenCode = generateServerMemberCode();
         }
       }
 
@@ -764,13 +1226,14 @@ export async function POST(request: Request) {
         hasParentSupervision: false,
         needsOnboarding: true,
         socialLinks: {},
-        hasPassword: Boolean(existing.row?.password_hash),
+        hasPassword: staleWasUnverified ? false : Boolean(existing.row?.password_hash),
       };
 
       const res = NextResponse.json({
         ok: true,
         persisted: false,
         isNewUser: true,
+        ...(staleWasUnverified ? { passwordClearedForSecurity: true } : {}),
         profile: pendingProfile,
       });
       return attachMemberSessionCookie(res, {
@@ -875,13 +1338,23 @@ export async function POST(request: Request) {
         const otpExpiresAtMs = found.row?.otp_expires_at
           ? new Date(String(found.row.otp_expires_at)).getTime()
           : 0;
+        const storedOtpPurpose =
+          typeof found.row?.otp_purpose === "string"
+            ? (found.row.otp_purpose as OtpPurpose)
+            : undefined;
         const expectedOtpHash =
-          effectiveCode && otpCode.length >= 6 ? hashOtp(otpCode, effectiveCode) : null;
+          effectiveCode && otpCode.length >= 6
+            ? hashOtp(otpCode, effectiveCode, storedOtpPurpose || "password_reset")
+            : null;
+        const legacyOtpHash =
+          !storedOtpPurpose && effectiveCode && otpCode.length >= 6
+            ? hashLegacyOtp(otpCode, effectiveCode)
+            : null;
         const hasValidOtp = Boolean(
           storedOtpHash &&
-            expectedOtpHash &&
             otpExpiresAtMs >= Date.now() &&
-            constantTimeStrEquals(storedOtpHash, expectedOtpHash)
+            ((expectedOtpHash && constantTimeStrEquals(storedOtpHash, expectedOtpHash)) ||
+              (legacyOtpHash && constantTimeStrEquals(storedOtpHash, legacyOtpHash)))
         );
 
         let hasValidOAuth = false;
@@ -1029,12 +1502,30 @@ export async function POST(request: Request) {
     if (action === "verify_otp") {
       const query = String(body.query || "").trim();
       const otpCode = String(body.otpCode || "").trim();
-      const clearOtp = Boolean(body.clearOtp);
+      const rawPurpose = typeof body.purpose === "string" ? body.purpose.trim() : "";
+      if (rawPurpose === "password_reset") {
+        return NextResponse.json(
+          { ok: false, error: "invalid_otp_purpose", messageAr: "رمز استعادة كلمة المرور يُستخدم فقط في صفحة إعادة التعيين." },
+          { status: 400 }
+        );
+      }
+
       if (!query || otpCode.length < 6) {
         return NextResponse.json(
           { ok: false, messageAr: "يرجى إدخال رمز التحقق المكون من 6 أرقام." },
           { status: 400 }
         );
+      }
+
+      const acctRl = await enforceRateLimit({
+        bucket: "auth:verify_otp:account",
+        identifier: query.toLowerCase().slice(0, 100),
+        limit: 5,
+        windowSec: 600,
+        failClosed: true,
+      });
+      if (!acctRl.allowed) {
+        return rateLimitExceededResponse(acctRl.retryAfterSec);
       }
 
       const found = await findProfileByQuery(query);
@@ -1046,46 +1537,80 @@ export async function POST(request: Request) {
       }
       if (!found.row) {
         return NextResponse.json(
-          { ok: false, messageAr: "الحساب غير موجود." },
-          { status: 404 }
+          { ok: false, messageAr: "رمز التحقق غير صحيح أو منتهي الصلاحية." },
+          { status: 401 }
         );
       }
 
       const memberCode = String(found.row.member_code || "");
-      const storedOtpHash = typeof found.row.otp_code_hash === "string" ? found.row.otp_code_hash : "";
-      const expiresAtMs = found.row.otp_expires_at ? new Date(String(found.row.otp_expires_at)).getTime() : 0;
-      const expectedOtpHash = hashOtp(otpCode, memberCode);
+      const currentAttempts = Number(found.row.otp_attempts ?? 0);
+      if (currentAttempts >= OTP_MAX_ATTEMPTS) {
+        await clearOtpInDb(memberCode);
+        return NextResponse.json(
+          {
+            ok: false,
+            error: "otp_attempts_exceeded",
+            messageAr: "تم تجاوز الحد الأقصى لمحاولات إدخال الرمز. يرجى طلب رمز جديد.",
+          },
+          { status: 429 }
+        );
+      }
 
-      if (!storedOtpHash || !expectedOtpHash || expiresAtMs < Date.now() || storedOtpHash !== expectedOtpHash) {
+      const requestedPurpose: OtpPurpose =
+        rawPurpose === "email_verify" || rawPurpose === "login"
+          ? rawPurpose
+          : !isRowEmailVerified(found.row)
+            ? "email_verify"
+            : "login";
+
+      const storedOtpHash = typeof found.row.otp_code_hash === "string" ? found.row.otp_code_hash : "";
+      const storedPurpose =
+        typeof found.row.otp_purpose === "string" ? found.row.otp_purpose : undefined;
+      const expiresAtMs = found.row.otp_expires_at ? new Date(String(found.row.otp_expires_at)).getTime() : 0;
+      const expectedOtpHash = hashOtp(otpCode, memberCode, requestedPurpose);
+
+      if (
+        !storedOtpHash ||
+        !expectedOtpHash ||
+        expiresAtMs < Date.now() ||
+        (storedPurpose && storedPurpose !== requestedPurpose) ||
+        !constantTimeStrEquals(storedOtpHash, expectedOtpHash)
+      ) {
+        const failRes = await recordFailedOtpAttempt(memberCode, currentAttempts);
+        if (failRes.invalidated) {
+          return NextResponse.json(
+            {
+              ok: false,
+              error: "otp_attempts_exceeded",
+              messageAr: "تم تجاوز الحد الأقصى لمحاولات إدخال الرمز. يرجى طلب رمز جديد.",
+            },
+            { status: 429 }
+          );
+        }
         return NextResponse.json(
           { ok: false, messageAr: "رمز التحقق غير صحيح أو منتهي الصلاحية." },
           { status: 401 }
         );
       }
 
-      if (clearOtp) {
-        const admin = getSupabaseAdminClient();
-        let cleared = false;
-        if (admin) {
-          const { error } = await admin
-            .from("captenly_profiles")
-            .update({ otp_code_hash: null, otp_expires_at: null })
-            .eq("member_code", memberCode);
-          cleared = !error;
-        }
-        if (!cleared) {
-          await withPgClient(async (client) => {
-            await client.query(
-              `update public.captenly_profiles set otp_code_hash = null, otp_expires_at = null where member_code = $1`,
-              [memberCode]
-            );
-            return true;
-          });
-        }
-      }
+      // H-5: Always invalidate OTP immediately after successful verification (single-use)
+      const existingSocial =
+        found.row.social_links && typeof found.row.social_links === "object"
+          ? (found.row.social_links as Record<string, unknown>)
+          : {};
+      await clearOtpInDb(memberCode, {
+        markEmailVerified: requestedPurpose === "email_verify",
+        existingSocialLinks: existingSocial,
+      });
 
-      const profile = sanitizeProfileRow(found.row);
-      const res = NextResponse.json({ ok: true, profile });
+      const cleanedSocial = { ...existingSocial };
+      if (requestedPurpose === "email_verify") delete cleanedSocial._emailVerified;
+      const profile = sanitizeProfileRow({ ...found.row, social_links: cleanedSocial });
+      const res = NextResponse.json({
+        ok: true,
+        verified: requestedPurpose === "email_verify",
+        profile,
+      });
       return attachMemberSessionCookie(res, {
         memberCode: profile.memberCode,
         role: (profile.role as AccountRole) || "adult_athlete",
@@ -1098,12 +1623,30 @@ export async function POST(request: Request) {
 
     if (action === "request_otp") {
       const query = String(body.query || "").trim();
+      const rawPurpose = typeof body.purpose === "string" ? body.purpose.trim() : "";
+      const purpose: OtpPurpose =
+        rawPurpose === "email_verify" || rawPurpose === "login" || rawPurpose === "password_reset"
+          ? rawPurpose
+          : "password_reset";
+
       if (!query) {
         return NextResponse.json(
           { ok: false, messageAr: "يرجى إدخال البريد الإلكتروني أو رقم الهاتف." },
           { status: 400 }
         );
       }
+
+      const acctRl = await enforceRateLimit({
+        bucket: "auth:request_otp:account",
+        identifier: query.toLowerCase().slice(0, 100),
+        limit: 3,
+        windowSec: 300,
+        failClosed: true,
+      });
+      if (!acctRl.allowed) {
+        return rateLimitExceededResponse(acctRl.retryAfterSec);
+      }
+
       const found = await findProfileByQuery(query);
       if (!found.dbAvailable) {
         return NextResponse.json(
@@ -1112,15 +1655,16 @@ export async function POST(request: Request) {
         );
       }
       if (!found.row) {
-        return NextResponse.json(
-          { ok: false, reason: "not_found", messageAr: "لم يتم العثور على حساب مرتبط بهذه البيانات." },
-          { status: 404 }
-        );
+        // H-5 anti-enumeration: never reveal whether an email/phone exists
+        return NextResponse.json({
+          ok: true,
+          messageAr: "إذا كان هناك حساب مرتبط بهذه البيانات، فقد تم إرسال رمز التحقق إليه.",
+        });
       }
 
       const memberCode = String(found.row.member_code || "");
-      const otp = String(crypto.randomInt(100000, 999999));
-      const otpHash = hashOtp(otp, memberCode);
+      const otp = String(crypto.randomInt(100000, 1000000));
+      const otpHash = hashOtp(otp, memberCode, purpose);
       if (!otpHash) {
         return NextResponse.json(
           { ok: false, deliveryUnavailable: true, messageAr: "مفتاح تشفير OTP غير مضبوط في بيئة الإنتاج." },
@@ -1134,6 +1678,8 @@ export async function POST(request: Request) {
         phone: typeof found.row.phone === "string" ? found.row.phone : undefined,
         fullNameAr: String(found.row.full_name_ar || "عضو كابتنلي"),
         otp,
+        purpose,
+        emailOnly: purpose === "email_verify",
       });
 
       if (!delivery.delivered) {
@@ -1154,17 +1700,43 @@ export async function POST(request: Request) {
       if (admin) {
         const { error } = await admin
           .from("captenly_profiles")
-          .update({ otp_code_hash: otpHash, otp_expires_at: expiresAt })
+          .update({
+            otp_code_hash: otpHash,
+            otp_expires_at: expiresAt,
+            otp_purpose: purpose,
+            otp_attempts: 0,
+          })
           .eq("member_code", memberCode);
-        saved = !error;
+        if (!error) {
+          saved = true;
+        } else if (error.code === "42703" || error.code === "PGRST204") {
+          const retry = await admin
+            .from("captenly_profiles")
+            .update({ otp_code_hash: otpHash, otp_expires_at: expiresAt })
+            .eq("member_code", memberCode);
+          saved = !retry.error;
+        }
       }
       if (!saved) {
         const pgSave = await withPgClient(async (client) => {
-          const res = await client.query(
-            `update public.captenly_profiles set otp_code_hash = $2, otp_expires_at = $3 where member_code = $1`,
-            [memberCode, otpHash, expiresAt]
-          );
-          return (res.rowCount ?? 0) > 0;
+          try {
+            const res = await client.query(
+              `update public.captenly_profiles
+                  set otp_code_hash = $2,
+                      otp_expires_at = $3,
+                      otp_purpose = $4,
+                      otp_attempts = 0
+                where member_code = $1`,
+              [memberCode, otpHash, expiresAt, purpose]
+            );
+            return (res.rowCount ?? 0) > 0;
+          } catch {
+            const res = await client.query(
+              `update public.captenly_profiles set otp_code_hash = $2, otp_expires_at = $3 where member_code = $1`,
+              [memberCode, otpHash, expiresAt]
+            );
+            return (res.rowCount ?? 0) > 0;
+          }
         });
         saved = pgSave.ok && Boolean(pgSave.value);
       }
@@ -1191,9 +1763,10 @@ export async function POST(request: Request) {
       const newPassword = String(body.newPassword || "");
       const query = String(body.query || "").trim();
       const otpCode = String(body.otpCode || "").trim();
-      if (newPassword.length < 6) {
+      const pwCheck = validatePasswordPolicy(newPassword);
+      if (!pwCheck.ok) {
         return NextResponse.json(
-          { ok: false, messageAr: "كلمة المرور الجديدة يجب أن لا تقل عن 6 أحرف." },
+          { ok: false, messageAr: pwCheck.messageAr },
           { status: 400 }
         );
       }
@@ -1217,16 +1790,43 @@ export async function POST(request: Request) {
         if (admin) {
           const { error } = await admin
             .from("captenly_profiles")
-            .update({ password_hash: newHash, otp_code_hash: null, otp_expires_at: null, updated_at: new Date().toISOString() })
+            .update({
+              password_hash: newHash,
+              otp_code_hash: null,
+              otp_expires_at: null,
+              otp_purpose: null,
+              otp_attempts: 0,
+              updated_at: new Date().toISOString(),
+            })
             .eq("member_code", memberCode);
-          updated = !error;
+          if (!error) {
+            updated = true;
+          } else if (error.code === "42703" || error.code === "PGRST204") {
+            const retry = await admin
+              .from("captenly_profiles")
+              .update({
+                password_hash: newHash,
+                otp_code_hash: null,
+                otp_expires_at: null,
+                updated_at: new Date().toISOString(),
+              })
+              .eq("member_code", memberCode);
+            updated = !retry.error;
+          }
         }
         if (!updated) {
           const pg = await withPgClient(async (client) => {
-            await client.query(
-              `update public.captenly_profiles set password_hash = $2, otp_code_hash = null, otp_expires_at = null, updated_at = now() where member_code = $1`,
-              [memberCode, newHash]
-            );
+            try {
+              await client.query(
+                `update public.captenly_profiles set password_hash = $2, otp_code_hash = null, otp_expires_at = null, otp_purpose = null, otp_attempts = 0, updated_at = now() where member_code = $1`,
+                [memberCode, newHash]
+              );
+            } catch {
+              await client.query(
+                `update public.captenly_profiles set password_hash = $2, otp_code_hash = null, otp_expires_at = null, updated_at = now() where member_code = $1`,
+                [memberCode, newHash]
+              );
+            }
             return true;
           });
           updated = pg.ok;
@@ -1244,20 +1844,69 @@ export async function POST(request: Request) {
         );
       }
 
+      const acctRl = await enforceRateLimit({
+        bucket: "auth:reset_password:account",
+        identifier: query.toLowerCase().slice(0, 100),
+        limit: 5,
+        windowSec: 600,
+        failClosed: true,
+      });
+      if (!acctRl.allowed) {
+        return rateLimitExceededResponse(acctRl.retryAfterSec);
+      }
+
       const found = await findProfileByQuery(query);
-      if (!found.dbAvailable || !found.row) {
+      if (!found.dbAvailable) {
         return NextResponse.json(
-          { ok: false, messageAr: "الحساب غير موجود أو قاعدة البيانات غير متصلة." },
-          { status: 404 }
+          { ok: false, messageAr: "قاعدة البيانات غير متصلة حالياً." },
+          { status: 503 }
+        );
+      }
+      if (!found.row) {
+        return NextResponse.json(
+          { ok: false, messageAr: "رمز التحقق غير صحيح أو منتهي الصلاحية." },
+          { status: 401 }
         );
       }
 
       const memberCode = String(found.row.member_code || "");
-      const storedOtpHash = typeof found.row.otp_code_hash === "string" ? found.row.otp_code_hash : "";
-      const expiresAtMs = found.row.otp_expires_at ? new Date(String(found.row.otp_expires_at)).getTime() : 0;
-      const expectedOtpHash = hashOtp(otpCode, memberCode);
+      const currentAttempts = Number(found.row.otp_attempts ?? 0);
+      if (currentAttempts >= OTP_MAX_ATTEMPTS) {
+        await clearOtpInDb(memberCode);
+        return NextResponse.json(
+          {
+            ok: false,
+            error: "otp_attempts_exceeded",
+            messageAr: "تم تجاوز الحد الأقصى لمحاولات إدخال الرمز. يرجى طلب رمز جديد.",
+          },
+          { status: 429 }
+        );
+      }
 
-      if (!storedOtpHash || !expectedOtpHash || expiresAtMs < Date.now() || storedOtpHash !== expectedOtpHash) {
+      const storedOtpHash = typeof found.row.otp_code_hash === "string" ? found.row.otp_code_hash : "";
+      const storedPurpose =
+        typeof found.row.otp_purpose === "string" ? found.row.otp_purpose : undefined;
+      const expiresAtMs = found.row.otp_expires_at ? new Date(String(found.row.otp_expires_at)).getTime() : 0;
+      const expectedOtpHash = hashOtp(otpCode, memberCode, "password_reset");
+
+      if (
+        !storedOtpHash ||
+        !expectedOtpHash ||
+        expiresAtMs < Date.now() ||
+        (storedPurpose && storedPurpose !== "password_reset") ||
+        !constantTimeStrEquals(storedOtpHash, expectedOtpHash)
+      ) {
+        const failRes = await recordFailedOtpAttempt(memberCode, currentAttempts);
+        if (failRes.invalidated) {
+          return NextResponse.json(
+            {
+              ok: false,
+              error: "otp_attempts_exceeded",
+              messageAr: "تم تجاوز الحد الأقصى لمحاولات إدخال الرمز. يرجى طلب رمز جديد.",
+            },
+            { status: 429 }
+          );
+        }
         return NextResponse.json(
           { ok: false, messageAr: "رمز التحقق غير صحيح أو منتهي الصلاحية." },
           { status: 401 }
@@ -1270,16 +1919,43 @@ export async function POST(request: Request) {
       if (admin) {
         const { error } = await admin
           .from("captenly_profiles")
-          .update({ password_hash: newHash, otp_code_hash: null, otp_expires_at: null, updated_at: new Date().toISOString() })
+          .update({
+            password_hash: newHash,
+            otp_code_hash: null,
+            otp_expires_at: null,
+            otp_purpose: null,
+            otp_attempts: 0,
+            updated_at: new Date().toISOString(),
+          })
           .eq("member_code", memberCode);
-        updated = !error;
+        if (!error) {
+          updated = true;
+        } else if (error.code === "42703" || error.code === "PGRST204") {
+          const retry = await admin
+            .from("captenly_profiles")
+            .update({
+              password_hash: newHash,
+              otp_code_hash: null,
+              otp_expires_at: null,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("member_code", memberCode);
+          updated = !retry.error;
+        }
       }
       if (!updated) {
         const pg = await withPgClient(async (client) => {
-          await client.query(
-            `update public.captenly_profiles set password_hash = $2, otp_code_hash = null, otp_expires_at = null, updated_at = now() where member_code = $1`,
-            [memberCode, newHash]
-          );
+          try {
+            await client.query(
+              `update public.captenly_profiles set password_hash = $2, otp_code_hash = null, otp_expires_at = null, otp_purpose = null, otp_attempts = 0, updated_at = now() where member_code = $1`,
+              [memberCode, newHash]
+            );
+          } catch {
+            await client.query(
+              `update public.captenly_profiles set password_hash = $2, otp_code_hash = null, otp_expires_at = null, updated_at = now() where member_code = $1`,
+              [memberCode, newHash]
+            );
+          }
           return true;
         });
         updated = pg.ok;

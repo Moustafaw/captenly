@@ -175,4 +175,67 @@ describe("rateLimit: client IP, window limits, buckets & 429 response", () => {
     assert.equal(payload.error, "rate_limited");
     assert.equal(payload.retryAfterSec, r3.retryAfterSec);
   });
+
+  it("prioritizes trusted edge IP headers over spoofable x-forwarded-for (H-5)", () => {
+    const req = new Request("https://captenly.test/api/test", {
+      headers: {
+        "x-forwarded-for": "1.1.1.1",
+        "x-real-ip": "2.2.2.2",
+        "cf-connecting-ip": "3.3.3.3",
+        "x-vercel-forwarded-for": "4.4.4.4, 10.0.0.1",
+      },
+    });
+    assert.equal(getClientIp(req), "4.4.4.4");
+
+    const reqCf = new Request("https://captenly.test/api/test", {
+      headers: {
+        "x-forwarded-for": "1.1.1.1",
+        "cf-connecting-ip": "3.3.3.3",
+      },
+    });
+    assert.equal(getClientIp(reqCf), "3.3.3.3");
+  });
+
+  it("fails closed when failClosed: true and DB is unavailable (H-5)", async () => {
+    const res = await enforceRateLimit({
+      bucket: "auth:member:login",
+      identifier: "197.55.12.34",
+      limit: 10,
+      windowSec: 60,
+      failClosed: true,
+    });
+    assert.equal(res.allowed, false);
+    assert.equal(res.remaining, 0);
+    assert.equal(res.backend, "fail_closed");
+  });
+
+  it("uses atomic supabase_rpc when captenly_check_rate_limit RPC is deployed (H-5)", async () => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "https://mock-supabase.local";
+    process.env.SUPABASE_SERVICE_ROLE_KEY = "mock-service-role-key";
+
+    let rpcCalls = 0;
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+      if (url.pathname.endsWith("/rest/v1/rpc/captenly_check_rate_limit")) {
+        rpcCalls += 1;
+        return new Response(
+          JSON.stringify([{ allowed: true, hit_count: 1, remaining: 4, retry_after_sec: 60 }]),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      return new Response(JSON.stringify({ error: "unexpected" }), { status: 404 });
+    }) as typeof fetch;
+
+    const res = await enforceRateLimit({
+      bucket: "auth:member:login",
+      identifier: "4.4.4.4",
+      limit: 5,
+      windowSec: 60,
+      failClosed: true,
+    });
+    assert.equal(rpcCalls, 1);
+    assert.equal(res.allowed, true);
+    assert.equal(res.remaining, 4);
+    assert.equal(res.backend, "supabase_rpc");
+  });
 });

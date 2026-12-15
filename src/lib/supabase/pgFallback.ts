@@ -1,12 +1,30 @@
 export function sanitizePgConnectionString(raw: string): string {
+  return raw.trim();
+}
+
+export function buildPgSslConfig(
+  connectionString: string
+): boolean | { rejectUnauthorized: true; ca?: string } {
+  let sslMode = "";
   try {
-    const parsed = new URL(raw);
-    parsed.searchParams.delete("sslmode");
-    parsed.searchParams.delete("uselibpqcompat");
-    return parsed.toString();
+    const parsed = new URL(connectionString);
+    sslMode = (parsed.searchParams.get("sslmode") || "").trim().toLowerCase();
   } catch {
-    return raw.replace(/([?&])(sslmode|uselibpqcompat)=[^&]*/gi, "$1").replace(/[?&]$/, "");
+    const match = connectionString.match(/[?&]sslmode=([^&]*)/i);
+    sslMode = match?.[1] ? match[1].trim().toLowerCase() : "";
   }
+
+  if (sslMode === "disable" && process.env.NODE_ENV !== "production") {
+    return false;
+  }
+
+  const caCert = (process.env.SUPABASE_DB_CA_CERT || process.env.PG_CA_CERT || "")
+    .trim()
+    .replace(/\\n/g, "\n");
+  if (caCert) {
+    return { ca: caCert, rejectUnauthorized: true };
+  }
+  return { rejectUnauthorized: true };
 }
 
 export function getPostgresCandidates(): string[] {
@@ -34,7 +52,7 @@ export async function withPgClient<T>(
   for (const connStr of candidates) {
     const client = new Client({
       connectionString: connStr,
-      ssl: { rejectUnauthorized: false },
+      ssl: buildPgSslConfig(connStr),
       connectionTimeoutMillis: 6000,
     });
     try {

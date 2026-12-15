@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { withPgClient } from "@/lib/supabase/pgFallback";
 import {
-  callerHasAnyStaffRole,
+  getCallerAuthorizedFacilityIds,
   getCallerFacilityAccessRole,
   getServerCaller,
   hasFacilityStaffAccess,
@@ -38,6 +38,37 @@ function sanitizeArticlePayload(raw: Record<string, unknown>): Record<string, un
   const id = typeof raw.id === "string" ? raw.id : "";
   const safeImageUrl = externalizeLargeDataUrl(raw.imageUrl, "article", id, "image");
   return safeImageUrl ? { ...raw, imageUrl: safeImageUrl } : raw;
+}
+
+function isArticleVisibleToCaller(
+  raw: Record<string, unknown>,
+  caller?: ServerCallerContext
+): boolean {
+  if (caller?.isAdmin) return true;
+  const authorEntityId =
+    typeof raw.authorEntityId === "string" ? raw.authorEntityId.trim() : "";
+  if (
+    authorEntityId &&
+    caller?.authenticated &&
+    ((caller.linkedCoachId && caller.linkedCoachId === authorEntityId) ||
+      (caller.linkedFacilityId && caller.linkedFacilityId === authorEntityId))
+  ) {
+    return true;
+  }
+  if (raw.isPublished === false) return false;
+  const st = typeof raw.status === "string" ? raw.status.trim().toLowerCase() : "published";
+  return st === "published" || st === "active";
+}
+
+function sanitizePublicSocialLinks(raw: unknown): Coach["socialLinks"] {
+  if (!raw || typeof raw !== "object") return undefined;
+  const clean: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!k.startsWith("_") && typeof v === "string" && v.trim()) {
+      clean[k] = v.trim();
+    }
+  }
+  return Object.keys(clean).length > 0 ? (clean as Coach["socialLinks"]) : undefined;
 }
 
 function sanitizeFacilityAccessFields(
@@ -170,13 +201,30 @@ function mapFacilityRow(row: Record<string, unknown>, caller?: ServerCallerConte
   const sector = (payload.sportSector || row.sport_sector || "swimming") as Facility["sportSector"];
   if (sector === "fitness") return null;
   const facilityId = String(row.id || payload.id || "");
-  const safePayload = { ...payload } as Partial<Facility> & Record<string, unknown>;
-  delete safePayload.staffMembers;
-  delete safePayload.ownerMemberCode;
-  delete safePayload.coachRoster;
-  delete safePayload.poolDeskConfig;
   const scopedAccess = sanitizeFacilityAccessFields(facilityId, payload, caller);
   const scopedPoolDesk = sanitizeFacilityPoolDeskConfig(facilityId, payload, caller);
+  const isPrivilegedViewer = Boolean(
+    caller?.isAdmin ||
+      scopedAccess.ownerMemberCode ||
+      (scopedAccess.staffMembers && scopedAccess.staffMembers.length > 0)
+  );
+  const resolvedSupplyStatus: Facility["supplyStatus"] =
+    row.supply_status === "self_listed_pending"
+      ? "self_listed_pending"
+      : payload.supplyStatus && payload.supplyStatus !== "seeded_unclaimed"
+        ? payload.supplyStatus
+        : row.supply_status === "verified_claimed"
+          ? "verified_active"
+          : (payload.supplyStatus || "self_listed_pending");
+
+  // H-6 / H-8: Pending facilities are never exposed in public directory until reviewed & approved.
+  if (resolvedSupplyStatus === "self_listed_pending" && !isPrivilegedViewer) {
+    return null;
+  }
+
+  const isVerifiedPublic =
+    resolvedSupplyStatus === "verified_active" || row.supply_status === "verified_claimed";
+
   const cleanCity = String(row.city || payload.city || "مصر");
   const cleanDistrict = cleanPublicAddressAr(String(row.district || payload.district || "")) || "";
   const cleanAddress = cleanPublicAddressAr(String(row.address_ar || payload.addressAr || "")) || cleanCity;
@@ -187,49 +235,60 @@ function mapFacilityRow(row: Record<string, unknown>, caller?: ServerCallerConte
         addressAr: cleanPublicAddressAr(loc.addressAr) || loc.city || cleanCity,
       }))
     : undefined;
+  const gallery = Array.isArray(payload.gallery)
+    ? payload.gallery
+        .map((g, idx) => externalizeLargeDataUrl(g, "facility", facilityId, "gallery", idx))
+        .filter((g): g is string => Boolean(g))
+    : undefined;
 
   return {
-    ...safePayload,
     id: facilityId,
-    ...(scopedAccess.staffMembers ? { staffMembers: scopedAccess.staffMembers } : {}),
-    ...(scopedAccess.ownerMemberCode ? { ownerMemberCode: scopedAccess.ownerMemberCode } : {}),
-    ...(scopedAccess.coachRoster ? { coachRoster: scopedAccess.coachRoster } : {}),
-    ...(scopedPoolDesk ? { poolDeskConfig: scopedPoolDesk } : {}),
     slug: String(row.slug || payload.slug || row.id || ""),
-    googlePlaceId: (row.google_place_id as string) || payload.googlePlaceId,
     nameAr: String(row.name_ar || payload.nameAr || "أكاديمية سباحة"),
     nameEn: String(row.name_en || payload.nameEn || row.name_ar || "Swimming Academy"),
     facilityType: payload.facilityType || "swimming_academy",
+    ...(typeof payload.isAcademyInHostClubs === "boolean"
+      ? { isAcademyInHostClubs: payload.isAcademyInHostClubs }
+      : {}),
     sportSector: sector,
     governorate: String(row.governorate || payload.governorate || "مصر"),
     city: cleanCity,
     district: cleanDistrict,
     addressAr: cleanAddress,
-    ...(cleanLocations ? { locations: cleanLocations } : {}),
-    ...(typeof payload.sourcePublicNoteAr === "string"
-      ? { sourcePublicNoteAr: cleanPublicAddressAr(payload.sourcePublicNoteAr) }
-      : {}),
-    ...(typeof payload.publicDescriptionAr === "string"
-      ? { publicDescriptionAr: cleanPublicAddressAr(payload.publicDescriptionAr) }
-      : {}),
     coordinates: {
       lat: Number(row.lat ?? payload.coordinates?.lat ?? 30.9706),
       lng: Number(row.lng ?? payload.coordinates?.lng ?? 31.1656),
     },
-    whatsappNumber: (row.whatsapp_phone as string) || payload.whatsappNumber,
+    ...(cleanLocations ? { locations: cleanLocations } : {}),
+    whatsappNumber:
+      isVerifiedPublic || isPrivilegedViewer
+        ? (row.whatsapp_phone as string) || payload.whatsappNumber
+        : undefined,
     facebookUrl: (row.facebook_url as string) || payload.facebookUrl,
     instagramUrl: (row.instagram_url as string) || payload.instagramUrl,
-    instapayHandle: payload.instapayHandle || "",
-    vodafoneCashNumber: payload.vodafoneCashNumber || "",
-    supplyStatus:
-      payload.supplyStatus && payload.supplyStatus !== "seeded_unclaimed"
-        ? payload.supplyStatus
-        : row.supply_status === "verified_claimed"
-        ? "verified_active"
-        : (payload.supplyStatus || "self_listed_pending"),
-    subscriptionTier: payload.subscriptionTier || "free_founding",
+    googlePlaceId: (row.google_place_id as string) || payload.googlePlaceId,
+    ...(typeof payload.publicDescriptionAr === "string"
+      ? { publicDescriptionAr: cleanPublicAddressAr(payload.publicDescriptionAr) }
+      : {}),
+    ...(typeof payload.sourcePublicNoteAr === "string"
+      ? { sourcePublicNoteAr: cleanPublicAddressAr(payload.sourcePublicNoteAr) }
+      : {}),
+    ...(typeof payload.scheduleSummaryAr === "string"
+      ? { scheduleSummaryAr: payload.scheduleSummaryAr }
+      : {}),
+    ...(typeof payload.verifiedClaimDateAr === "string"
+      ? { verifiedClaimDateAr: payload.verifiedClaimDateAr }
+      : {}),
     isFeaturedTier: Boolean(row.is_featured_tier ?? payload.isFeaturedTier),
+    instapayHandle: caller?.authenticated ? payload.instapayHandle || "" : "",
+    vodafoneCashNumber: caller?.authenticated ? payload.vodafoneCashNumber || "" : "",
+    supplyStatus: resolvedSupplyStatus,
+    subscriptionTier: payload.subscriptionTier || "free_founding",
     isSponsored: Boolean(payload.isSponsored),
+    ...(typeof payload.isSuspended === "boolean" ? { isSuspended: payload.isSuspended } : {}),
+    ...(typeof payload.suspendedReasonAr === "string"
+      ? { suspendedReasonAr: payload.suspendedReasonAr }
+      : {}),
     priceLastVerifiedDaysAgo: payload.priceLastVerifiedDaysAgo ?? 0,
     priceLastVerifiedDate: payload.priceLastVerifiedDate || "موثق عبر كابتنلي",
     avgReplyMinutes: payload.avgReplyMinutes ?? 0,
@@ -239,16 +298,17 @@ function mapFacilityRow(row: Record<string, unknown>, caller?: ServerCallerConte
     heroImage:
       externalizeLargeDataUrl(payload.heroImage, "facility", facilityId, "hero") ||
       "/screens/20b781f698f9.jpg",
-    ...(Array.isArray(payload.gallery)
-      ? {
-          gallery: payload.gallery
-            .map((g, idx) => externalizeLargeDataUrl(g, "facility", facilityId, "gallery", idx))
-            .filter((g): g is string => Boolean(g)),
-        }
-      : {}),
+    ...(gallery && gallery.length > 0 ? { gallery } : {}),
     badges: Array.isArray(payload.badges) ? payload.badges : [],
+    ...(payload.poolSpecs ? { poolSpecs: payload.poolSpecs } : {}),
+    ...(payload.gymSpecs ? { gymSpecs: payload.gymSpecs } : {}),
     specialtiesAr: Array.isArray(payload.specialtiesAr) ? payload.specialtiesAr : ["تعليم السباحة"],
     pricePackages: Array.isArray(payload.pricePackages) ? payload.pricePackages : [],
+    ...(Array.isArray(payload.schoolPrograms) ? { schoolPrograms: payload.schoolPrograms } : {}),
+    ...(scopedAccess.staffMembers ? { staffMembers: scopedAccess.staffMembers } : {}),
+    ...(scopedAccess.ownerMemberCode ? { ownerMemberCode: scopedAccess.ownerMemberCode } : {}),
+    ...(scopedAccess.coachRoster ? { coachRoster: scopedAccess.coachRoster } : {}),
+    ...(scopedPoolDesk ? { poolDeskConfig: scopedPoolDesk } : {}),
     affiliatedCoachIds: Array.isArray(payload.affiliatedCoachIds) ? payload.affiliatedCoachIds : [],
     monthlyMetrics: payload.monthlyMetrics || {
       profileViews: 0,
@@ -256,24 +316,62 @@ function mapFacilityRow(row: Record<string, unknown>, caller?: ServerCallerConte
       verifiedWhatsappLeads: 0,
       activeSessionLedgers: 0,
     },
-  };
+  } as Facility;
 }
 
-function mapCoachRow(row: Record<string, unknown>): Coach | null {
+function mapCoachRow(row: Record<string, unknown>, caller?: ServerCallerContext): Coach | null {
   const payload = (row.payload || {}) as Partial<Coach>;
   if ((payload.sportSector || row.sport_sector) === "fitness") return null;
   if (!payload.fullNameAr && !row.full_name_ar) return null;
   const coachId = String(row.id || payload.id || "");
-  const avatarUrl = externalizeLargeDataUrl(payload.avatarUrl, "coach", coachId, "avatar");
+  const avatarUrl =
+    externalizeLargeDataUrl(payload.avatarUrl, "coach", coachId, "avatar") || "";
+  const isVerified = Boolean(payload.isVerifiedCoach);
+  const callerCode = (caller?.memberCode || "").trim().toUpperCase();
+  const storedOwnerCode = (payload.SingleCoachId || "").trim().toUpperCase();
+  const isOwnerOrAdmin = Boolean(
+    caller?.isAdmin ||
+      (caller?.linkedCoachId && caller.linkedCoachId === coachId) ||
+      (callerCode && storedOwnerCode && callerCode === storedOwnerCode)
+  );
+
   return {
-    ...(payload as Coach),
-    ...(avatarUrl !== undefined ? { avatarUrl } : {}),
     id: coachId,
     slug: String(row.slug || payload.slug || row.id || ""),
+    SingleCoachId: isOwnerOrAdmin ? payload.SingleCoachId || "" : "",
     fullNameAr: String(row.full_name_ar || payload.fullNameAr || ""),
-    city: String(row.city || payload.city || "كل مصر"),
+    titleAr: String(payload.titleAr || "مدرب سباحة"),
     sportSector: (payload.sportSector || row.sport_sector || "swimming") as Coach["sportSector"],
+    governorate: String(payload.governorate || "مصر"),
+    city: String(row.city || payload.city || "كل مصر"),
+    district: String(payload.district || ""),
+    yearsExperience: Number(payload.yearsExperience ?? 0),
+    bioAr: String(payload.bioAr || ""),
+    avatarUrl,
+    whatsappNumber: isVerified || isOwnerOrAdmin ? payload.whatsappNumber : undefined,
+    facebookUrl: payload.facebookUrl,
+    instagramUrl: payload.instagramUrl,
+    socialLinks: sanitizePublicSocialLinks(payload.socialLinks),
+    ...(Array.isArray(payload.sessionOffers) ? { sessionOffers: payload.sessionOffers } : {}),
+    instapayHandle: caller?.authenticated ? payload.instapayHandle || "" : "",
+    privatePackage8Egp: Number(payload.privatePackage8Egp ?? 0),
+    privatePackage12Egp: Number(payload.privatePackage12Egp ?? 0),
+    subscriptionTier: payload.subscriptionTier || "free_founding",
+    commissionRate: 0,
+    qrCodeToken: caller?.authenticated ? payload.qrCodeToken || "" : "",
+    priceLastVerifiedDaysAgo: Number(payload.priceLastVerifiedDaysAgo ?? 0),
+    priceLastVerifiedDate: String(payload.priceLastVerifiedDate || ""),
     rating: Number(row.rating ?? payload.rating ?? 0),
+    verifiedReviewsCount: Number(row.reviews_count ?? payload.verifiedReviewsCount ?? 0),
+    activeAthletesCount: Number(payload.activeAthletesCount ?? 0),
+    isVerifiedCoach: isVerified,
+    ...(typeof payload.isSuspended === "boolean" ? { isSuspended: payload.isSuspended } : {}),
+    ...(typeof payload.suspendedReasonAr === "string"
+      ? { suspendedReasonAr: payload.suspendedReasonAr }
+      : {}),
+    badges: Array.isArray(payload.badges) ? payload.badges : [],
+    specialties: Array.isArray(payload.specialties) ? payload.specialties : [],
+    affiliations: Array.isArray(payload.affiliations) ? payload.affiliations : [],
   };
 }
 
@@ -337,12 +435,13 @@ export async function GET() {
           .map((r) => mapFacilityRow(r as Record<string, unknown>, caller))
           .filter((f): f is Facility => Boolean(f));
         const coaches = (coachRows || [])
-          .map((r) => mapCoachRow(r as Record<string, unknown>))
+          .map((r) => mapCoachRow(r as Record<string, unknown>, caller))
           .filter((c): c is Coach => Boolean(c));
         const articles = !articleRes.error && Array.isArray(articleRes.data)
           ? articleRes.data
               .map((r) => (r as { payload: Record<string, unknown> }).payload)
               .filter(Boolean)
+              .filter((a) => isArticleVisibleToCaller(a, caller))
               .map(sanitizeArticlePayload)
           : [];
         return NextResponse.json(
@@ -383,11 +482,12 @@ export async function GET() {
       .map((r) => mapFacilityRow(r as Record<string, unknown>, caller))
       .filter((f): f is Facility => Boolean(f));
     const coaches = pgRes.value.coachRows
-      .map((r) => mapCoachRow(r as Record<string, unknown>))
+      .map((r) => mapCoachRow(r as Record<string, unknown>, caller))
       .filter((c): c is Coach => Boolean(c));
     const articles = pgRes.value.articleRows
       .map((r) => r.payload as Record<string, unknown>)
       .filter(Boolean)
+      .filter((a) => isArticleVisibleToCaller(a, caller))
       .map(sanitizeArticlePayload);
     return NextResponse.json(
       { ok: true, facilities, coaches, articles },
@@ -619,6 +719,15 @@ async function authorizePublicSupplyPost(params: {
       }
     }
 
+    const isVerifiedAuthorEntity = async (entityId: string): Promise<boolean> => {
+      if (entityId === caller.linkedCoachId) {
+        const c = await findExistingCoachById(entityId);
+        return Boolean(c?.isVerifiedCoach);
+      }
+      const fac = await fetchExistingFacilityPayload(entityId);
+      return fac?.supplyStatus === "verified_active";
+    };
+
     const requestedAuthorId =
       typeof article.authorEntityId === "string" && article.authorEntityId.trim()
         ? article.authorEntityId.trim()
@@ -631,13 +740,23 @@ async function authorizePublicSupplyPost(params: {
       if (!ownsTarget) {
         return { allowed: false };
       }
+      const verified = await isVerifiedAuthorEntity(requestedAuthorId);
+      return { allowed: verified };
     }
 
-    const canPublish =
-      Boolean(caller.linkedCoachId) ||
-      Boolean(caller.linkedFacilityId) ||
-      (await callerHasAnyStaffRole(caller, ["general_staff"]));
-    return { allowed: canPublish };
+    if (caller.linkedCoachId && (await isVerifiedAuthorEntity(caller.linkedCoachId))) {
+      return { allowed: true };
+    }
+    if (caller.linkedFacilityId && (await isVerifiedAuthorEntity(caller.linkedFacilityId))) {
+      return { allowed: true };
+    }
+    const staffFacIds = await getCallerAuthorizedFacilityIds(caller, ["general_staff"]);
+    for (const facId of staffFacIds) {
+      if (await isVerifiedAuthorEntity(facId)) {
+        return { allowed: true };
+      }
+    }
+    return { allowed: false };
   }
 
   return { allowed: false };
@@ -687,26 +806,36 @@ export async function POST(request: Request) {
       }
 
       let safeFacility: Facility = facility;
-      // Non-admins can never self-elevate badges, verification status, or subscription tier
+      let existingForMeta: Partial<Facility> | null = null;
+      // H-1: Non-admins use strict per-role allowlists; never change ownerMemberCode, ratings, badges, or supplyStatus
       if (!caller.isAdmin) {
         const existing = await fetchExistingFacilityPayload(facility.id);
+        if (!existing) {
+          return NextResponse.json({ persisted: false, error: "forbidden" }, { status: 403 });
+        }
+        existingForMeta = existing;
         if (authz.facilityAccessRole === "accounts_manager") {
-          if (!existing) {
-            return NextResponse.json({ persisted: false, error: "forbidden" }, { status: 403 });
-          }
           safeFacility = {
             ...(existing as Facility),
             pricePackages: Array.isArray(facility.pricePackages)
               ? facility.pricePackages
-              : (existing.pricePackages || []),
+              : existing.pricePackages || [],
             schoolPrograms: facility.schoolPrograms ?? existing.schoolPrograms,
             poolDeskConfig: facility.poolDeskConfig
               ? {
-                  ...facility.poolDeskConfig,
-                  linkedEntities:
-                    existing.poolDeskConfig?.linkedEntities ||
-                    facility.poolDeskConfig.linkedEntities ||
-                    [],
+                  ...(existing.poolDeskConfig || { waterFeePerSessionEgp: 0, linkedEntities: [] }),
+                  waterFeePerSessionEgp:
+                    typeof facility.poolDeskConfig.waterFeePerSessionEgp === "number"
+                      ? facility.poolDeskConfig.waterFeePerSessionEgp
+                      : existing.poolDeskConfig?.waterFeePerSessionEgp ?? 0,
+                  allowOpenManualDiscount:
+                    typeof facility.poolDeskConfig.allowOpenManualDiscount === "boolean"
+                      ? facility.poolDeskConfig.allowOpenManualDiscount
+                      : Boolean(existing.poolDeskConfig?.allowOpenManualDiscount),
+                  promoCodes: Array.isArray(facility.poolDeskConfig.promoCodes)
+                    ? facility.poolDeskConfig.promoCodes
+                    : existing.poolDeskConfig?.promoCodes || [],
+                  linkedEntities: existing.poolDeskConfig?.linkedEntities || [],
                   planRequests: existing.poolDeskConfig?.planRequests || [],
                 }
               : existing.poolDeskConfig,
@@ -715,24 +844,86 @@ export async function POST(request: Request) {
             priceLastVerifiedDaysAgo: 0,
           };
         } else {
-          const fallbackStatus: Facility["supplyStatus"] =
-            existing?.supplyStatus === "verified_active" ? "verified_active" : "self_listed_pending";
+          const isOwnerRole = authz.facilityAccessRole === "owner";
           safeFacility = {
-            ...facility,
-            badges: existing?.badges || [],
-            supplyStatus: fallbackStatus,
-            subscriptionTier: existing?.subscriptionTier || "free_founding",
-            isSponsored: Boolean(existing?.isSponsored),
+            ...(existing as Facility),
+            nameAr: typeof facility.nameAr === "string" && facility.nameAr.trim() ? facility.nameAr.trim() : existing.nameAr || "منشأة سباحة",
+            nameEn: typeof facility.nameEn === "string" && facility.nameEn.trim() ? facility.nameEn.trim() : existing.nameEn || "Swimming Facility",
+            facilityType: facility.facilityType || existing.facilityType || "swimming_academy",
+            ...(typeof facility.isAcademyInHostClubs === "boolean"
+              ? { isAcademyInHostClubs: facility.isAcademyInHostClubs }
+              : {}),
+            governorate: typeof facility.governorate === "string" && facility.governorate.trim() ? facility.governorate.trim() : existing.governorate || "مصر",
+            city: typeof facility.city === "string" && facility.city.trim() ? facility.city.trim() : existing.city || "مصر",
+            district: typeof facility.district === "string" ? facility.district : existing.district || "",
+            addressAr: typeof facility.addressAr === "string" ? facility.addressAr : existing.addressAr || "",
+            coordinates:
+              facility.coordinates &&
+              Number.isFinite(facility.coordinates.lat) &&
+              Number.isFinite(facility.coordinates.lng)
+                ? facility.coordinates
+                : existing.coordinates || { lat: 30.0444, lng: 31.2357 },
+            ...(Array.isArray(facility.locations) ? { locations: facility.locations } : {}),
+            whatsappNumber: facility.whatsappNumber !== undefined ? facility.whatsappNumber : existing.whatsappNumber,
+            facebookUrl: facility.facebookUrl !== undefined ? facility.facebookUrl : existing.facebookUrl,
+            instagramUrl: facility.instagramUrl !== undefined ? facility.instagramUrl : existing.instagramUrl,
+            publicDescriptionAr:
+              facility.publicDescriptionAr !== undefined
+                ? facility.publicDescriptionAr
+                : existing.publicDescriptionAr,
+            scheduleSummaryAr:
+              facility.scheduleSummaryAr !== undefined
+                ? facility.scheduleSummaryAr
+                : existing.scheduleSummaryAr,
+            heroImage:
+              typeof facility.heroImage === "string" && facility.heroImage.trim()
+                ? facility.heroImage.trim()
+                : existing.heroImage || "",
+            ...(facility.poolSpecs ? { poolSpecs: facility.poolSpecs } : {}),
+            ...(facility.gymSpecs ? { gymSpecs: facility.gymSpecs } : {}),
+            specialtiesAr: Array.isArray(facility.specialtiesAr)
+              ? facility.specialtiesAr
+              : existing.specialtiesAr || [],
+            pricePackages: Array.isArray(facility.pricePackages)
+              ? facility.pricePackages
+              : existing.pricePackages || [],
+            schoolPrograms: facility.schoolPrograms ?? existing.schoolPrograms,
+            coachRoster: Array.isArray(facility.coachRoster)
+              ? facility.coachRoster
+              : existing.coachRoster,
+            affiliatedCoachIds: Array.isArray(facility.affiliatedCoachIds)
+              ? facility.affiliatedCoachIds
+              : existing.affiliatedCoachIds || [],
             poolDeskConfig: facility.poolDeskConfig
               ? {
                   ...facility.poolDeskConfig,
-                  planRequests: existing?.poolDeskConfig?.planRequests || [],
+                  planRequests: existing.poolDeskConfig?.planRequests || [],
                 }
-              : existing?.poolDeskConfig,
-            staffMembers:
-              authz.facilityAccessRole === "general_staff" && existing?.staffMembers
-                ? existing.staffMembers
-                : facility.staffMembers,
+              : existing.poolDeskConfig,
+            // H-1: Only owner can update staffMembers or payment handles
+            staffMembers: isOwnerRole ? (facility.staffMembers ?? existing.staffMembers) : existing.staffMembers,
+            instapayHandle: isOwnerRole
+              ? (facility.instapayHandle ?? existing.instapayHandle ?? "")
+              : (existing.instapayHandle ?? ""),
+            vodafoneCashNumber: isOwnerRole
+              ? (facility.vodafoneCashNumber ?? existing.vodafoneCashNumber ?? "")
+              : (existing.vodafoneCashNumber ?? ""),
+            // Server-authoritative immutable fields for non-admins
+            ownerMemberCode: existing.ownerMemberCode,
+            badges: existing.badges || [],
+            supplyStatus:
+              existing.supplyStatus === "verified_active" ? "verified_active" : "self_listed_pending",
+            subscriptionTier: existing.subscriptionTier || "free_founding",
+            isSponsored: Boolean(existing.isSponsored),
+            isFeaturedTier: Boolean(existing.isFeaturedTier),
+            rating: Number(existing.rating ?? 0),
+            reviewsCount: Number(existing.reviewsCount ?? 0),
+            monthlyMetrics: existing.monthlyMetrics || {
+              profileViews: 0,
+              comparisonAppearances: 0,
+              verifiedWhatsappLeads: 0,
+              activeSessionLedgers: 0,
+            },
           };
         }
       }
@@ -754,7 +945,11 @@ export async function POST(request: Request) {
           ? safeFacility.sportSector
           : "swimming";
       const supplyStatus =
-        safeFacility.supplyStatus === "seeded_unclaimed" ? "seeded_unclaimed" : "verified_claimed";
+        safeFacility.supplyStatus === "seeded_unclaimed"
+          ? "seeded_unclaimed"
+          : safeFacility.supplyStatus === "verified_active"
+            ? "verified_claimed"
+            : "self_listed_pending";
       const resolvedSlug = existingFacSlug || safeFacility.slug || safeFacility.id;
       const payloadWithStableSlug: Facility = { ...safeFacility, slug: resolvedSlug };
       const row = {
@@ -770,8 +965,10 @@ export async function POST(request: Request) {
         address_ar: safeFacility.addressAr || "",
         lat: Number(safeFacility.coordinates?.lat ?? 30.0444),
         lng: Number(safeFacility.coordinates?.lng ?? 31.2357),
-        rating: Number(safeFacility.rating ?? 4.8),
-        reviews_count: Number(safeFacility.reviewsCount ?? 0),
+        rating: Number(caller.isAdmin ? (safeFacility.rating ?? 4.8) : (existingForMeta?.rating ?? 0)),
+        reviews_count: Number(
+          caller.isAdmin ? (safeFacility.reviewsCount ?? 0) : (existingForMeta?.reviewsCount ?? 0)
+        ),
         whatsapp_phone: safeFacility.whatsappNumber || null,
         payload: payloadWithStableSlug,
         updated_at: new Date().toISOString(),

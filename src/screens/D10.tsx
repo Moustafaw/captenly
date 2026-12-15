@@ -72,20 +72,26 @@ function Desktop10Inner() {
       return;
     }
 
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@%]+@[^\s@%]+\.[^\s@%]+$/.test(cleanEmail)) {
+      setRegisterFeedback("البريد الإلكتروني مطلوب بصيغة صحيحة لتأكيد وتفعيل الحساب.");
+      return;
+    }
+
     const digitsOnly = phone.replace(/\D/g, "");
     const normalizedPhone =
       digitsOnly.startsWith("20") && digitsOnly.length === 12
         ? `0${digitsOnly.slice(2)}`
         : digitsOnly;
-    if (!/^01[0125]\d{8}$/.test(normalizedPhone)) {
+    if (normalizedPhone && !/^01[0125]\d{8}$/.test(normalizedPhone)) {
       setRegisterFeedback(
-        "اكتب رقم موبايل مصري صحيح (11 رقم يبدأ بـ 010 أو 011 أو 012 أو 015)."
+        "اكتب رقم موبايل مصري صحيح (11 رقم يبدأ بـ 010 أو 011 أو 012 أو 015) أو اتركه فارغاً."
       );
       return;
     }
 
-    if (password.length < 6) {
-      setRegisterFeedback("كلمة المرور يجب أن لا تقل عن 6 أحرف.");
+    if (password.length < 8) {
+      setRegisterFeedback("كلمة المرور يجب أن لا تقل عن 8 أحرف.");
       return;
     }
 
@@ -104,7 +110,7 @@ function Desktop10Inner() {
       const res = await registerMemberWithCredentials({
         fullNameAr: fullNameAr.trim(),
         phone: normalizedPhone,
-        email: email.trim() || undefined,
+        email: cleanEmail,
         password,
         city,
         governorate,
@@ -117,7 +123,7 @@ function Desktop10Inner() {
         setRegisterFeedback(res.messageAr || "تعذّر إنشاء الحساب. تأكد من البيانات.");
         return;
       }
-      if (effectiveParent && addFirstChild && firstChildName.trim()) {
+      if (!res.verificationRequired && effectiveParent && addFirstChild && firstChildName.trim()) {
         await new Promise<void>((resolve) => setTimeout(resolve, 60));
         const clampedAge = Math.min(17, Math.max(3, Number(firstChildAge) || 8));
         addMinorAthlete({
@@ -130,7 +136,7 @@ function Desktop10Inner() {
       if (res.nextPath) {
         router.push(res.nextPath);
       } else if (role === "coach") {
-        router.push("/dashboard/coach");
+        router.push("/claim?mode=coach");
       } else if (role === "facility_manager") {
         router.push("/claim");
       } else {
@@ -414,7 +420,7 @@ function Desktop10Inner() {
                       htmlFor="reg-phone"
                       className="text-xs font-bold text-on-primary lg:text-on-surface"
                     >
-                      رقم الموبايل * (🇪🇬 +20)
+                      رقم الموبايل (اختياري للتواصل 🇪🇬 +20)
                     </label>
                     <div
                       className="flex items-center rounded-lg bg-on-primary/15 lg:bg-surface-card border border-on-primary/25 lg:border-outline-variant focus-within:border-primary transition-colors overflow-hidden"
@@ -425,12 +431,11 @@ function Desktop10Inner() {
                       </span>
                       <input
                         id="reg-phone"
-                        required
                         type="tel"
                         dir="ltr"
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
-                        placeholder="010xxxxxxxx"
+                        placeholder="010xxxxxxxx (اختياري)"
                         className="w-full bg-transparent text-on-primary lg:text-on-surface placeholder:text-on-primary/60 lg:placeholder:text-outline px-3 py-2.5 text-sm text-left font-mono tabular-nums outline-none"
                       />
                     </div>
@@ -464,10 +469,11 @@ function Desktop10Inner() {
                       htmlFor="reg-email"
                       className="text-xs font-bold text-on-primary lg:text-on-surface"
                     >
-                      البريد الإلكتروني (اختياري للاستعادة)
+                      البريد الإلكتروني * (مطلوب للتفعيل)
                     </label>
                     <input
                       id="reg-email"
+                      required
                       type="email"
                       dir="ltr"
                       value={email}
@@ -483,13 +489,14 @@ function Desktop10Inner() {
                     htmlFor="reg-password"
                     className="text-xs font-bold text-on-primary lg:text-on-surface"
                   >
-                    كلمة المرور * (6 أحرف فأكثر)
+                    كلمة المرور * (8 أحرف فأكثر)
                   </label>
                   <div className="relative flex items-center">
                     <input
                       id="reg-password"
                       required
-                      minLength={6}
+                      minLength={8}
+                      maxLength={128}
                       type={showRegisterPassword ? "text" : "password"}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}

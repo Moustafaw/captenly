@@ -326,16 +326,15 @@ export async function POST(request: Request) {
     );
   }
 
-  const safeFacilityResponse: Partial<Facility> & Record<string, unknown> = {
-    ...nextPayload,
+  const safeFacilityResponse = {
+    id: facilityId,
+    nameAr: typeof nextPayload.nameAr === "string" ? nextPayload.nameAr : undefined,
+    city: typeof nextPayload.city === "string" ? nextPayload.city : undefined,
     staffMembers:
       caller.isAdmin || caller.linkedFacilityId === facilityId
         ? nextStaffMembers
         : [updatedStaff],
   };
-  if (!caller.isAdmin && caller.linkedFacilityId !== facilityId) {
-    delete safeFacilityResponse.ownerMemberCode;
-  }
 
   return NextResponse.json({
     ok: true,

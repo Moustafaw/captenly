@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { withPgClient } from "@/lib/supabase/pgFallback";
@@ -5,6 +6,7 @@ import { attachMemberSessionCookie, getServerCaller } from "@/lib/memberSession"
 import { resolveGovernorateFromCity } from "@/lib/facilityPricing";
 import { cleanPublicAddressAr } from "@/lib/maps";
 import { findProhibitedMedicalKeyword } from "@/lib/medicalCompliance";
+import { enforceRateLimit, getClientIp, rateLimitExceededResponse } from "@/lib/server/rateLimit";
 import type { AccountRole, Facility, FacilityLocation, MemberRoleClaim } from "@/types/captenly";
 
 export const dynamic = "force-dynamic";
@@ -77,6 +79,17 @@ export async function POST(request: Request) {
   }
 
   try {
+    const rl = await enforceRateLimit({
+      bucket: "facility:register",
+      identifier: `${callerMemberCode}:${getClientIp(request)}`,
+      limit: 3,
+      windowSec: 3600,
+      failClosed: true,
+    });
+    if (!rl.allowed) {
+      return rateLimitExceededResponse(rl.retryAfterSec);
+    }
+
     const body = (await request.json()) as Record<string, unknown>;
     const nameAr = String(body.nameAr || "").trim();
     const isAcademyInHostClubs = Boolean(body.isAcademyInHostClubs);
@@ -143,7 +156,7 @@ export async function POST(request: Request) {
     const facilityId =
       caller.linkedFacilityId && caller.linkedFacilityId.trim()
         ? caller.linkedFacilityId.trim()
-        : `fac-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        : `fac-${crypto.randomUUID()}`;
 
     let existingFacPayload: Partial<Facility> | null = null;
     let existingFacSlug = "";
@@ -176,6 +189,65 @@ export async function POST(request: Request) {
     }
 
     const primaryLoc = locations[0];
+
+    // H-6: Duplicate check for brand-new facility submissions
+    if (!existingFacPayload) {
+      let duplicateFound = false;
+      if (admin) {
+        if (primaryLoc.googlePlaceId) {
+          const { data: placeHits } = await admin
+            .from("captenly_facilities")
+            .select("id")
+            .eq("google_place_id", primaryLoc.googlePlaceId)
+            .limit(1);
+          if (Array.isArray(placeHits) && placeHits.length > 0) duplicateFound = true;
+        }
+        if (!duplicateFound) {
+          const { data: nameHits } = await admin
+            .from("captenly_facilities")
+            .select("id, name_ar, city")
+            .eq("city", primaryLoc.city)
+            .limit(50);
+          if (
+            Array.isArray(nameHits) &&
+            nameHits.some(
+              (r) =>
+                String((r as { name_ar?: unknown }).name_ar || "")
+                  .trim()
+                  .toLowerCase() === nameAr.toLowerCase()
+            )
+          ) {
+            duplicateFound = true;
+          }
+        }
+      } else {
+        const pgDup = await withPgClient(async (client) => {
+          if (primaryLoc.googlePlaceId) {
+            const res = await client.query(
+              `select id from public.captenly_facilities where google_place_id = $1 limit 1`,
+              [primaryLoc.googlePlaceId]
+            );
+            if (res.rows.length > 0) return true;
+          }
+          const res2 = await client.query(
+            `select id from public.captenly_facilities where lower(trim(name_ar)) = lower($1) and lower(trim(city)) = lower($2) limit 1`,
+            [nameAr, primaryLoc.city]
+          );
+          return res2.rows.length > 0;
+        });
+        duplicateFound = pgDup.ok && Boolean(pgDup.value);
+      }
+      if (duplicateFound) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: "duplicate_facility",
+            messageAr: "توجد منشأة مسجلة بنفس الاسم والمدينة أو الموقع بالفعل. يمكنك تقديم طلب توثيق ملكية لها.",
+          },
+          { status: 409 }
+        );
+      }
+    }
     const slug = existingFacSlug || existingFacPayload?.slug || slugifyAscii("swimming-academy", "fac");
     const existingPricePackages = Array.isArray(existingFacPayload?.pricePackages)
       ? existingFacPayload.pricePackages
@@ -283,14 +355,14 @@ export async function POST(request: Request) {
       },
     };
 
-    // 1. Persist Facility immediately in captenly_facilities
+    // 1. Persist Facility in captenly_facilities (pending review unless already verified)
     const dbRow = {
       id: facility.id,
       slug: facility.slug,
       name_ar: facility.nameAr,
       name_en: facility.nameEn,
       sport_sector: "swimming",
-      supply_status: "verified_claimed",
+      supply_status: isAlreadyVerified ? "verified_claimed" : "self_listed_pending",
       city: facility.city,
       district: facility.district || "عام",
       governorate: facility.governorate,
@@ -353,65 +425,70 @@ export async function POST(request: Request) {
       facilityPersisted = pg.ok;
     }
 
-    // 2. Link facility to member profile and promote role to facility_manager (unless super_admin)
-    const nextRole: AccountRole =
-      caller.role === "super_admin" ? "super_admin" : "facility_manager";
+    // 2. H-6: Never auto-promote or link unverified facilities! Only link/elevate if already verified.
+    const nextRole: AccountRole = isAlreadyVerified
+      ? caller.role === "super_admin"
+        ? "super_admin"
+        : "facility_manager"
+      : caller.role || "adult_athlete";
 
-    if (admin) {
-      let { data: profRows } = await admin
-        .from("captenly_profiles")
-        .select("member_code, role, social_links")
-        .eq("member_code", callerMemberCode)
-        .limit(1);
-      if ((!Array.isArray(profRows) || profRows.length === 0) && caller.email) {
-        const emailLookup = await admin
+    if (isAlreadyVerified) {
+      if (admin) {
+        let { data: profRows } = await admin
           .from("captenly_profiles")
           .select("member_code, role, social_links")
-          .ilike("email", caller.email)
+          .eq("member_code", callerMemberCode)
           .limit(1);
-        if (Array.isArray(emailLookup.data) && emailLookup.data.length > 0) {
-          profRows = emailLookup.data;
+        if ((!Array.isArray(profRows) || profRows.length === 0) && caller.email) {
+          const emailLookup = await admin
+            .from("captenly_profiles")
+            .select("member_code, role, social_links")
+            .eq("email", caller.email.toLowerCase())
+            .limit(1);
+          if (Array.isArray(emailLookup.data) && emailLookup.data.length > 0) {
+            profRows = emailLookup.data;
+          }
         }
+        const existingProf = Array.isArray(profRows)
+          ? (profRows[0] as Record<string, unknown> | undefined)
+          : undefined;
+        const targetCode =
+          typeof existingProf?.member_code === "string" && existingProf.member_code.trim()
+            ? existingProf.member_code.trim().toUpperCase()
+            : callerMemberCode;
+        const existingLinks =
+          existingProf?.social_links && typeof existingProf.social_links === "object"
+            ? (existingProf.social_links as Record<string, unknown>)
+            : {};
+        await admin
+          .from("captenly_profiles")
+          .update({
+            role: nextRole,
+            needs_onboarding: false,
+            social_links: { ...existingLinks, _linkedFacilityId: facility.id },
+            updated_at: new Date().toISOString(),
+          })
+          .eq("member_code", targetCode);
+      } else {
+        await withPgClient(async (client) => {
+          await client.query(
+            `update public.captenly_profiles set
+               role = case when role = 'super_admin' then 'super_admin' else 'facility_manager' end,
+               needs_onboarding = false,
+               social_links = coalesce(social_links, '{}'::jsonb) || jsonb_build_object('_linkedFacilityId', $2::text),
+               updated_at = now()
+             where upper(member_code) = upper($1)`,
+            [callerMemberCode, facility.id]
+          );
+          return true;
+        });
       }
-      const existingProf = Array.isArray(profRows)
-        ? (profRows[0] as Record<string, unknown> | undefined)
-        : undefined;
-      const targetCode =
-        typeof existingProf?.member_code === "string" && existingProf.member_code.trim()
-          ? existingProf.member_code.trim().toUpperCase()
-          : callerMemberCode;
-      const existingLinks =
-        existingProf?.social_links && typeof existingProf.social_links === "object"
-          ? (existingProf.social_links as Record<string, unknown>)
-          : {};
-      await admin
-        .from("captenly_profiles")
-        .update({
-          role: nextRole,
-          needs_onboarding: false,
-          social_links: { ...existingLinks, _linkedFacilityId: facility.id },
-          updated_at: new Date().toISOString(),
-        })
-        .eq("member_code", targetCode);
-    } else {
-      await withPgClient(async (client) => {
-        await client.query(
-          `update public.captenly_profiles set
-             role = case when role = 'super_admin' then 'super_admin' else 'facility_manager' end,
-             needs_onboarding = false,
-             social_links = coalesce(social_links, '{}'::jsonb) || jsonb_build_object('_linkedFacilityId', $2::text),
-             updated_at = now()
-           where upper(member_code) = upper($1)`,
-          [callerMemberCode, facility.id]
-        );
-        return true;
-      });
     }
 
-    // 3. Optional verification badge request if documents/commercial ref were supplied
+    // 3. H-6: Always create a pending admin review claim for new/unverified facilities
     let optionalClaim: MemberRoleClaim | null = null;
-    if ((commercialRegRef || proofDocumentUrl) && !isAlreadyVerified) {
-      const claimId = `claim-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    if (!isAlreadyVerified) {
+      const claimId = `claim-${crypto.randomUUID()}`;
       const claimRow = {
         id: claimId,
         applicant_member_code: callerMemberCode,
@@ -513,16 +590,27 @@ export async function POST(request: Request) {
       );
     }
 
+    if (!isAlreadyVerified) {
+      return NextResponse.json({
+        ok: true,
+        persisted: facilityPersisted,
+        pendingApproval: true,
+        facility,
+        role: caller.role || "adult_athlete",
+        optionalClaim,
+        messageAr: `تم استلام طلب تسجيل «${facility.nameAr}» بنجاح وهو قيد المراجعة من فريق كابتنلي قبل النشر وتفعيل لوحة الإدارة.`,
+      });
+    }
+
     const response = NextResponse.json({
       ok: true,
       persisted: facilityPersisted,
+      pendingApproval: false,
       facility,
       linkedFacilityId: facility.id,
       role: nextRole,
       optionalClaim,
-      messageAr: optionalClaim
-        ? `تم نشر صفحة «${facility.nameAr}» فوراً للسبّاحين! وتتم مراجعة مستندات الشارة الخضراء في الخلفية.`
-        : `تم إنشاء ونشر صفحة «${facility.nameAr}» فوراً! أصبحت ظاهرة للسبّاحين في البحث، ويمكنك إدارتها الآن من لوحة المنشأة.`,
+      messageAr: `تم تحديث بيانات «${facility.nameAr}» بنجاح.`,
     });
 
     await attachMemberSessionCookie(response, {

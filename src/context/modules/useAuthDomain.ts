@@ -235,13 +235,20 @@ export function useAuthDomain({
   ) => {
     const cleanName = payload.fullNameAr.trim();
     const cleanPhone = payload.phone.trim();
-    const cleanEmail = payload.email?.trim().toLowerCase() || undefined;
-    if (!cleanName || payload.password.length < 6) {
-      return { ok: false, messageAr: "يرجى إدخال الاسم بالكامل وكلمة مرور لا تقل عن 6 أحرف." };
+    const cleanEmail = payload.email?.trim().toLowerCase() || "";
+    if (!cleanName) {
+      return { ok: false, messageAr: "يرجى إدخال الاسم بالكامل." };
     }
-    const dbMemberCode = `CAP-M-${Math.floor(1000 + Math.random() * 8999)}`;
+    if (!cleanEmail || !/^[^\s@%]+@[^\s@%]+\.[^\s@%]+$/.test(cleanEmail)) {
+      return { ok: false, messageAr: "يرجى إدخال بريد إلكتروني صحيح لتأكيد وتفعيل الحساب." };
+    }
+    if (payload.password.length < 8) {
+      return { ok: false, messageAr: "كلمة المرور يجب أن لا تقل عن 8 أحرف." };
+    }
+
+    const requestedSelfRole = payload.role;
     const { chosenRole, resolvedIntent, nextPath } = resolveMemberRoleAndIntent(
-      payload.role,
+      requestedSelfRole === "parent" ? "parent" : "adult_athlete",
       payload.hasParentSupervision,
       payload.accountIntent
     );
@@ -254,7 +261,6 @@ export function useAuthDomain({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "register",
-          memberCode: dbMemberCode,
           fullNameAr: cleanName,
           phone: cleanPhone,
           email: cleanEmail,
@@ -268,24 +274,45 @@ export function useAuthDomain({
         }),
       });
       const data = await res.json().catch(() => null);
-      if (!res.ok || !data?.ok || !data?.profile) {
+      if (!res.ok || !data?.ok) {
         return {
           ok: false,
           messageAr:
             data?.messageAr ||
-            "تعذر إتمام التسجيل في قاعدة البيانات حالياً. تأكد من عدم تكرار رقم الهاتف أو البريد الإلكتروني.",
+            "تعذر إتمام التسجيل في قاعدة البيانات حالياً. تأكد من عدم تكرار البريد الإلكتروني.",
         };
       }
+
+      if (data.verificationRequired) {
+        const otpQs = new URLSearchParams({
+          flow: "register",
+          q: cleanEmail,
+          code: String(data.memberCode || ""),
+          role: requestedSelfRole || chosenRole,
+        });
+        return {
+          ok: true,
+          verificationRequired: true,
+          memberCode: data.memberCode ? String(data.memberCode) : undefined,
+          nextPath: `/auth/otp?${otpQs.toString()}`,
+          messageAr: data.messageAr,
+        };
+      }
+
+      if (!data.profile) {
+        return { ok: false, messageAr: "تعذر استلام بيانات الحساب بعد التسجيل." };
+      }
+
       const persistedPersona = sessionActions.hydratePersonaFromRemoteProfile({
         ...data.profile,
-        memberCode: data.profile.memberCode || dbMemberCode,
+        memberCode: data.profile.memberCode,
         accountIntent: resolvedIntent,
         needsOnboarding: false,
       });
       return {
         ok: true,
         persona: persistedPersona,
-        memberCode: persistedPersona.memberCode || dbMemberCode,
+        memberCode: persistedPersona.memberCode,
         nextPath,
       };
     } catch {
@@ -302,7 +329,7 @@ export function useAuthDomain({
   ) => {
     const clean = query.trim();
     if (!clean) {
-      return { ok: false, messageAr: "يرجى إدخال كود العضوية أو رقم الموبايل أو البريد الإلكتروني." };
+      return { ok: false, messageAr: "يرجى إدخال كود العضوية أو الهاتف أو البريد الإلكتروني." };
     }
     if (!password) return { ok: false, messageAr: "يرجى إدخال كلمة المرور للمتابعة." };
     try {
@@ -315,7 +342,11 @@ export function useAuthDomain({
       if (res.ok && data?.ok && data?.profile) {
         return { ok: true, persona: sessionActions.hydratePersonaFromRemoteProfile(data.profile) };
       }
-      return { ok: false, messageAr: data?.messageAr || "بيانات الدخول غير صحيحة أو الحساب غير موجود." };
+      return {
+        ok: false,
+        verificationRequired: Boolean(data?.verificationRequired),
+        messageAr: data?.messageAr || "بيانات الدخول غير صحيحة أو الحساب غير موجود.",
+      };
     } catch {
       return {
         ok: false,

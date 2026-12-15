@@ -33,7 +33,7 @@ export default function Desktop11() {
       const res = await fetch("/api/auth/member-auth", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "request_otp", query: clean }),
+        body: JSON.stringify({ action: "request_otp", query: clean, purpose: "password_reset" }),
       });
       const data = await res.json().catch(() => null);
       if (res.ok && data?.ok) {

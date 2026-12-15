@@ -479,10 +479,9 @@ export async function POST(request: Request) {
             ? existingSocial._linkedCoachId
             : caller.linkedCoachId;
     } else {
-      const isOnboardingCompletion = !existingRow || existingNeedsOnboarding;
-      if (isOnboardingCompletion) {
-        effectiveRole = ALLOWED_ROLES.has(requestedRole) ? requestedRole : "adult_athlete";
-      } else if (
+      // C-5: Non-admins can NEVER self-assign coach or facility_manager during onboarding/sync;
+      // professional roles are granted strictly through admin-approved role-claims.
+      if (
         existingRole === "coach" ||
         existingRole === "facility_manager" ||
         existingRole === "super_admin"
@@ -495,12 +494,13 @@ export async function POST(request: Request) {
       effectiveLinkedFacilityId =
         typeof existingSocial._linkedFacilityId === "string"
           ? existingSocial._linkedFacilityId
-          : caller.linkedFacilityId;
+          : undefined;
       effectiveLinkedCoachId =
         typeof existingSocial._linkedCoachId === "string" && existingSocial._linkedCoachId.trim()
           ? existingSocial._linkedCoachId.trim()
-          : caller.linkedCoachId ||
-            (effectiveRole === "coach" ? getDeterministicCoachId(effectiveMemberCode) : undefined);
+          : effectiveRole === "coach"
+            ? caller.linkedCoachId || getDeterministicCoachId(effectiveMemberCode)
+            : undefined;
     }
 
     const dbRole = toDbSafeRole(

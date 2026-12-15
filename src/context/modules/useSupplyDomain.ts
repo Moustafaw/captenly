@@ -325,6 +325,28 @@ export function useSupplyDomain({
         };
       }
       const savedFac = data.facility as Facility;
+      if (data.pendingApproval) {
+        if (data.optionalClaim) {
+          const claim = data.optionalClaim as MemberRoleClaim;
+          setRoleClaims((prev) => [claim, ...prev.filter((c) => c.id !== claim.id)]);
+        }
+        pushNotification({
+          titleAr: `تم استلام طلب تسجيل «${savedFac.nameAr}»`,
+          messageAr:
+            data.messageAr ||
+            "طلبك قيد المراجعة من فريق كابتنلي — سيتم تفعيل لوحة المنشأة ونشر الصفحة فور الاعتماد.",
+          type: "passport_badge",
+          actionLabelAr: "متابعة الطلب",
+          actionHref: "/claim",
+        });
+        return {
+          ok: true,
+          facility: savedFac,
+          verificationClaimSubmitted: Boolean(data.optionalClaim),
+          messageAr: data.messageAr,
+        };
+      }
+
       setFacilities((prev) =>
         prev.some((f) => f.id === savedFac.id)
           ? prev.map((f) => (f.id === savedFac.id ? savedFac : f))
@@ -350,10 +372,8 @@ export function useSupplyDomain({
         setRoleClaims((prev) => [claim, ...prev.filter((c) => c.id !== claim.id)]);
       }
       pushNotification({
-        titleAr: `تم نشر صفحة «${savedFac.nameAr}» فوراً`,
-        messageAr: data.optionalClaim
-          ? "صفحتك ظاهرة الآن للسبّاحين في البحث، وتم استلام مستندات التوثيق لمراجعة الشارة الخضراء."
-          : "صفحتك ظاهرة الآن للسبّاحين في البحث وتقدر تضيف أوراق التوثيق للشارة الخضراء في أي وقت.",
+        titleAr: `تم تحديث صفحة «${savedFac.nameAr}»`,
+        messageAr: data.messageAr || "تم حفظ تحديثات المنشأة بنجاح.",
         type: "passport_badge",
         actionLabelAr: "فتح لوحة المنشأة",
         actionHref: "/dashboard/facility",

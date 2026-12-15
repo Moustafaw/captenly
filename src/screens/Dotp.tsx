@@ -43,6 +43,7 @@ function DotpInner() {
     setVerifying(true);
     setErrorMsg(null);
     try {
+      const purpose = flowParam === "register" ? "email_verify" : "login";
       const res = await fetch("/api/auth/member-auth", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -50,7 +51,7 @@ function DotpInner() {
           action: "verify_otp",
           query: queryTarget,
           otpCode,
-          clearOtp: flowParam === "register" || flowParam === "login",
+          purpose,
         }),
       });
       const data = await res.json().catch(() => null);
@@ -60,12 +61,16 @@ function DotpInner() {
       }
 
       if (flowParam === "register" || flowParam === "login") {
-        if (roleParam === "coach") {
-          router.push(currentPersona.linkedCoachId ? "/dashboard/coach" : "/claim?mode=coach");
-        } else if (roleParam === "facility_manager") {
-          router.push(currentPersona.linkedFacilityId ? "/dashboard/facility" : "/claim");
+        const dest =
+          roleParam === "coach"
+            ? "/claim?mode=coach"
+            : roleParam === "facility_manager"
+              ? "/claim"
+              : "/dashboard/athlete";
+        if (typeof window !== "undefined") {
+          window.location.assign(dest);
         } else {
-          router.push("/dashboard/athlete");
+          router.push(dest);
         }
         return;
       }

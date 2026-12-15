@@ -439,16 +439,20 @@ export async function callerHasAnyStaffRole(
   allowedStaffRoles?: FacilityStaffRole[]
 ): Promise<boolean> {
   if (!caller.authenticated) return false;
-  if (caller.isAdmin || caller.role === "coach" || caller.role === "facility_manager" || caller.linkedFacilityId) {
-    return true;
-  }
+  if (caller.isAdmin) return true;
 
   const callerCode = (caller.memberCode || "").trim().toUpperCase();
   if (!callerCode) return false;
 
   const inspectFacilities = (rows: Array<{ payload?: unknown }>) =>
     rows.some((r) => {
-      const p = (r.payload || {}) as { staffMembers?: StoredStaffEntry[] };
+      const p = (r.payload || {}) as {
+        ownerMemberCode?: string;
+        staffMembers?: StoredStaffEntry[];
+      };
+      if (p.ownerMemberCode && p.ownerMemberCode.trim().toUpperCase() === callerCode) {
+        return true;
+      }
       const staff = Array.isArray(p.staffMembers) ? p.staffMembers : [];
       return staff.some((st) => {
         if (!isAcceptedStaffMatch(st, callerCode)) return false;

@@ -21,8 +21,8 @@ function Desktop2Inner() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFeedback(null);
-    if (pass1.length < 6) {
-      setFeedback("كلمة المرور يجب أن لا تقل عن 6 أحرف.");
+    if (pass1.length < 8) {
+      setFeedback("كلمة المرور يجب أن لا تقل عن 8 أحرف.");
       return;
     }
     if (pass1 !== pass2) {
