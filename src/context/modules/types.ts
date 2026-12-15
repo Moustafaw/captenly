@@ -148,7 +148,11 @@ export interface CaptenlyContextType {
     hasParentSupervision?: boolean;
   }) => Promise<{ ok: boolean; persona: PersonaAccount; nextPath?: string }>;
   signOutToGuest: () => void;
-  deleteCurrentAccount: () => Promise<{ ok: boolean }>;
+  deleteCurrentAccount: (options?: {
+    password?: string;
+    otpCode?: string;
+    confirmDelete?: boolean;
+  }) => Promise<{ ok: boolean; error?: string; messageAr?: string }>;
 
   // Location & Proximity (Dynamic Geolocation & Coverage Fallback)
   userLocation: UserLocation;

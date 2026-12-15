@@ -31,19 +31,35 @@ export default function SecuritySettingsPage() {
   const [pwMessage, setPwMessage] = useState<string | null>(null);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [confirmDeleteChecked, setConfirmDeleteChecked] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [showDeletePasswordFallback, setShowDeletePasswordFallback] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
+  const needsPasswordInput = currentPersona.authProvider !== "google" || showDeletePasswordFallback;
+
   const handleConfirmDeleteAccount = async () => {
     if (!confirmDeleteChecked) return;
+    if (needsPasswordInput && !deletePassword.trim()) {
+      setDeleteError("يرجى إدخال كلمة المرور الحالية لتأكيد حذف الحساب.");
+      return;
+    }
     setDeletingAccount(true);
     setDeleteError(null);
     try {
-      const res = await deleteCurrentAccount();
+      const res = await deleteCurrentAccount({
+        confirmDelete: true,
+        ...(deletePassword ? { password: deletePassword } : {}),
+      });
       if (res.ok) {
         router.push("/");
       } else {
-        setDeleteError("حدث خطأ أثناء حذف الحساب من الخادم. يرجى المحاولة مرة أخرى.");
+        if (res.error === "reauth_required") {
+          setShowDeletePasswordFallback(true);
+        }
+        setDeleteError(
+          res.messageAr || "حدث خطأ أثناء حذف الحساب من الخادم. يرجى المحاولة مرة أخرى."
+        );
       }
     } finally {
       setDeletingAccount(false);
@@ -363,6 +379,9 @@ export default function SecuritySettingsPage() {
                 type="button"
                 onClick={() => {
                   setConfirmDeleteChecked(false);
+                  setDeletePassword("");
+                  setDeleteError(null);
+                  setShowDeletePasswordFallback(false);
                   setConfirmDeleteOpen(true);
                 }}
                 className="px-4 py-2 rounded-xl bg-status-danger text-on-primary font-bold text-micro-caption hover:opacity-90 transition-opacity shrink-0"
@@ -377,6 +396,25 @@ export default function SecuritySettingsPage() {
               <p className="text-xs font-bold text-dark-slate">
                 هل أنت متأكد؟ سيتم حذف حسابك وكل السجلات والعمليات المرتبطة به نهائياً.
               </p>
+              {needsPasswordInput && (
+                <div className="space-y-1">
+                  <label
+                    htmlFor="delete-account-password"
+                    className="block text-micro-caption font-bold text-dark-slate"
+                  >
+                    كلمة المرور الحالية (مطلوبة لتأكيد الحذف)
+                  </label>
+                  <input
+                    id="delete-account-password"
+                    type="password"
+                    autoComplete="current-password"
+                    value={deletePassword}
+                    onChange={(e) => setDeletePassword(e.target.value)}
+                    placeholder="أدخل كلمة المرور الحالية"
+                    className="w-full max-w-sm px-3 py-2 rounded-xl border border-border-hairline bg-surface-snow text-xs text-dark-slate"
+                  />
+                </div>
+              )}
               <label className="flex items-start gap-2.5 cursor-pointer select-none">
                 <input
                   type="checkbox"
@@ -408,7 +446,9 @@ export default function SecuritySettingsPage() {
                   onClick={() => {
                     setConfirmDeleteOpen(false);
                     setConfirmDeleteChecked(false);
+                    setDeletePassword("");
                     setDeleteError(null);
+                    setShowDeletePasswordFallback(false);
                   }}
                   className="px-4 py-2 rounded-xl bg-surface-snow text-dark-slate border border-border-hairline font-bold text-xs"
                 >

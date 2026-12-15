@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { NextResponse } from "next/server";
 import type { AccountRole, UserSocialLinks } from "@/types/captenly";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
@@ -17,6 +18,16 @@ function toDbSafeRole(candidate: unknown, fallback = "adult_athlete"): string {
   if (ALLOWED_ROLES.has(clean)) return clean;
   if (ALLOWED_ROLES.has(fallback)) return fallback;
   return "adult_athlete";
+}
+
+function isSafeExactEmail(raw: string): boolean {
+  if (!raw || raw.includes("%") || raw.includes("_")) return false;
+  const at = raw.indexOf("@");
+  return at > 0 && at < raw.length - 1;
+}
+
+function generateServerMemberCode(): string {
+  return `CAP-M-${crypto.randomInt(1000, 10000)}`;
 }
 
 function normalizeRowToProfile(row: Record<string, unknown>) {
@@ -77,57 +88,91 @@ export async function GET(request: Request) {
   const memberCodeParam = (searchParams.get("memberCode") || "").trim().toUpperCase();
   const phoneRaw = (searchParams.get("phone") || "").trim();
   const phoneDigits = phoneRaw.replace(/\D/g, "");
-  const phoneTail10 = phoneDigits.length >= 9 ? phoneDigits.slice(-10) : "";
+  const phoneTail10 = /^\d{9,10}$/.test(phoneDigits.slice(-10)) ? phoneDigits.slice(-10) : "";
 
   if (!emailParam && !memberCodeParam && !phoneTail10) {
     return NextResponse.json({ ok: false, found: false, profile: null, error: "missing_lookup_query" }, { status: 400 });
   }
 
+  if (emailParam && !isSafeExactEmail(emailParam)) {
+    return NextResponse.json({ ok: false, found: false, profile: null, error: "forbidden" }, { status: 403 });
+  }
+
+  const callerCode = typeof caller.memberCode === "string" ? caller.memberCode.trim().toUpperCase() : "";
+  const callerEmail = typeof caller.email === "string" ? caller.email.trim().toLowerCase() : "";
+  const callerDigits = (caller.phone || "").replace(/\D/g, "");
+  const callerTail10 = callerDigits.length >= 9 ? callerDigits.slice(-10) : "";
+
   if (!caller.isAdmin) {
-    const emailMatches = Boolean(emailParam && caller.email && caller.email.toLowerCase() === emailParam);
-    const codeMatches = Boolean(memberCodeParam && caller.memberCode && caller.memberCode.toUpperCase() === memberCodeParam);
-    const callerTail10 = (caller.phone || "").replace(/\D/g, "").slice(-10);
-    const phoneMatches = Boolean(phoneTail10 && callerTail10.length >= 9 && callerTail10 === phoneTail10);
-    if (!emailMatches && !codeMatches && !phoneMatches) {
+    if (memberCodeParam && (!callerCode || callerCode !== memberCodeParam)) {
+      return NextResponse.json({ ok: false, found: false, profile: null, error: "forbidden" }, { status: 403 });
+    }
+    if (emailParam && (!callerEmail || callerEmail !== emailParam)) {
+      return NextResponse.json({ ok: false, found: false, profile: null, error: "forbidden" }, { status: 403 });
+    }
+    if (phoneTail10 && (!callerTail10 || callerTail10 !== phoneTail10)) {
+      return NextResponse.json({ ok: false, found: false, profile: null, error: "forbidden" }, { status: 403 });
+    }
+    if (!callerCode && !callerEmail) {
       return NextResponse.json({ ok: false, found: false, profile: null, error: "forbidden" }, { status: 403 });
     }
   }
+
+  const lookupCode = caller.isAdmin ? memberCodeParam : callerCode;
+  const lookupEmail = caller.isAdmin ? emailParam : callerCode ? "" : callerEmail;
+  const lookupPhoneTail = caller.isAdmin ? phoneTail10 : "";
+
+  const assertRowOwnership = (row: Record<string, unknown>): boolean => {
+    if (caller.isAdmin) return true;
+    const rowCode = String(row.member_code || "").trim().toUpperCase();
+    const rowEmail = String(row.email || "").trim().toLowerCase();
+    if (callerCode) {
+      return Boolean(rowCode && rowCode === callerCode);
+    }
+    if (callerEmail) {
+      return Boolean(rowEmail && rowEmail === callerEmail);
+    }
+    return false;
+  };
 
   const admin = getSupabaseAdminClient();
   if (admin) {
     try {
       let row: Record<string, unknown> | undefined;
-      if (emailParam) {
+      if (lookupCode) {
         const { data, error } = await admin
           .from("captenly_profiles")
           .select("*")
-          .ilike("email", emailParam)
+          .eq("member_code", lookupCode)
           .limit(1);
         if (!error && Array.isArray(data) && data.length > 0) {
           row = data[0] as Record<string, unknown>;
         }
       }
-      if (!row && memberCodeParam) {
+      if (!row && lookupEmail) {
         const { data, error } = await admin
           .from("captenly_profiles")
           .select("*")
-          .eq("member_code", memberCodeParam)
+          .eq("email", lookupEmail)
           .limit(1);
         if (!error && Array.isArray(data) && data.length > 0) {
           row = data[0] as Record<string, unknown>;
         }
       }
-      if (!row && phoneTail10) {
+      if (!row && lookupPhoneTail) {
         const { data, error } = await admin
           .from("captenly_profiles")
           .select("*")
-          .ilike("phone", `%${phoneTail10}`)
+          .ilike("phone", `%${lookupPhoneTail}`)
           .limit(1);
         if (!error && Array.isArray(data) && data.length > 0) {
           row = data[0] as Record<string, unknown>;
         }
       }
       if (row) {
+        if (!assertRowOwnership(row)) {
+          return NextResponse.json({ ok: false, found: false, profile: null, error: "forbidden" }, { status: 403 });
+        }
         return NextResponse.json(
           {
             ok: true,
@@ -143,24 +188,24 @@ export async function GET(request: Request) {
   }
 
   const pgRes = await withPgClient(async (client) => {
-    if (emailParam) {
-      const { rows } = await client.query(
-        `select * from public.captenly_profiles where lower(email) = $1 limit 1`,
-        [emailParam]
-      );
-      if (rows[0]) return rows[0];
-    }
-    if (memberCodeParam) {
+    if (lookupCode) {
       const { rows } = await client.query(
         `select * from public.captenly_profiles where upper(member_code) = $1 limit 1`,
-        [memberCodeParam]
+        [lookupCode]
       );
       if (rows[0]) return rows[0];
     }
-    if (phoneTail10) {
+    if (lookupEmail) {
+      const { rows } = await client.query(
+        `select * from public.captenly_profiles where lower(email) = $1 limit 1`,
+        [lookupEmail]
+      );
+      if (rows[0]) return rows[0];
+    }
+    if (lookupPhoneTail) {
       const { rows } = await client.query(
         `select * from public.captenly_profiles where regexp_replace(coalesce(phone, ''), '\\D', '', 'g') like $1 order by updated_at desc limit 1`,
-        [`%${phoneTail10}`]
+        [`%${lookupPhoneTail}`]
       );
       if (rows[0]) return rows[0];
     }
@@ -168,11 +213,15 @@ export async function GET(request: Request) {
   });
 
   if (pgRes.ok && pgRes.value) {
+    const row = pgRes.value as Record<string, unknown>;
+    if (!assertRowOwnership(row)) {
+      return NextResponse.json({ ok: false, found: false, profile: null, error: "forbidden" }, { status: 403 });
+    }
     return NextResponse.json(
       {
         ok: true,
         found: true,
-        profile: normalizeRowToProfile(pgRes.value as Record<string, unknown>),
+        profile: normalizeRowToProfile(row),
       },
       { headers: NO_STORE_HEADERS }
     );
@@ -198,20 +247,27 @@ export async function POST(request: Request) {
     const body = await request.json();
     const rawMemberCode = typeof body.memberCode === "string" ? body.memberCode.trim().toUpperCase() : "";
     const callerCode = typeof caller.memberCode === "string" ? caller.memberCode.trim().toUpperCase() : "";
+    const callerEmail = typeof caller.email === "string" ? caller.email.trim().toLowerCase() : "";
     const lookupMemberCode =
       (!rawMemberCode || rawMemberCode.startsWith("FAC-")) && callerCode ? callerCode : rawMemberCode;
     const fullNameAr = typeof body.fullNameAr === "string" ? body.fullNameAr.trim() : "";
     const rawRequestedRole = typeof body.role === "string" ? body.role.trim() : "adult_athlete";
     const requestedRole = ALLOWED_ROLES.has(rawRequestedRole) ? rawRequestedRole : "adult_athlete";
 
-    const bodyEmail =
-      typeof body.email === "string" && body.email.includes("@")
-        ? body.email.trim().toLowerCase()
-        : null;
-    const effectiveLookupEmail =
-      bodyEmail || (!caller.isAdmin && caller.email ? caller.email.trim().toLowerCase() : null);
+    const bodyEmailRaw =
+      typeof body.email === "string" && body.email.trim() ? body.email.trim().toLowerCase() : null;
+    if (bodyEmailRaw && !isSafeExactEmail(bodyEmailRaw)) {
+      return NextResponse.json(
+        { persisted: false, error: "forbidden", messageAr: "صيغة البريد الإلكتروني غير صالحة." },
+        { status: 403 }
+      );
+    }
+    const bodyEmail = bodyEmailRaw;
+    const effectiveLookupEmail = caller.isAdmin
+      ? bodyEmail || (callerEmail || null)
+      : callerEmail || null;
 
-    if ((!lookupMemberCode && !effectiveLookupEmail) || !fullNameAr) {
+    if ((!lookupMemberCode && !effectiveLookupEmail && !callerCode) || !fullNameAr) {
       return NextResponse.json(
         { persisted: false, error: "missing_required_fields", messageAr: "بيانات الحساب المطلوبة غير مكتملة." },
         { status: 400 }
@@ -233,15 +289,19 @@ export async function POST(request: Request) {
     }
 
     if (!caller.isAdmin) {
-      const codeMatches = Boolean(
-        callerCode &&
-          ((lookupMemberCode && callerCode === lookupMemberCode) ||
-            (rawMemberCode && callerCode === rawMemberCode))
-      );
-      const emailMatches = Boolean(
-        effectiveLookupEmail && caller.email && caller.email.toLowerCase() === effectiveLookupEmail
-      );
-      if (!codeMatches && !emailMatches) {
+      if (!callerCode && !callerEmail) {
+        return NextResponse.json(
+          { persisted: false, error: "forbidden", messageAr: "لا تملك صلاحية تعديل هذا الحساب." },
+          { status: 403 }
+        );
+      }
+      if (rawMemberCode && !rawMemberCode.startsWith("FAC-") && callerCode && rawMemberCode !== callerCode) {
+        return NextResponse.json(
+          { persisted: false, error: "forbidden", messageAr: "لا تملك صلاحية تعديل هذا الحساب." },
+          { status: 403 }
+        );
+      }
+      if (bodyEmail && callerEmail && bodyEmail !== callerEmail) {
         return NextResponse.json(
           { persisted: false, error: "forbidden", messageAr: "لا تملك صلاحية تعديل هذا الحساب." },
           { status: 403 }
@@ -254,72 +314,142 @@ export async function POST(request: Request) {
       "id, member_code, email, role, needs_onboarding, social_links, phone, city, governorate, avatar_url, bio_ar";
     let existingRow: Record<string, unknown> | undefined;
 
-    if (admin) {
-      if (effectiveLookupEmail) {
-        const lookupByEmail = await admin
+    const findRowByExactEmail = async (emailVal: string): Promise<Record<string, unknown> | undefined> => {
+      if (admin) {
+        const res = await admin
           .from("captenly_profiles")
           .select(selectCols)
-          .ilike("email", effectiveLookupEmail)
+          .eq("email", emailVal)
           .limit(1);
-        if (!lookupByEmail.error && Array.isArray(lookupByEmail.data) && lookupByEmail.data[0]) {
-          existingRow = lookupByEmail.data[0] as Record<string, unknown>;
+        if (!res.error && Array.isArray(res.data) && res.data[0]) {
+          return res.data[0] as Record<string, unknown>;
         }
+      }
+      const pg = await withPgClient(async (client) => {
+        const { rows } = await client.query(
+          `select ${selectCols} from public.captenly_profiles where lower(email) = lower($1) limit 1`,
+          [emailVal]
+        );
+        return (rows[0] as Record<string, unknown>) || undefined;
+      });
+      return pg.ok ? pg.value : undefined;
+    };
+
+    const findRowByExactCode = async (codeVal: string): Promise<Record<string, unknown> | undefined> => {
+      if (admin) {
+        const res = await admin
+          .from("captenly_profiles")
+          .select(selectCols)
+          .eq("member_code", codeVal)
+          .limit(1);
+        if (!res.error && Array.isArray(res.data) && res.data[0]) {
+          return res.data[0] as Record<string, unknown>;
+        }
+      }
+      const pg = await withPgClient(async (client) => {
+        const { rows } = await client.query(
+          `select ${selectCols} from public.captenly_profiles where upper(member_code) = upper($1) limit 1`,
+          [codeVal]
+        );
+        return (rows[0] as Record<string, unknown>) || undefined;
+      });
+      return pg.ok ? pg.value : undefined;
+    };
+
+    if (caller.isAdmin) {
+      if (effectiveLookupEmail) {
+        existingRow = await findRowByExactEmail(effectiveLookupEmail);
       }
       if (!existingRow && lookupMemberCode) {
-        const lookupByCode = await admin
-          .from("captenly_profiles")
-          .select(selectCols)
-          .eq("member_code", lookupMemberCode)
-          .limit(1);
-        if (!lookupByCode.error && Array.isArray(lookupByCode.data) && lookupByCode.data[0]) {
-          existingRow = lookupByCode.data[0] as Record<string, unknown>;
-        }
+        existingRow = await findRowByExactCode(lookupMemberCode);
       }
       if (!existingRow && callerCode && callerCode !== lookupMemberCode) {
-        const lookupByCallerCode = await admin
-          .from("captenly_profiles")
-          .select(selectCols)
-          .eq("member_code", callerCode)
-          .limit(1);
-        if (!lookupByCallerCode.error && Array.isArray(lookupByCallerCode.data) && lookupByCallerCode.data[0]) {
-          existingRow = lookupByCallerCode.data[0] as Record<string, unknown>;
+        existingRow = await findRowByExactCode(callerCode);
+      }
+    } else if (callerCode) {
+      existingRow = await findRowByExactCode(callerCode);
+    } else if (callerEmail) {
+      existingRow = await findRowByExactEmail(callerEmail);
+    }
+
+    if (existingRow && !caller.isAdmin) {
+      const rowCode = String(existingRow.member_code || "").trim().toUpperCase();
+      const rowEmail = String(existingRow.email || "").trim().toLowerCase();
+      if (callerCode && rowCode !== callerCode) {
+        return NextResponse.json(
+          { persisted: false, error: "forbidden", messageAr: "لا تملك صلاحية تعديل هذا الحساب." },
+          { status: 403 }
+        );
+      }
+      if (!callerCode && callerEmail && rowEmail !== callerEmail) {
+        return NextResponse.json(
+          { persisted: false, error: "forbidden", messageAr: "لا تملك صلاحية تعديل هذا الحساب." },
+          { status: 403 }
+        );
+      }
+    }
+
+    if (!caller.isAdmin && bodyEmail) {
+      const existingRowEmail =
+        typeof existingRow?.email === "string" && existingRow.email.trim()
+          ? existingRow.email.trim().toLowerCase()
+          : null;
+      if (bodyEmail !== existingRowEmail) {
+        const emailOwner = await findRowByExactEmail(bodyEmail);
+        if (emailOwner) {
+          const ownerCode = String(emailOwner.member_code || "").trim().toUpperCase();
+          const currentTargetCode = String(existingRow?.member_code || callerCode || "").trim().toUpperCase();
+          if (!currentTargetCode || ownerCode !== currentTargetCode) {
+            return NextResponse.json(
+              {
+                persisted: false,
+                error: "email_in_use",
+                messageAr: "هذا البريد الإلكتروني مرتبط بحساب آخر بالفعل.",
+              },
+              { status: 409 }
+            );
+          }
         }
       }
     }
 
+    let resolvedNewMemberCode = "";
     if (!existingRow) {
-      const pgExisting = await withPgClient(async (client) => {
-        if (effectiveLookupEmail) {
-          const { rows } = await client.query(
-            `select ${selectCols} from public.captenly_profiles where lower(email) = lower($1) limit 1`,
-            [effectiveLookupEmail]
-          );
-          if (rows[0]) return rows[0] as Record<string, unknown>;
+      if (callerCode) {
+        resolvedNewMemberCode = callerCode;
+      } else {
+        const candidateCode =
+          lookupMemberCode && !lookupMemberCode.startsWith("FAC-")
+            ? lookupMemberCode
+            : generateServerMemberCode();
+        const codeOwner = await findRowByExactCode(candidateCode);
+        if (codeOwner) {
+          let fresh = generateServerMemberCode();
+          for (let i = 0; i < 5; i += 1) {
+            const clash = await findRowByExactCode(fresh);
+            if (!clash) break;
+            fresh = generateServerMemberCode();
+          }
+          resolvedNewMemberCode = fresh;
+        } else {
+          resolvedNewMemberCode = candidateCode;
         }
-        const codeCandidates = [lookupMemberCode, callerCode].filter(Boolean);
-        for (const cand of codeCandidates) {
-          const { rows } = await client.query(
-            `select ${selectCols} from public.captenly_profiles where upper(member_code) = upper($1) limit 1`,
-            [cand]
-          );
-          if (rows[0]) return rows[0] as Record<string, unknown>;
-        }
-        return undefined;
-      });
-      if (pgExisting.ok && pgExisting.value) existingRow = pgExisting.value;
+      }
     }
 
     // Preserve existing member_code so returning users never receive a new code
     const effectiveMemberCode =
       typeof existingRow?.member_code === "string" && existingRow.member_code.trim()
         ? existingRow.member_code.trim().toUpperCase()
-        : lookupMemberCode || callerCode || `CAP-M-${Math.floor(1000 + Math.random() * 8999)}`;
+        : resolvedNewMemberCode || generateServerMemberCode();
 
     const existingEmail =
       typeof existingRow?.email === "string" && existingRow.email.trim()
         ? existingRow.email.trim().toLowerCase()
         : null;
-    const effectiveEmail = bodyEmail || existingEmail || effectiveLookupEmail || null;
+    const effectiveEmail = caller.isAdmin
+      ? bodyEmail || existingEmail || effectiveLookupEmail || null
+      : callerEmail || existingEmail || bodyEmail || null;
 
     const existingSocial =
       existingRow?.social_links && typeof existingRow.social_links === "object"
@@ -505,25 +635,23 @@ export async function POST(request: Request) {
           error = retry.error;
         }
       } else {
-        const onConflict = effectiveEmail ? "email" : "member_code";
-        const upsRes = await admin.from("captenly_profiles").upsert(extendedRecord, { onConflict });
-        error = upsRes.error;
+        const insRes = await admin.from("captenly_profiles").insert(extendedRecord);
+        error = insRes.error;
 
         if (error && (error.code === "42703" || error.code === "PGRST204")) {
-          const retry = await admin.from("captenly_profiles").upsert(baseRecord, { onConflict });
+          const retry = await admin.from("captenly_profiles").insert(baseRecord);
           error = retry.error;
         }
 
-        // Cross-column unique collision fallback (e.g. email matched/changed on existing member_code)
         if (error?.code === "23505") {
-          const fallbackUpdate: Record<string, unknown> = { ...extendedRecord };
-          delete fallbackUpdate.member_code;
-          delete fallbackUpdate.email;
-          const retryByCode = await admin
-            .from("captenly_profiles")
-            .update(fallbackUpdate)
-            .eq("member_code", effectiveMemberCode);
-          error = retryByCode.error;
+          return NextResponse.json(
+            {
+              persisted: false,
+              error: "identity_conflict",
+              messageAr: "تعذر حفظ الحساب بسبب تعارض في البريد الإلكتروني أو كود العضوية.",
+            },
+            { status: 409 }
+          );
         }
       }
 
@@ -542,17 +670,18 @@ export async function POST(request: Request) {
             linkedCoachId: effectiveLinkedCoachId,
           }).catch(() => {});
         }
-        return attachMemberSessionCookie(
-          NextResponse.json({
-            persisted: true,
-            memberCode: effectiveMemberCode,
-            role: sessionCookieInput.role,
-            avatarUrl: typeof baseRecord.avatar_url === "string" ? baseRecord.avatar_url : undefined,
-            linkedCoachId: effectiveLinkedCoachId,
-            linkedFacilityId: effectiveLinkedFacilityId,
-          }),
-          sessionCookieInput
-        );
+        const responsePayload = {
+          persisted: true,
+          memberCode: effectiveMemberCode,
+          role: sessionCookieInput.role,
+          avatarUrl: typeof baseRecord.avatar_url === "string" ? baseRecord.avatar_url : undefined,
+          linkedCoachId: effectiveLinkedCoachId,
+          linkedFacilityId: effectiveLinkedFacilityId,
+        };
+        const res = NextResponse.json(responsePayload);
+        return caller.isAdmin && callerCode && callerCode !== effectiveMemberCode
+          ? res
+          : attachMemberSessionCookie(res, sessionCookieInput);
       }
       lastAdminError = error.message || error.code || "supabase_error";
     }
@@ -602,21 +731,7 @@ export async function POST(request: Request) {
         await client.query(
           `insert into public.captenly_profiles
             (member_code, email, full_name_ar, role, phone, city, governorate, avatar_url, auth_provider, has_parent_supervision, needs_onboarding, bio_ar, social_links, updated_at)
-           values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, now())
-           on conflict (email) do update set
-            member_code = coalesce(nullif(public.captenly_profiles.member_code, ''), excluded.member_code),
-            full_name_ar = excluded.full_name_ar,
-            role = excluded.role,
-            phone = coalesce(excluded.phone, public.captenly_profiles.phone),
-            city = coalesce(excluded.city, public.captenly_profiles.city),
-            governorate = coalesce(excluded.governorate, public.captenly_profiles.governorate),
-            avatar_url = coalesce(excluded.avatar_url, public.captenly_profiles.avatar_url),
-            auth_provider = excluded.auth_provider,
-            has_parent_supervision = excluded.has_parent_supervision,
-            needs_onboarding = excluded.needs_onboarding,
-            bio_ar = coalesce(excluded.bio_ar, public.captenly_profiles.bio_ar),
-            social_links = excluded.social_links,
-            updated_at = now()`,
+           values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, now())`,
           [
             effectiveMemberCode,
             effectiveEmail,
@@ -637,20 +752,7 @@ export async function POST(request: Request) {
         await client.query(
           `insert into public.captenly_profiles
             (member_code, email, full_name_ar, role, phone, city, governorate, avatar_url, auth_provider, has_parent_supervision, needs_onboarding, bio_ar, social_links, updated_at)
-           values ($1, null, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, now())
-           on conflict (member_code) do update set
-            full_name_ar = excluded.full_name_ar,
-            role = excluded.role,
-            phone = coalesce(excluded.phone, public.captenly_profiles.phone),
-            city = coalesce(excluded.city, public.captenly_profiles.city),
-            governorate = coalesce(excluded.governorate, public.captenly_profiles.governorate),
-            avatar_url = coalesce(excluded.avatar_url, public.captenly_profiles.avatar_url),
-            auth_provider = excluded.auth_provider,
-            has_parent_supervision = excluded.has_parent_supervision,
-            needs_onboarding = excluded.needs_onboarding,
-            bio_ar = coalesce(excluded.bio_ar, public.captenly_profiles.bio_ar),
-            social_links = excluded.social_links,
-            updated_at = now()`,
+           values ($1, null, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, now())`,
           [
             effectiveMemberCode,
             fullNameAr,
@@ -685,17 +787,17 @@ export async function POST(request: Request) {
           linkedCoachId: effectiveLinkedCoachId,
         }).catch(() => {});
       }
-      return attachMemberSessionCookie(
-        NextResponse.json({
-          persisted: true,
-          memberCode: effectiveMemberCode,
-          role: sessionCookieInput.role,
-          avatarUrl: typeof baseRecord.avatar_url === "string" ? baseRecord.avatar_url : undefined,
-          linkedCoachId: effectiveLinkedCoachId,
-          linkedFacilityId: effectiveLinkedFacilityId,
-        }),
-        sessionCookieInput
-      );
+      const pgResponse = NextResponse.json({
+        persisted: true,
+        memberCode: effectiveMemberCode,
+        role: sessionCookieInput.role,
+        avatarUrl: typeof baseRecord.avatar_url === "string" ? baseRecord.avatar_url : undefined,
+        linkedCoachId: effectiveLinkedCoachId,
+        linkedFacilityId: effectiveLinkedFacilityId,
+      });
+      return caller.isAdmin && callerCode && callerCode !== effectiveMemberCode
+        ? pgResponse
+        : attachMemberSessionCookie(pgResponse, sessionCookieInput);
     }
 
     const isUnconfigured = !admin && pgRes.errorCode === "db_not_configured";

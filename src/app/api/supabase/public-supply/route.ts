@@ -9,6 +9,7 @@ import {
   type ServerCallerContext,
 } from "@/lib/memberSession";
 import { findExistingCoachById } from "@/lib/server/coachDb";
+import { getDeterministicCoachId } from "@/lib/coachProvisioning";
 import { cleanPublicAddressAr } from "@/lib/maps";
 import { findProhibitedMedicalKeyword } from "@/lib/medicalCompliance";
 import type { Coach, Facility } from "@/types/captenly";
@@ -484,41 +485,61 @@ async function authorizePublicSupplyPost(params: {
   }
 
   if (coach?.id) {
-    if (caller.linkedCoachId && caller.linkedCoachId === coach.id) {
-      return { allowed: true };
-    }
-    if (
-      caller.role === "coach" &&
-      caller.memberCode &&
-      coach.SingleCoachId?.toUpperCase() === caller.memberCode.toUpperCase()
-    ) {
-      return { allowed: true };
-    }
-    // Check existing coach row only when linked via DB SingleCoachId matching verified caller memberCode
     let existingPayload: Partial<Coach> | null = null;
+    let dbChecked = false;
     if (admin) {
-      const { data } = await admin.from("captenly_coaches").select("payload").eq("id", coach.id).limit(1);
-      if (Array.isArray(data) && data[0]) {
-        existingPayload = (data[0] as { payload?: Partial<Coach> }).payload || null;
+      try {
+        const { data, error } = await admin
+          .from("captenly_coaches")
+          .select("payload")
+          .eq("id", coach.id)
+          .limit(1);
+        if (!error) {
+          dbChecked = true;
+          if (Array.isArray(data) && data[0]) {
+            existingPayload = (data[0] as { payload?: Partial<Coach> }).payload || null;
+          }
+        }
+      } catch {
+        // fall through
       }
     }
-    if (!existingPayload) {
+    if (!dbChecked) {
       const pg = await withPgClient(async (client) => {
         const { rows } = await client.query(`select payload from public.captenly_coaches where id = $1 limit 1`, [
           coach.id,
         ]);
         return (rows[0] as { payload?: Partial<Coach> } | undefined)?.payload || null;
       });
-      if (pg.ok) existingPayload = pg.value;
+      if (pg.ok) {
+        dbChecked = true;
+        existingPayload = pg.value;
+      }
     }
-    if (
-      existingPayload?.SingleCoachId &&
-      caller.memberCode &&
-      existingPayload.SingleCoachId.toUpperCase() === caller.memberCode.toUpperCase()
-    ) {
-      return { allowed: true };
+    if (!dbChecked) {
+      return { allowed: false };
     }
-    return { allowed: false };
+
+    const callerCodeUpper = caller.memberCode?.trim().toUpperCase();
+    if (existingPayload) {
+      const storedOwnerCode = existingPayload.SingleCoachId?.trim().toUpperCase();
+      if (storedOwnerCode) {
+        if (callerCodeUpper && storedOwnerCode === callerCodeUpper) {
+          return { allowed: true };
+        }
+        return { allowed: false };
+      }
+      if (caller.linkedCoachId && caller.linkedCoachId === coach.id) {
+        return { allowed: true };
+      }
+      return { allowed: false };
+    }
+
+    if (caller.role !== "coach" || !callerCodeUpper) {
+      return { allowed: false };
+    }
+    const expectedCoachId = caller.linkedCoachId || getDeterministicCoachId(callerCodeUpper);
+    return { allowed: coach.id === expectedCoachId };
   }
 
   if (deleteArticleId) {
@@ -835,9 +856,15 @@ export async function POST(request: Request) {
       let safeCoach: Coach = coach;
       const existingCoach = await findExistingCoachById(coach.id);
       if (!caller.isAdmin) {
+        const callerCodeUpper = caller.memberCode?.trim().toUpperCase();
+        const canonicalId = existingCoach
+          ? coach.id
+          : caller.linkedCoachId || (callerCodeUpper ? getDeterministicCoachId(callerCodeUpper) : coach.id);
         safeCoach = {
           ...coach,
-          slug: existingCoach?.slug || coach.slug || coach.id,
+          id: canonicalId,
+          SingleCoachId: existingCoach?.SingleCoachId || callerCodeUpper || "",
+          slug: existingCoach?.slug || coach.slug || canonicalId,
           isVerifiedCoach: Boolean(existingCoach?.isVerifiedCoach),
           badges: existingCoach?.badges || [],
           rating: existingCoach ? existingCoach.rating : 0,

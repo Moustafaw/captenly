@@ -26,21 +26,15 @@ import {
   upsertLedgerInOfflineShiftSnapshot,
 } from "@/lib/offlineShiftDb";
 import { syncToSupabase, type SyncResult } from "./storageHelpers";
+import { generateLedgerId, generateSecurePin4, generateSubscriptionCode } from "@/lib/ledgerId";
 import type { CaptenlyContextType } from "./types";
 import { createPoolDeskRenewalsAndReceipts } from "./usePoolDeskRenewalsAndReceipts";
-
-function generateSubscriptionCode(): string {
-  const rand4 = Math.floor(1000 + Math.random() * 8999);
-  const letter = String.fromCharCode(65 + Math.floor(Math.random() * 26));
-  const digit = Math.floor(1 + Math.random() * 9);
-  return `SUB-${rand4}-${letter}${digit}`;
-}
 
 function createClientEventId(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
   }
-  return `evt-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  return `evt-${generateLedgerId()}`;
 }
 
 function mergeServerLedgerPreservingPin(
@@ -154,7 +148,7 @@ export function createPoolDeskCheckinActions(input: PoolDeskCheckinsInput) {
       `مشترك (${normalizedCode})`;
 
     const subscriptionCode = generateSubscriptionCode();
-    const pinCode = String(Math.floor(1000 + Math.random() * 8999));
+    const pinCode = generateSecurePin4();
     const trackType = payload.trackType || "school";
     const trackLabels: Record<NonNullable<typeof payload.trackType>, string> = {
       school: "مدارس السباحة",
@@ -166,7 +160,7 @@ export function createPoolDeskCheckinActions(input: PoolDeskCheckinsInput) {
     const trackLabelAr = payload.trackLabelAr || trackLabels[trackType];
 
     const newLedger: SessionLedger = {
-      id: `ledger-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      id: generateLedgerId(),
       ledgerCode: subscriptionCode,
       subscriptionCode,
       memberCode: normalizedCode,

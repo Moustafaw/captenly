@@ -8,10 +8,6 @@ import { attachMemberSessionCookie, clearMemberSessionCookie, getServerCaller } 
 import { getDeterministicCoachId } from "@/lib/coachProvisioning";
 import { deleteCoachByMemberOrIdInDb, ensureSelfRegisteredCoachInDb } from "@/lib/server/coachDb";
 import { enforceRateLimit, getClientIp, rateLimitExceededResponse } from "@/lib/server/rateLimit";
-import {
-  OWNER_EMAIL,
-  purgeNonOwnerAccountsInDb,
-} from "@/lib/server/accountPurge";
 
 export const runtime = "nodejs";
 
@@ -66,6 +62,14 @@ function hashOtp(otp: string, targetKey: string): string | null {
   const secret = getOtpHmacSecret();
   if (!secret) return null;
   return crypto.createHmac("sha256", secret).update(`${targetKey}:${otp}`).digest("hex");
+}
+
+function constantTimeStrEquals(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  const bufA = Buffer.from(a, "utf8");
+  const bufB = Buffer.from(b, "utf8");
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
 }
 
 function stripInternalSocialKeys(raw?: Record<string, unknown> | null): UserSocialLinks {
@@ -308,25 +312,14 @@ export async function POST(request: Request) {
     }
 
     if (action === "purge_non_owner_accounts") {
-      const caller = await getServerCaller();
-      const purgeEnabled =
-        process.env.CAPTENLY_ENABLE_OWNER_PURGE === "true" && OWNER_EMAIL.includes("@");
-      const isAuthorizedOwner =
-        purgeEnabled &&
-        (caller.isAdmin ||
-          (caller.authenticated && caller.email?.toLowerCase() === OWNER_EMAIL));
-      if (!isAuthorizedOwner) {
-        return NextResponse.json(
-          { ok: false, error: "forbidden", messageAr: "تصفية الحسابات غير مفعلة أو غير مصرح بها." },
-          { status: 403 }
-        );
-      }
-      const res = await purgeNonOwnerAccountsInDb({ forceAll: true });
-      return NextResponse.json({
-        ok: res.ok,
-        keptEmail: OWNER_EMAIL,
-        purgedProfiles: res.purgedProfiles,
-      });
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "endpoint_removed",
+          messageAr: "تمت إزالة نقطة تصفية الحسابات من تطبيق الإنتاج لأسباب أمنية.",
+        },
+        { status: 403 }
+      );
     }
 
     if (action === "register") {
@@ -796,27 +789,35 @@ export async function POST(request: Request) {
         );
       }
 
+      if (body.confirmDelete !== true) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: "confirmation_required",
+            messageAr: "يرجى تأكيد رغبتك في حذف الحساب نهائياً.",
+          },
+          { status: 400 }
+        );
+      }
+
       const reqCode = typeof body.memberCode === "string" ? body.memberCode.trim().toUpperCase() : "";
       const reqEmail = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-      const reqAthleteId = typeof body.athleteId === "string" ? body.athleteId.trim() : "";
+      const callerCode = typeof caller.memberCode === "string" ? caller.memberCode.trim().toUpperCase() : "";
+      const callerEmail = typeof caller.email === "string" ? caller.email.trim().toLowerCase() : "";
 
       if (!caller.isAdmin) {
-        if (reqCode && caller.memberCode && reqCode !== caller.memberCode.toUpperCase()) {
+        if (reqCode && (!callerCode || reqCode !== callerCode)) {
           return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
         }
-        if (reqEmail && caller.email && reqEmail !== caller.email.toLowerCase()) {
+        if (reqEmail && (!callerEmail || reqEmail !== callerEmail)) {
           return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
         }
       }
 
-      const targetCode = caller.isAdmin
-        ? reqCode || caller.memberCode || ""
-        : caller.memberCode || reqCode || "";
-      const targetEmail = caller.isAdmin
-        ? reqEmail || caller.email || ""
-        : caller.email || reqEmail || "";
+      const targetCode = caller.isAdmin ? reqCode || callerCode : callerCode;
+      const targetEmail = caller.isAdmin ? reqEmail || callerEmail : callerEmail;
 
-      const lookupQuery = targetEmail || targetCode;
+      const lookupQuery = targetCode || targetEmail;
       if (!lookupQuery) {
         return NextResponse.json(
           { ok: false, error: "missing_identity", messageAr: "تعذر تحديد هوية الحساب للحذف." },
@@ -825,6 +826,28 @@ export async function POST(request: Request) {
       }
 
       const found = await findProfileByQuery(lookupQuery);
+      if (!found.dbAvailable) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: "db_unavailable",
+            messageAr: "تعذر التحقق من الحساب في قاعدة البيانات حالياً. يرجى المحاولة لاحقاً.",
+          },
+          { status: 503 }
+        );
+      }
+
+      if (found.row && !caller.isAdmin) {
+        const rowCode = String(found.row.member_code || "").trim().toUpperCase();
+        const rowEmail = String(found.row.email || "").trim().toLowerCase();
+        if (targetCode && rowCode !== targetCode) {
+          return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
+        }
+        if (!targetCode && targetEmail && rowEmail !== targetEmail) {
+          return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
+        }
+      }
+
       const effectiveCode = (
         (found.row?.member_code ? String(found.row.member_code) : targetCode) || ""
       )
@@ -837,8 +860,66 @@ export async function POST(request: Request) {
         .toLowerCase();
       const profileId = found.row?.id ? String(found.row.id) : "";
 
+      if (!caller.isAdmin) {
+        const password = typeof body.password === "string" ? body.password : "";
+        const otpCode = typeof body.otpCode === "string" ? body.otpCode.trim() : "";
+
+        const storedPasswordHash =
+          typeof found.row?.password_hash === "string" ? found.row.password_hash : "";
+        const hasValidPassword = Boolean(
+          storedPasswordHash && password && verifyPassword(password, storedPasswordHash)
+        );
+
+        const storedOtpHash =
+          typeof found.row?.otp_code_hash === "string" ? found.row.otp_code_hash : "";
+        const otpExpiresAtMs = found.row?.otp_expires_at
+          ? new Date(String(found.row.otp_expires_at)).getTime()
+          : 0;
+        const expectedOtpHash =
+          effectiveCode && otpCode.length >= 6 ? hashOtp(otpCode, effectiveCode) : null;
+        const hasValidOtp = Boolean(
+          storedOtpHash &&
+            expectedOtpHash &&
+            otpExpiresAtMs >= Date.now() &&
+            constantTimeStrEquals(storedOtpHash, expectedOtpHash)
+        );
+
+        let hasValidOAuth = false;
+        const matchEmail = effectiveEmail || targetEmail;
+        if (matchEmail) {
+          try {
+            const authInstance = getAuthInstance();
+            const oauthSession = authInstance ? await authInstance.auth() : null;
+            const sessionEmail =
+              typeof oauthSession?.user?.email === "string"
+                ? oauthSession.user.email.trim().toLowerCase()
+                : "";
+            hasValidOAuth = Boolean(sessionEmail && sessionEmail === matchEmail);
+          } catch {
+            hasValidOAuth = false;
+          }
+        }
+
+        const isGoogleProfile = found.row?.auth_provider === "google";
+        const reauthenticated = storedPasswordHash
+          ? hasValidPassword || hasValidOtp || (isGoogleProfile && hasValidOAuth)
+          : hasValidOAuth || hasValidOtp;
+
+        if (!reauthenticated) {
+          return NextResponse.json(
+            {
+              ok: false,
+              error: "reauth_required",
+              messageAr:
+                "يرجى إدخال كلمة المرور الحالية أو رمز التحقق أو إعادة تسجيل الدخول عبر Google لتأكيد حذف الحساب.",
+            },
+            { status: 401 }
+          );
+        }
+      }
+
       const athleteIdSet = new Set<string>(
-        [profileId, reqAthleteId].filter((id) => Boolean(id && id !== "persona-guest"))
+        [profileId].filter((id) => Boolean(id && id !== "persona-guest"))
       );
 
       const admin = getSupabaseAdminClient();

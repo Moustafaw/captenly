@@ -105,13 +105,6 @@ mockModule("@/lib/server/coachDb", {
   },
 });
 
-mockModule("@/lib/server/accountPurge", {
-  exports: {
-    OWNER_EMAIL: "",
-    purgeNonOwnerAccountsInDb: async () => ({ ok: false, purgedProfiles: 0 }),
-  },
-});
-
 mockModule("@/lib/server/rateLimit", {
   exports: {
     enforceRateLimit: async () => ({

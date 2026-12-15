@@ -31,15 +31,35 @@ export default function SettingsHubPage() {
   } = useCaptenly();
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [confirmDeleteChecked, setConfirmDeleteChecked] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [showDeletePasswordFallback, setShowDeletePasswordFallback] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deletingAccount, setDeletingAccount] = useState(false);
+
+  const needsPasswordInput = currentPersona.authProvider !== "google" || showDeletePasswordFallback;
 
   const handleConfirmDelete = async () => {
     if (!confirmDeleteChecked) return;
+    if (needsPasswordInput && !deletePassword.trim()) {
+      setDeleteError("يرجى إدخال كلمة المرور الحالية لتأكيد حذف الحساب.");
+      return;
+    }
     setDeletingAccount(true);
+    setDeleteError(null);
     try {
-      const res = await deleteCurrentAccount();
+      const res = await deleteCurrentAccount({
+        confirmDelete: true,
+        ...(deletePassword ? { password: deletePassword } : {}),
+      });
       if (res.ok) {
         router.push("/");
+      } else {
+        if (res.error === "reauth_required") {
+          setShowDeletePasswordFallback(true);
+        }
+        setDeleteError(
+          res.messageAr || "حدث خطأ أثناء حذف الحساب من الخادم. يرجى المحاولة مرة أخرى."
+        );
       }
     } finally {
       setDeletingAccount(false);
@@ -434,6 +454,9 @@ export default function SettingsHubPage() {
                   type="button"
                   onClick={() => {
                     setConfirmDeleteChecked(false);
+                    setDeletePassword("");
+                    setDeleteError(null);
+                    setShowDeletePasswordFallback(false);
                     setConfirmDeleteOpen(true);
                   }}
                   className="px-4 py-2 rounded-full bg-status-danger text-on-primary text-xs font-bold hover:opacity-90 cursor-pointer"
@@ -449,6 +472,25 @@ export default function SettingsHubPage() {
               <p className="text-xs font-bold text-on-error-container">
                 سيتم حذف حسابك وكل عملياتك وسجلاتك المحفوظة نهائياً ولا يمكن استرجاعها.
               </p>
+              {needsPasswordInput && (
+                <div className="space-y-1">
+                  <label
+                    htmlFor="settings-delete-password"
+                    className="block text-micro-caption font-bold text-on-error-container"
+                  >
+                    كلمة المرور الحالية (مطلوبة لتأكيد الحذف)
+                  </label>
+                  <input
+                    id="settings-delete-password"
+                    type="password"
+                    autoComplete="current-password"
+                    value={deletePassword}
+                    onChange={(e) => setDeletePassword(e.target.value)}
+                    placeholder="أدخل كلمة المرور الحالية"
+                    className="w-full max-w-sm px-3 py-2 rounded-xl border border-outline-variant bg-surface-card text-xs text-on-surface"
+                  />
+                </div>
+              )}
               <label className="inline-flex items-start gap-2 text-xs font-bold text-on-error-container cursor-pointer">
                 <input
                   type="checkbox"
@@ -458,6 +500,9 @@ export default function SettingsHubPage() {
                 />
                 <span>أفهم وأؤكد رغبتي في حذف الحساب وجميع السجلات نهائياً</span>
               </label>
+              {deleteError && (
+                <p className="text-xs font-bold text-status-danger">{deleteError}</p>
+              )}
               <div className="flex flex-wrap gap-2 shrink-0">
                 <button
                   type="button"
@@ -475,6 +520,9 @@ export default function SettingsHubPage() {
                   onClick={() => {
                     setConfirmDeleteOpen(false);
                     setConfirmDeleteChecked(false);
+                    setDeletePassword("");
+                    setDeleteError(null);
+                    setShowDeletePasswordFallback(false);
                   }}
                   className="px-4 py-2 rounded-full bg-surface-card text-on-surface border border-outline-variant text-xs font-bold cursor-pointer"
                 >

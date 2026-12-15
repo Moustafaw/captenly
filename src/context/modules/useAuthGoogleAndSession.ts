@@ -456,7 +456,7 @@ export function createAuthSessionActions({
     resetMemberActivityState(true);
   };
 
-  const deleteCurrentAccount: CaptenlyContextType["deleteCurrentAccount"] = async () => {
+  const deleteCurrentAccount: CaptenlyContextType["deleteCurrentAccount"] = async (options) => {
     const d = depsRef.current;
     const targetPersona = currentPersona;
     const targetCode = (targetPersona.memberCode || "").trim().toUpperCase();
@@ -464,27 +464,47 @@ export function createAuthSessionActions({
     const targetId = targetPersona.id;
     const childIds = new Set(d.minorAthletes.map((m) => m.id));
 
-    let serverOk = true;
     if (typeof window !== "undefined") {
-      try {
-        window.sessionStorage.removeItem("captenly_pending_onboarding_email");
-      } catch {
-        // ignore storage errors
-      }
       try {
         const res = await fetch("/api/auth/member-auth", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             action: "delete_account",
-            memberCode: targetCode || undefined,
-            email: targetEmail || undefined,
-            athleteId: targetId,
+            confirmDelete: options?.confirmDelete ?? true,
+            ...(options?.password ? { password: options.password } : {}),
+            ...(options?.otpCode ? { otpCode: options.otpCode } : {}),
           }),
         });
-        if (!res.ok && res.status !== 401 && res.status !== 503) serverOk = false;
+        const data = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          error?: string;
+          messageAr?: string;
+        } | null;
+        if (!res.ok) {
+          if (res.status === 401 && data?.error === "unauthorized") {
+            // Unauthenticated local-only session: allow clearing local guest state
+          } else {
+            return {
+              ok: false,
+              error: data?.error || `http_${res.status}`,
+              messageAr:
+                data?.messageAr ||
+                "تعذر التحقق من هويتك لحذف الحساب. يرجى إدخال كلمة المرور أو إعادة تسجيل الدخول.",
+            };
+          }
+        }
+        try {
+          window.sessionStorage.removeItem("captenly_pending_onboarding_email");
+        } catch {
+          // ignore storage errors
+        }
       } catch {
-        // Proceed with local cleanup
+        return {
+          ok: false,
+          error: "network_error",
+          messageAr: "تعذر الاتصال بالخادم لتنفيذ حذف الحساب. يرجى التحقق من الإنترنت.",
+        };
       }
       await nextAuthSignOut({ redirect: false }).catch(() => {});
     }
@@ -528,7 +548,7 @@ export function createAuthSessionActions({
     d.setRoleClaims([]);
     resetMemberActivityState(true);
     setAccountSnapshots((prev) => prev);
-    return { ok: serverOk };
+    return { ok: true };
   };
 
   const switchPersona = (personaId: string) => {

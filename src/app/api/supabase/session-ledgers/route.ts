@@ -1422,58 +1422,12 @@ export async function POST(request: Request) {
       );
     }
 
-    const accessRole = await getCallerFacilityAccessRole(ledger.facilityId, caller);
-    const isProviderFacilityWriter =
-      accessRole === "admin" ||
-      accessRole === "owner" ||
-      accessRole === "general_staff" ||
-      accessRole === "subscriptions_manager";
-    // Security remediation (F-007): 3-hour duplicate override is restricted exclusively
-    // to platform admins, facility owners/managers, and subscription administrators.
-    const canOverrideDuplicate3h =
-      caller.isAdmin ||
-      accessRole === "admin" ||
-      accessRole === "owner" ||
-      accessRole === "subscriptions_manager";
-    const isAccountsOnly = accessRole === "accounts_manager";
-    const callerCoachId =
-      caller.linkedCoachId ||
-      (caller.role === "coach" && caller.memberCode ? getDeterministicCoachId(caller.memberCode) : undefined);
-    const isCoachOwner = Boolean(callerCoachId && callerCoachId === ledger.coachId);
-    const delegatedAccess =
-      !caller.isAdmin && !isProviderFacilityWriter && ledger.facilityId
-        ? await checkCoachDelegatedQrAccess({
-            facilityId: ledger.facilityId,
-            coachId: callerCoachId,
-            memberCode: caller.memberCode,
-            ledgerLinkedEntityId: ledger.linkedEntityId,
-          })
-        : { governed: false, canScan: true };
-    const isDelegatedGroupScanner = Boolean(
-      delegatedAccess.governed &&
-        delegatedAccess.canScan &&
-        ledger.linkedEntityId &&
-        delegatedAccess.matchedLink?.id === ledger.linkedEntityId
-    );
-    const isSwimmerOwner = Boolean(
-      caller.memberCode &&
-        ledger.memberCode &&
-        caller.memberCode.trim().toUpperCase() === ledger.memberCode.trim().toUpperCase()
-    );
-
-    if (
-      !caller.isAdmin &&
-      !isProviderFacilityWriter &&
-      !isAccountsOnly &&
-      !isCoachOwner &&
-      !isDelegatedGroupScanner &&
-      !isSwimmerOwner
-    ) {
-      return NextResponse.json({ ok: false, persisted: false, error: "forbidden" }, { status: 403 });
-    }
-
     let existingPin: string | undefined;
     let existingFacilityId: string | undefined;
+    let existingCoachId: string | undefined;
+    let existingMemberCode: string | undefined;
+    let existingAthleteId: string | undefined;
+    let existingTotalSessions: number | undefined;
     let existingCompletedSessions = 0;
     let existingPayload: Partial<SessionLedger> | undefined;
 
@@ -1493,6 +1447,18 @@ export async function POST(request: Request) {
       if (typeof existingRow.facility_id === "string") {
         existingFacilityId = existingRow.facility_id;
       }
+      if (typeof existingRow.coach_id === "string") {
+        existingCoachId = existingRow.coach_id;
+      }
+      if (typeof existingRow.member_code === "string") {
+        existingMemberCode = existingRow.member_code;
+      }
+      if (typeof existingRow.athlete_id === "string") {
+        existingAthleteId = existingRow.athlete_id;
+      }
+      if (typeof existingRow.total_sessions === "number") {
+        existingTotalSessions = existingRow.total_sessions;
+      }
       if (existingRow.payload && typeof existingRow.payload === "object") {
         existingPayload = existingRow.payload as Partial<SessionLedger>;
       }
@@ -1501,13 +1467,97 @@ export async function POST(request: Request) {
       );
     }
 
-    // Security remediation (F-007): prevent swapping facilityId on an existing ledger to bypass ACLs.
     const storedFacilityId = existingFacilityId || existingPayload?.facilityId;
-    if (!caller.isAdmin && storedFacilityId && storedFacilityId !== ledger.facilityId) {
-      return NextResponse.json(
-        { ok: false, persisted: false, error: "forbidden_facility_change" },
-        { status: 403 }
-      );
+    const storedCoachId = existingCoachId || existingPayload?.coachId;
+    const storedMemberCode = existingMemberCode || existingPayload?.memberCode;
+    const storedAthleteId = existingAthleteId || existingPayload?.athleteId;
+    const storedLinkedEntityId = existingPayload?.linkedEntityId;
+
+    const authFacilityId = existingLookup.row ? (storedFacilityId || "") : ledger.facilityId;
+    const authCoachId = existingLookup.row ? (storedCoachId || "") : ledger.coachId;
+    const authMemberCode = existingLookup.row ? storedMemberCode : ledger.memberCode;
+    const authLinkedEntityId = existingLookup.row ? storedLinkedEntityId : ledger.linkedEntityId;
+
+    const accessRole = await getCallerFacilityAccessRole(authFacilityId, caller);
+    const isProviderFacilityWriter =
+      accessRole === "admin" ||
+      accessRole === "owner" ||
+      accessRole === "general_staff" ||
+      accessRole === "subscriptions_manager";
+    // Security remediation (F-007): 3-hour duplicate override is restricted exclusively
+    // to platform admins, facility owners/managers, and subscription administrators.
+    const canOverrideDuplicate3h =
+      caller.isAdmin ||
+      accessRole === "admin" ||
+      accessRole === "owner" ||
+      accessRole === "subscriptions_manager";
+    const isAccountsOnly = accessRole === "accounts_manager";
+    const callerCoachId =
+      caller.linkedCoachId ||
+      (caller.role === "coach" && caller.memberCode ? getDeterministicCoachId(caller.memberCode) : undefined);
+    const isCoachOwner = Boolean(callerCoachId && authCoachId && callerCoachId === authCoachId);
+    const delegatedAccess =
+      !caller.isAdmin && !isProviderFacilityWriter && authFacilityId
+        ? await checkCoachDelegatedQrAccess({
+            facilityId: authFacilityId,
+            coachId: callerCoachId,
+            memberCode: caller.memberCode,
+            ledgerLinkedEntityId: authLinkedEntityId,
+          })
+        : { governed: false, canScan: true };
+    const isDelegatedGroupScanner = Boolean(
+      delegatedAccess.governed &&
+        delegatedAccess.canScan &&
+        authLinkedEntityId &&
+        delegatedAccess.matchedLink?.id === authLinkedEntityId
+    );
+    const isSwimmerOwner = Boolean(
+      caller.memberCode &&
+        authMemberCode &&
+        caller.memberCode.trim().toUpperCase() === authMemberCode.trim().toUpperCase()
+    );
+
+    if (
+      !caller.isAdmin &&
+      !isProviderFacilityWriter &&
+      !isAccountsOnly &&
+      !isCoachOwner &&
+      !isDelegatedGroupScanner &&
+      !isSwimmerOwner
+    ) {
+      return NextResponse.json({ ok: false, persisted: false, error: "forbidden" }, { status: 403 });
+    }
+
+    // Security remediation (F-007 & C-4): prevent swapping facility/member/athlete/coach on an existing ledger.
+    if (existingLookup.row && !caller.isAdmin) {
+      if (storedFacilityId && ledger.facilityId !== storedFacilityId) {
+        return NextResponse.json(
+          { ok: false, persisted: false, error: "forbidden_facility_change" },
+          { status: 403 }
+        );
+      }
+      if (
+        storedMemberCode &&
+        ledger.memberCode &&
+        ledger.memberCode.trim().toUpperCase() !== storedMemberCode.trim().toUpperCase()
+      ) {
+        return NextResponse.json(
+          { ok: false, persisted: false, error: "forbidden_member_change" },
+          { status: 403 }
+        );
+      }
+      if (storedAthleteId && ledger.athleteId !== storedAthleteId) {
+        return NextResponse.json(
+          { ok: false, persisted: false, error: "forbidden_athlete_change" },
+          { status: 403 }
+        );
+      }
+      if (!isProviderFacilityWriter && storedCoachId && ledger.coachId !== storedCoachId) {
+        return NextResponse.json(
+          { ok: false, persisted: false, error: "forbidden_coach_change" },
+          { status: 403 }
+        );
+      }
     }
 
     // GAP-021 Idempotency check before duplicate/CAS guards
@@ -1697,40 +1747,134 @@ export async function POST(request: Request) {
 
     let sanitizedLedger: SessionLedger = { ...ledger };
 
-    if (!caller.isAdmin && !isProviderFacilityWriter && !isCoachOwner && !isDelegatedGroupScanner) {
-      if (isAccountsOnly) {
-        if (!existingPayload) {
-          return NextResponse.json(
-            { ok: false, persisted: false, error: "forbidden" },
-            { status: 403 }
-          );
-        }
-        sanitizedLedger = {
-          ...(existingPayload as SessionLedger),
-          receipts: Array.isArray(ledger.receipts) ? ledger.receipts : (existingPayload.receipts || []),
-        };
-      } else if (isSwimmerOwner) {
-        const prevConfirmedMap = new Map<string, boolean>();
-        for (const r of existingPayload?.receipts || []) {
-          prevConfirmedMap.set(r.id, Boolean(r.confirmedByProvider));
-        }
-        const safeReceipts = (Array.isArray(ledger.receipts) ? ledger.receipts : []).map((r) => ({
-          ...r,
-          confirmedByProvider: prevConfirmedMap.get(r.id) === true,
-        }));
-
-        if (existingPayload) {
+    if (!caller.isAdmin) {
+      if (existingPayload) {
+        const storedLedger = existingPayload as SessionLedger;
+        if (isAccountsOnly) {
           sanitizedLedger = {
-            ...(existingPayload as SessionLedger),
+            ...storedLedger,
+            receipts: Array.isArray(ledger.receipts) ? ledger.receipts : (storedLedger.receipts || []),
+          };
+        } else if (!isProviderFacilityWriter && !isCoachOwner && !isDelegatedGroupScanner) {
+          const prevConfirmedMap = new Map<string, boolean>();
+          for (const r of storedLedger.receipts || []) {
+            prevConfirmedMap.set(r.id, Boolean(r.confirmedByProvider));
+          }
+          const safeReceipts = (Array.isArray(ledger.receipts) ? ledger.receipts : []).map((r) => ({
+            ...r,
+            confirmedByProvider: prevConfirmedMap.get(r.id) === true,
+          }));
+          sanitizedLedger = {
+            ...storedLedger,
             receipts: safeReceipts,
           };
         } else {
+          const storedTotal = Math.max(
+            0,
+            Number(existingTotalSessions ?? storedLedger.totalSessions ?? 0)
+          );
+          const requestedCompleted = Number(ledger.completedSessions ?? existingCompletedSessions);
+          if (
+            !Number.isInteger(requestedCompleted) ||
+            requestedCompleted < existingCompletedSessions ||
+            requestedCompleted > storedTotal ||
+            requestedCompleted - existingCompletedSessions > 1
+          ) {
+            return NextResponse.json(
+              {
+                ok: false,
+                persisted: false,
+                error: "invalid_session_transition",
+                messageAr: "انتقال غير صالح لعدد الحصص المكتملة.",
+              },
+              { status: 400 }
+            );
+          }
+
+          const existingCheckins = Array.isArray(storedLedger.checkins) ? storedLedger.checkins : [];
+          const incomingCheckins = Array.isArray(ledger.checkins) ? ledger.checkins : [];
+          const delta = requestedCompleted - existingCompletedSessions;
+          const nextCheckins =
+            delta === 1 && incomingCheckins.length > existingCheckins.length
+              ? [...existingCheckins, incomingCheckins[incomingCheckins.length - 1]]
+              : existingCheckins;
+
+          const remaining = Math.max(0, storedTotal - requestedCompleted);
+          const oneWeekThreshold = getOneWeekRemainingThreshold(storedTotal);
+          const explicitClose =
+            (isProviderFacilityWriter || isCoachOwner) &&
+            ledger.status === "completed" &&
+            Boolean(ledger.isCodeExpired);
+          const nextStatus: SessionLedger["status"] = explicitClose
+            ? "completed"
+            : requestedCompleted >= storedTotal
+              ? "completed"
+              : remaining <= oneWeekThreshold
+                ? "renewal_due"
+                : "active";
+          const nextExpired = explicitClose || requestedCompleted >= storedTotal;
+
+          let nextReceipts = storedLedger.receipts || [];
+          if ((isProviderFacilityWriter || isCoachOwner) && Array.isArray(ledger.receipts)) {
+            const incomingById = new Map(ledger.receipts.map((r) => [r.id, r]));
+            const preservedConfirmed = (storedLedger.receipts || [])
+              .filter((r) => r.confirmedByProvider)
+              .map((r) => ({ ...r }));
+            const preservedIds = new Set(preservedConfirmed.map((r) => r.id));
+            const mergedOthers = ledger.receipts.filter((r) => !preservedIds.has(r.id));
+            // Keep any confirmed receipt even if omitted, and merge incoming updates for unconfirmed receipts
+            nextReceipts = [...preservedConfirmed, ...mergedOthers].filter((r) =>
+              preservedIds.has(r.id) ? true : incomingById.has(r.id)
+            );
+          }
+
+          sanitizedLedger = {
+            ...storedLedger,
+            ...(isProviderFacilityWriter
+              ? {
+                  coachId: ledger.coachId || storedLedger.coachId,
+                  coachNameAr: ledger.coachNameAr || storedLedger.coachNameAr,
+                }
+              : {}),
+            completedSessions: requestedCompleted,
+            status: nextStatus,
+            isCodeExpired: nextExpired,
+            checkins: nextCheckins,
+            receipts: nextReceipts,
+            ...(Array.isArray(ledger.providerNotesAr)
+              ? { providerNotesAr: ledger.providerNotesAr }
+              : {}),
+          };
+        }
+      } else {
+        if (!isProviderFacilityWriter && !isCoachOwner && !isDelegatedGroupScanner) {
+          if (isAccountsOnly) {
+            return NextResponse.json(
+              { ok: false, persisted: false, error: "forbidden" },
+              { status: 403 }
+            );
+          }
+          if (isSwimmerOwner) {
+            const safeReceipts = (Array.isArray(ledger.receipts) ? ledger.receipts : []).map((r) => ({
+              ...r,
+              confirmedByProvider: false,
+            }));
+            sanitizedLedger = {
+              ...ledger,
+              completedSessions: 0,
+              status: "active",
+              checkins: [],
+              receipts: safeReceipts,
+            };
+          }
+        } else if (!isProviderFacilityWriter && callerCoachId) {
           sanitizedLedger = {
             ...ledger,
+            coachId: callerCoachId,
             completedSessions: 0,
             status: "active",
+            isCodeExpired: false,
             checkins: [],
-            receipts: safeReceipts.map((r) => ({ ...r, confirmedByProvider: false })),
           };
         }
       }
@@ -1738,7 +1882,7 @@ export async function POST(request: Request) {
 
     let resolvedPinCode = (sanitizedLedger.pinCode || "").trim();
     if (!resolvedPinCode || resolvedPinCode === "****") {
-      resolvedPinCode = existingPin || "0000";
+      resolvedPinCode = existingPin || String(crypto.randomInt(1000, 10000));
     }
 
     // Ensure clientEventId on latest check-in if passed in body
@@ -1933,9 +2077,14 @@ export async function PATCH(request: Request) {
       );
     }
 
-    const canManageFacility = existingLedger.facilityId
-      ? Boolean(await getCallerFacilityAccessRole(existingLedger.facilityId, caller))
-      : false;
+    const patchAccessRole = existingLedger.facilityId
+      ? await getCallerFacilityAccessRole(existingLedger.facilityId, caller)
+      : null;
+    const canManageFacility =
+      patchAccessRole === "admin" ||
+      patchAccessRole === "owner" ||
+      patchAccessRole === "general_staff" ||
+      patchAccessRole === "subscriptions_manager";
     const canManageCoach = Boolean(
       caller.role === "coach" && caller.linkedCoachId && caller.linkedCoachId === existingLedger.coachId
     );
