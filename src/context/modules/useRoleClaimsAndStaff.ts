@@ -289,14 +289,22 @@ export function useRoleClaimsAndStaff({
 
   const myStaffAssignments: FacilityStaffMember[] = useMemo(() => {
     if (!isAuthenticated) return [];
-    return facilities.flatMap((fac) =>
-      (fac.staffMembers || []).filter((st) => {
+    const callerCode = currentPersona.memberCode?.trim().toUpperCase() || "";
+    return facilities.flatMap((fac) => {
+      const isOwnerOfFacility =
+        (Boolean(currentPersona.linkedFacilityId) && currentPersona.linkedFacilityId === fac.id) ||
+        (Boolean(callerCode) &&
+          Boolean(fac.ownerMemberCode) &&
+          fac.ownerMemberCode!.trim().toUpperCase() === callerCode);
+      if (isOwnerOfFacility) return [];
+      return (fac.staffMembers || []).filter((st) => {
         if (st.invitationStatus === "declined" || st.invitationStatus === "revoked") return false;
+        if (st.isActive === false) return false;
         if (st.linkedPersonaId && st.linkedPersonaId === currentPersona.id) return true;
         if (
           st.linkedMemberCode &&
-          currentPersona.memberCode &&
-          st.linkedMemberCode.trim().toUpperCase() === currentPersona.memberCode.trim().toUpperCase()
+          callerCode &&
+          st.linkedMemberCode.trim().toUpperCase() === callerCode
         ) {
           return true;
         }
@@ -308,9 +316,16 @@ export function useRoleClaimsAndStaff({
           return true;
         }
         return false;
-      })
-    );
-  }, [facilities, isAuthenticated, currentPersona.id, currentPersona.memberCode, currentPersona.email]);
+      });
+    });
+  }, [
+    facilities,
+    isAuthenticated,
+    currentPersona.id,
+    currentPersona.memberCode,
+    currentPersona.email,
+    currentPersona.linkedFacilityId,
+  ]);
 
   const activeStaffAssignment: FacilityStaffMember | null = useMemo(
     () =>

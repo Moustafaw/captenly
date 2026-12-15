@@ -308,7 +308,7 @@ export function MobileHeader() {
                     >
                       <span className="truncate">{assign.facilityNameAr} ({assign.roleTitleAr})</span>
                       <span className="text-[10px] shrink-0 mr-1">
-                        {isCurrent ? "العودة لحسابي ↩" : "تفعيل ➔"}
+                        {isCurrent ? "العودة لحسابي ↩" : "التبديل للوظيفة ➔"}
                       </span>
                     </Link>
                   );
