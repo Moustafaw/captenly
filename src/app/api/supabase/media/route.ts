@@ -1,28 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { withPgClient } from "@/lib/supabase/pgFallback";
+import { parseAndValidateDataUrlImage } from "@/lib/server/imageValidation";
 
 export const dynamic = "force-dynamic";
 
-const ALLOWED_IMAGE_MIME = new Set([
-  "image/jpeg",
-  "image/jpg",
-  "image/png",
-  "image/webp",
-  "image/avif",
-]);
-
 function parseDataUrlImage(dataUrl: unknown): { mime: string; bytes: Buffer } | null {
-  if (typeof dataUrl !== "string") return null;
-  const match = dataUrl.match(/^data:(image\/[a-z0-9.+-]+);base64,([a-z0-9+/=\s]+)$/i);
-  if (!match) return null;
-  const rawMime = match[1].toLowerCase();
-  const mime = rawMime === "image/jpg" ? "image/jpeg" : rawMime;
-  if (!ALLOWED_IMAGE_MIME.has(mime)) return null;
-  const cleaned = match[2].replace(/\s+/g, "");
-  const bytes = Buffer.from(cleaned, "base64");
-  if (bytes.length === 0 || bytes.length > 6 * 1024 * 1024) return null;
-  return { mime, bytes };
+  return parseAndValidateDataUrlImage(dataUrl, 6 * 1024 * 1024);
 }
 
 function extractSlotUrl(

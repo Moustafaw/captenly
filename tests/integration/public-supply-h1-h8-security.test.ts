@@ -33,6 +33,7 @@ mockModule("@/lib/server/coachDb", {
 
 mockModule("@/lib/supabase/pgFallback", {
   exports: {
+    getPostgresCandidates: () => [],
     withPgClient: async () => ({ ok: false, errorCode: "disabled_in_mock_test" }),
   },
 });

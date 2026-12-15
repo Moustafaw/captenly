@@ -107,11 +107,13 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const ip = getClientIp(request);
   const rl = await enforceRateLimit({
     bucket: "supabase:leads",
-    identifier: getClientIp(request),
+    identifier: ip,
     limit: 20,
     windowSec: 60,
+    failClosed: true,
   });
   if (!rl.allowed) {
     return rateLimitExceededResponse(rl.retryAfterSec);
@@ -122,26 +124,61 @@ export async function POST(request: Request) {
     return NextResponse.json({ persisted: false, reason: "unauthorized" }, { status: 401 });
   }
 
+  if (caller.memberCode) {
+    const memberRl = await enforceRateLimit({
+      bucket: "supabase:leads:member",
+      identifier: caller.memberCode.toUpperCase(),
+      limit: 10,
+      windowSec: 300,
+      failClosed: true,
+    });
+    if (!memberRl.allowed) {
+      return rateLimitExceededResponse(memberRl.retryAfterSec);
+    }
+  }
+
   try {
-    const body = await request.json();
+    const body = (await request.json()) as Record<string, unknown>;
+    const facilityId = typeof body.facilityId === "string" ? body.facilityId.trim().slice(0, 120) : "";
+    if (!facilityId) {
+      return NextResponse.json({ persisted: false, reason: "missing_facility_id" }, { status: 400 });
+    }
+
+    const rawNotes = typeof body.notes === "string" ? body.notes.trim().slice(0, 1000) : null;
+    if (rawNotes) {
+      const urls = rawNotes.match(/https?:\/\/\S+/gi) || [];
+      if (urls.length > 2) {
+        return NextResponse.json(
+          { persisted: false, reason: "too_many_links", messageAr: "يُمنع تضمين أكثر من رابطين في الملاحظات." },
+          { status: 400 }
+        );
+      }
+    }
+
+    const rawEstimate =
+      body.estimatedTotalEgp !== undefined && body.estimatedTotalEgp !== null
+        ? Number(body.estimatedTotalEgp)
+        : null;
+    const boundedEstimate =
+      rawEstimate !== null && Number.isFinite(rawEstimate)
+        ? Math.max(0, Math.min(1_000_000, Math.round(rawEstimate)))
+        : null;
+
     const resolvedMemberCode =
-      caller.isAdmin && body.memberCode ? String(body.memberCode) : caller.memberCode || null;
+      caller.isAdmin && body.memberCode ? String(body.memberCode).trim().slice(0, 64) : caller.memberCode || null;
     const allowedStatuses = new Set(["pending", "whatsapp_initiated"]);
-    const rawStatus = body.status ? String(body.status) : "whatsapp_initiated";
+    const rawStatus = body.status ? String(body.status).trim() : "whatsapp_initiated";
     const status = caller.isAdmin || allowedStatuses.has(rawStatus) ? rawStatus : "whatsapp_initiated";
     const row = {
-      facility_id: String(body.facilityId || ""),
-      facility_name_ar: body.facilityNameAr ? String(body.facilityNameAr) : null,
+      facility_id: facilityId,
+      facility_name_ar: body.facilityNameAr ? String(body.facilityNameAr).trim().slice(0, 160) : null,
       member_code: resolvedMemberCode,
-      member_name_ar: body.memberNameAr ? String(body.memberNameAr) : null,
-      phone: body.phone ? String(body.phone) : null,
-      package_name_ar: body.packageNameAr ? String(body.packageNameAr) : null,
-      estimated_total_egp:
-        body.estimatedTotalEgp !== undefined && body.estimatedTotalEgp !== null
-          ? Number(body.estimatedTotalEgp)
-          : null,
+      member_name_ar: body.memberNameAr ? String(body.memberNameAr).trim().slice(0, 120) : null,
+      phone: body.phone ? String(body.phone).trim().slice(0, 30) : null,
+      package_name_ar: body.packageNameAr ? String(body.packageNameAr).trim().slice(0, 160) : null,
+      estimated_total_egp: boundedEstimate,
       status,
-      notes: body.notes ? String(body.notes) : null,
+      notes: rawNotes,
     };
 
     const admin = getSupabaseAdminClient();

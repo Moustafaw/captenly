@@ -189,6 +189,9 @@ mockModule("@/lib/supabase/server", {
                 let eqId: string | null = null;
                 let eqFacId: string | null = null;
                 let eqCoachId: string | null = null;
+                let eqLedgerCode: string | null = null;
+                let eqMemberCode: string | null = null;
+                let eqAthleteId: string | null = null;
                 let inFacIds: string[] | null = null;
                 let orExpr = "";
                 let rangeBounds: [number, number] | null = null;
@@ -197,6 +200,9 @@ mockModule("@/lib/supabase/server", {
                   let rows = Array.from(ledgerStore.values());
                   if (eqFacId) rows = rows.filter((r) => r.facility_id === eqFacId);
                   else if (orExpr) rows = filterLedgerRows(orExpr);
+                  else if (eqLedgerCode) rows = rows.filter((r) => r.ledger_code.toUpperCase() === eqLedgerCode!.toUpperCase());
+                  else if (eqMemberCode) rows = rows.filter((r) => (r.member_code || "").toUpperCase() === eqMemberCode!.toUpperCase());
+                  else if (eqAthleteId) rows = rows.filter((r) => r.athlete_id === eqAthleteId);
                   else if (eqCoachId) rows = rows.filter((r) => r.coach_id === eqCoachId);
                   else if (inFacIds) rows = rows.filter((r) => inFacIds!.includes(r.facility_id));
                   rows = rows.sort((a, b) => b.updated_at.localeCompare(a.updated_at));
@@ -211,6 +217,9 @@ mockModule("@/lib/supabase/server", {
                     if (col === "id") eqId = val;
                     if (col === "facility_id") eqFacId = val;
                     if (col === "coach_id") eqCoachId = val;
+                    if (col === "ledger_code") eqLedgerCode = val;
+                    if (col === "member_code") eqMemberCode = val;
+                    if (col === "athlete_id") eqAthleteId = val;
                     return queryChain;
                   },
                   in(_col: string, vals: string[]) {

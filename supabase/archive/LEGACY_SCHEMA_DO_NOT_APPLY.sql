@@ -1,31 +1,36 @@
+﻿-- =============================================================================
+-- ARCHIVED LEGACY DRAFT SCHEMA — DO NOT APPLY TO PRODUCTION OR STAGING
+-- Active schema lives exclusively in supabase/migrations/2026*.sql
 -- =============================================================================
--- CAPTENLY (كابتنلي — captenly.com)
--- المخطط الكامل لقاعدة البيانات السحابية (Supabase PostgreSQL + PostGIS + RLS)
--- يضم الـ 22 جدولاً المعتمدين في دراسة الجدوى (الإصدار 4.0) مع سياسات الأمان
+
+-- =============================================================================
+-- CAPTENLY (ÙƒØ§Ø¨ØªÙ†Ù„ÙŠ â€” captenly.com)
+-- Ø§Ù„Ù…Ø®Ø·Ø· Ø§Ù„ÙƒØ§Ù…Ù„ Ù„Ù‚Ø§Ø¹Ø¯Ø© Ø§Ù„Ø¨ÙŠØ§Ù†Ø§Øª Ø§Ù„Ø³Ø­Ø§Ø¨ÙŠØ© (Supabase PostgreSQL + PostGIS + RLS)
+-- ÙŠØ¶Ù… Ø§Ù„Ù€ 22 Ø¬Ø¯ÙˆÙ„Ø§Ù‹ Ø§Ù„Ù…Ø¹ØªÙ…Ø¯ÙŠÙ† ÙÙŠ Ø¯Ø±Ø§Ø³Ø© Ø§Ù„Ø¬Ø¯ÙˆÙ‰ (Ø§Ù„Ø¥ØµØ¯Ø§Ø± 4.0) Ù…Ø¹ Ø³ÙŠØ§Ø³Ø§Øª Ø§Ù„Ø£Ù…Ø§Ù†
 -- =============================================================================
 
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE EXTENSION IF NOT EXISTS "postgis";
 
 -- -----------------------------------------------------------------------------
--- المجموعة 1: حسابات المستخدمين والأطفال القُصّر (Identity & Minors - Law 151/2020)
+-- Ø§Ù„Ù…Ø¬Ù…ÙˆØ¹Ø© 1: Ø­Ø³Ø§Ø¨Ø§Øª Ø§Ù„Ù…Ø³ØªØ®Ø¯Ù…ÙŠÙ† ÙˆØ§Ù„Ø£Ø·ÙØ§Ù„ Ø§Ù„Ù‚ÙØµÙ‘Ø± (Identity & Minors - Law 151/2020)
 -- -----------------------------------------------------------------------------
 
--- 1. جدول المستخدمين الأساسي (Users)
+-- 1. Ø¬Ø¯ÙˆÙ„ Ø§Ù„Ù…Ø³ØªØ®Ø¯Ù…ÙŠÙ† Ø§Ù„Ø£Ø³Ø§Ø³ÙŠ (Users)
 CREATE TABLE IF NOT EXISTS public.users (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     phone VARCHAR(20) UNIQUE NOT NULL,
     email VARCHAR(255) UNIQUE,
     full_name VARCHAR(150) NOT NULL,
     role VARCHAR(30) NOT NULL CHECK (role IN ('parent', 'adult_athlete', 'coach', 'facility_manager', 'super_admin')),
-    city VARCHAR(80) NOT NULL DEFAULT 'المحلة الكبرى',
-    governorate VARCHAR(80) NOT NULL DEFAULT 'الغربية',
+    city VARCHAR(80) NOT NULL DEFAULT 'Ø§Ù„Ù…Ø­Ù„Ø© Ø§Ù„ÙƒØ¨Ø±Ù‰',
+    governorate VARCHAR(80) NOT NULL DEFAULT 'Ø§Ù„ØºØ±Ø¨ÙŠØ©',
     is_phone_verified BOOLEAN DEFAULT FALSE,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- 2. جدول ملفات أولياء الأمور والمتدربين البالغين (Parent_Profiles)
+-- 2. Ø¬Ø¯ÙˆÙ„ Ù…Ù„ÙØ§Øª Ø£ÙˆÙ„ÙŠØ§Ø¡ Ø§Ù„Ø£Ù…ÙˆØ± ÙˆØ§Ù„Ù…ØªØ¯Ø±Ø¨ÙŠÙ† Ø§Ù„Ø¨Ø§Ù„ØºÙŠÙ† (Parent_Profiles)
 CREATE TABLE IF NOT EXISTS public.parent_profiles (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
@@ -36,7 +41,7 @@ CREATE TABLE IF NOT EXISTS public.parent_profiles (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- 3. جدول الرياضيين الناشئين والقُصّر تحت 18 سنة (Minor_Athletes - Parent-Owned)
+-- 3. Ø¬Ø¯ÙˆÙ„ Ø§Ù„Ø±ÙŠØ§Ø¶ÙŠÙŠÙ† Ø§Ù„Ù†Ø§Ø´Ø¦ÙŠÙ† ÙˆØ§Ù„Ù‚ÙØµÙ‘Ø± ØªØ­Øª 18 Ø³Ù†Ø© (Minor_Athletes - Parent-Owned)
 CREATE TABLE IF NOT EXISTS public.minor_athletes (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     parent_user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
@@ -51,7 +56,7 @@ CREATE TABLE IF NOT EXISTS public.minor_athletes (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- 4. جدول سجلات موافقة ولي الأمر القانونية (Consent_Logs - Law 151/2020 Art. 12)
+-- 4. Ø¬Ø¯ÙˆÙ„ Ø³Ø¬Ù„Ø§Øª Ù…ÙˆØ§ÙÙ‚Ø© ÙˆÙ„ÙŠ Ø§Ù„Ø£Ù…Ø± Ø§Ù„Ù‚Ø§Ù†ÙˆÙ†ÙŠØ© (Consent_Logs - Law 151/2020 Art. 12)
 CREATE TABLE IF NOT EXISTS public.consent_logs (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     parent_user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
@@ -62,10 +67,10 @@ CREATE TABLE IF NOT EXISTS public.consent_logs (
 );
 
 -- -----------------------------------------------------------------------------
--- المجموعة 2: المنشآت والمدربون وحوكمة الربط الخماسية (Supply & Affiliations)
+-- Ø§Ù„Ù…Ø¬Ù…ÙˆØ¹Ø© 2: Ø§Ù„Ù…Ù†Ø´Ø¢Øª ÙˆØ§Ù„Ù…Ø¯Ø±Ø¨ÙˆÙ† ÙˆØ­ÙˆÙƒÙ…Ø© Ø§Ù„Ø±Ø¨Ø· Ø§Ù„Ø®Ù…Ø§Ø³ÙŠØ© (Supply & Affiliations)
 -- -----------------------------------------------------------------------------
 
--- 5. جدول المنشآت والأكاديميات وصالات الجيم (Facilities)
+-- 5. Ø¬Ø¯ÙˆÙ„ Ø§Ù„Ù…Ù†Ø´Ø¢Øª ÙˆØ§Ù„Ø£ÙƒØ§Ø¯ÙŠÙ…ÙŠØ§Øª ÙˆØµØ§Ù„Ø§Øª Ø§Ù„Ø¬ÙŠÙ… (Facilities)
 CREATE TABLE IF NOT EXISTS public.facilities (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     slug VARCHAR(150) UNIQUE NOT NULL,
@@ -73,8 +78,8 @@ CREATE TABLE IF NOT EXISTS public.facilities (
     name_en VARCHAR(200),
     facility_type VARCHAR(40) NOT NULL CHECK (facility_type IN ('swimming_academy', 'club_pool', 'gym_fitness', 'multi_sport')),
     sport_sector VARCHAR(30) NOT NULL CHECK (sport_sector IN ('swimming', 'fitness', 'both')),
-    governorate VARCHAR(80) NOT NULL DEFAULT 'الغربية',
-    city VARCHAR(80) NOT NULL DEFAULT 'المحلة الكبرى',
+    governorate VARCHAR(80) NOT NULL DEFAULT 'Ø§Ù„ØºØ±Ø¨ÙŠØ©',
+    city VARCHAR(80) NOT NULL DEFAULT 'Ø§Ù„Ù…Ø­Ù„Ø© Ø§Ù„ÙƒØ¨Ø±Ù‰',
     district VARCHAR(120) NOT NULL,
     address_detail TEXT NOT NULL,
     location GEOGRAPHY(POINT, 4326),
@@ -91,7 +96,7 @@ CREATE TABLE IF NOT EXISTS public.facilities (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- 6. جدول المواصفات الفنية لحمامات السباحة (Pools_Specs)
+-- 6. Ø¬Ø¯ÙˆÙ„ Ø§Ù„Ù…ÙˆØ§ØµÙØ§Øª Ø§Ù„ÙÙ†ÙŠØ© Ù„Ø­Ù…Ø§Ù…Ø§Øª Ø§Ù„Ø³Ø¨Ø§Ø­Ø© (Pools_Specs)
 CREATE TABLE IF NOT EXISTS public.pools_specs (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     facility_id UUID NOT NULL REFERENCES public.facilities(id) ON DELETE CASCADE,
@@ -106,7 +111,7 @@ CREATE TABLE IF NOT EXISTS public.pools_specs (
     specialties TEXT[] DEFAULT '{}'
 );
 
--- 7. جدول المواصفات الفنية لصالات الجيم واللياقة (Gym_Specs)
+-- 7. Ø¬Ø¯ÙˆÙ„ Ø§Ù„Ù…ÙˆØ§ØµÙØ§Øª Ø§Ù„ÙÙ†ÙŠØ© Ù„ØµØ§Ù„Ø§Øª Ø§Ù„Ø¬ÙŠÙ… ÙˆØ§Ù„Ù„ÙŠØ§Ù‚Ø© (Gym_Specs)
 CREATE TABLE IF NOT EXISTS public.gym_specs (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     facility_id UUID NOT NULL REFERENCES public.facilities(id) ON DELETE CASCADE,
@@ -119,7 +124,7 @@ CREATE TABLE IF NOT EXISTS public.gym_specs (
     specialties TEXT[] DEFAULT '{}'
 );
 
--- 8. جدول باقات الأسعار الشاملة ودورة الـ 60/120 يوماً (Facility_Price_Packages - MVP-03)
+-- 8. Ø¬Ø¯ÙˆÙ„ Ø¨Ø§Ù‚Ø§Øª Ø§Ù„Ø£Ø³Ø¹Ø§Ø± Ø§Ù„Ø´Ø§Ù…Ù„Ø© ÙˆØ¯ÙˆØ±Ø© Ø§Ù„Ù€ 60/120 ÙŠÙˆÙ…Ø§Ù‹ (Facility_Price_Packages - MVP-03)
 CREATE TABLE IF NOT EXISTS public.facility_price_packages (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     facility_id UUID NOT NULL REFERENCES public.facilities(id) ON DELETE CASCADE,
@@ -135,7 +140,7 @@ CREATE TABLE IF NOT EXISTS public.facility_price_packages (
     verified_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- 9. جدول الكباتن والمدربين المستقلين (Coaches - Single Unique Coach ID - MVP-05)
+-- 9. Ø¬Ø¯ÙˆÙ„ Ø§Ù„ÙƒØ¨Ø§ØªÙ† ÙˆØ§Ù„Ù…Ø¯Ø±Ø¨ÙŠÙ† Ø§Ù„Ù…Ø³ØªÙ‚Ù„ÙŠÙ† (Coaches - Single Unique Coach ID - MVP-05)
 CREATE TABLE IF NOT EXISTS public.coaches (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     user_id UUID UNIQUE REFERENCES public.users(id) ON DELETE CASCADE,
@@ -144,8 +149,8 @@ CREATE TABLE IF NOT EXISTS public.coaches (
     title_ar VARCHAR(200) NOT NULL,
     national_id_hash VARCHAR(128) UNIQUE NOT NULL,
     sport_sector VARCHAR(30) NOT NULL CHECK (sport_sector IN ('swimming', 'fitness', 'both')),
-    governorate VARCHAR(80) DEFAULT 'الغربية',
-    city VARCHAR(80) DEFAULT 'المحلة الكبرى',
+    governorate VARCHAR(80) DEFAULT 'Ø§Ù„ØºØ±Ø¨ÙŠØ©',
+    city VARCHAR(80) DEFAULT 'Ø§Ù„Ù…Ø­Ù„Ø© Ø§Ù„ÙƒØ¨Ø±Ù‰',
     bio_ar TEXT,
     years_experience INT DEFAULT 5,
     private_package_8_price_egp NUMERIC(10,2),
@@ -159,7 +164,7 @@ CREATE TABLE IF NOT EXISTS public.coaches (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- 10. جدول التخصصات ومستوى مصداقيتها للكابتن (Coach_Specialties)
+-- 10. Ø¬Ø¯ÙˆÙ„ Ø§Ù„ØªØ®ØµØµØ§Øª ÙˆÙ…Ø³ØªÙˆÙ‰ Ù…ØµØ¯Ø§Ù‚ÙŠØªÙ‡Ø§ Ù„Ù„ÙƒØ§Ø¨ØªÙ† (Coach_Specialties)
 CREATE TABLE IF NOT EXISTS public.coach_specialties (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     coach_id UUID NOT NULL REFERENCES public.coaches(id) ON DELETE CASCADE,
@@ -168,7 +173,7 @@ CREATE TABLE IF NOT EXISTS public.coach_specialties (
     credibility_tier VARCHAR(30) NOT NULL CHECK (credibility_tier IN ('self_declared', 'reviewed_qualification', 'official_credential'))
 );
 
--- 11. جدول الربط الثنائي المتبادل بين الكابتن والمنشأة (Facility_Coach_Affiliations)
+-- 11. Ø¬Ø¯ÙˆÙ„ Ø§Ù„Ø±Ø¨Ø· Ø§Ù„Ø«Ù†Ø§Ø¦ÙŠ Ø§Ù„Ù…ØªØ¨Ø§Ø¯Ù„ Ø¨ÙŠÙ† Ø§Ù„ÙƒØ§Ø¨ØªÙ† ÙˆØ§Ù„Ù…Ù†Ø´Ø£Ø© (Facility_Coach_Affiliations)
 CREATE TABLE IF NOT EXISTS public.facility_coach_affiliations (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     facility_id UUID NOT NULL REFERENCES public.facilities(id) ON DELETE CASCADE,
@@ -184,10 +189,10 @@ CREATE TABLE IF NOT EXISTS public.facility_coach_affiliations (
 );
 
 -- -----------------------------------------------------------------------------
--- المجموعة 3: التوثيق والشارات الست المستقلة والمستندات السرية (Verification - MVP-06)
+-- Ø§Ù„Ù…Ø¬Ù…ÙˆØ¹Ø© 3: Ø§Ù„ØªÙˆØ«ÙŠÙ‚ ÙˆØ§Ù„Ø´Ø§Ø±Ø§Øª Ø§Ù„Ø³Øª Ø§Ù„Ù…Ø³ØªÙ‚Ù„Ø© ÙˆØ§Ù„Ù…Ø³ØªÙ†Ø¯Ø§Øª Ø§Ù„Ø³Ø±ÙŠØ© (Verification - MVP-06)
 -- -----------------------------------------------------------------------------
 
--- 12. جدول الشارات الست المستقلة الممنوحة (Coach_Badges)
+-- 12. Ø¬Ø¯ÙˆÙ„ Ø§Ù„Ø´Ø§Ø±Ø§Øª Ø§Ù„Ø³Øª Ø§Ù„Ù…Ø³ØªÙ‚Ù„Ø© Ø§Ù„Ù…Ù…Ù†ÙˆØ­Ø© (Coach_Badges)
 CREATE TABLE IF NOT EXISTS public.coach_badges (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     coach_id UUID REFERENCES public.coaches(id) ON DELETE CASCADE,
@@ -207,7 +212,7 @@ CREATE TABLE IF NOT EXISTS public.coach_badges (
     status VARCHAR(30) DEFAULT 'active' CHECK (status IN ('pending_review', 'active', 'expired_auto_revoked', 'suspended_emergency'))
 );
 
--- 13. جدول طلبات فحص المستندات السرية (Verification_Requests - SLA 24-48h)
+-- 13. Ø¬Ø¯ÙˆÙ„ Ø·Ù„Ø¨Ø§Øª ÙØ­Øµ Ø§Ù„Ù…Ø³ØªÙ†Ø¯Ø§Øª Ø§Ù„Ø³Ø±ÙŠØ© (Verification_Requests - SLA 24-48h)
 CREATE TABLE IF NOT EXISTS public.verification_requests (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     requester_user_id UUID NOT NULL REFERENCES public.users(id),
@@ -223,7 +228,7 @@ CREATE TABLE IF NOT EXISTS public.verification_requests (
     rejection_reason TEXT
 );
 
--- 14. جدول طلبات المطالبة بإدارة صفحات المنشآت المجهزة (Facility_Claims)
+-- 14. Ø¬Ø¯ÙˆÙ„ Ø·Ù„Ø¨Ø§Øª Ø§Ù„Ù…Ø·Ø§Ù„Ø¨Ø© Ø¨Ø¥Ø¯Ø§Ø±Ø© ØµÙØ­Ø§Øª Ø§Ù„Ù…Ù†Ø´Ø¢Øª Ø§Ù„Ù…Ø¬Ù‡Ø²Ø© (Facility_Claims)
 CREATE TABLE IF NOT EXISTS public.facility_claims (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     facility_id UUID NOT NULL REFERENCES public.facilities(id) ON DELETE CASCADE,
@@ -236,10 +241,10 @@ CREATE TABLE IF NOT EXISTS public.facility_claims (
 );
 
 -- -----------------------------------------------------------------------------
--- المجموعة 4: دفتر الحصص الأوفلاين، إيصالات إنستاباي، وجواز السفر الرياضي (MVP-07..10)
+-- Ø§Ù„Ù…Ø¬Ù…ÙˆØ¹Ø© 4: Ø¯ÙØªØ± Ø§Ù„Ø­ØµØµ Ø§Ù„Ø£ÙˆÙÙ„Ø§ÙŠÙ†ØŒ Ø¥ÙŠØµØ§Ù„Ø§Øª Ø¥Ù†Ø³ØªØ§Ø¨Ø§ÙŠØŒ ÙˆØ¬ÙˆØ§Ø² Ø§Ù„Ø³ÙØ± Ø§Ù„Ø±ÙŠØ§Ø¶ÙŠ (MVP-07..10)
 -- -----------------------------------------------------------------------------
 
--- 15. جدول دفاتر الحصص المشتركة (Packages_Ledger - MVP-09)
+-- 15. Ø¬Ø¯ÙˆÙ„ Ø¯ÙØ§ØªØ± Ø§Ù„Ø­ØµØµ Ø§Ù„Ù…Ø´ØªØ±ÙƒØ© (Packages_Ledger - MVP-09)
 CREATE TABLE IF NOT EXISTS public.packages_ledger (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     ledger_code VARCHAR(30) UNIQUE NOT NULL,
@@ -257,7 +262,7 @@ CREATE TABLE IF NOT EXISTS public.packages_ledger (
     expires_at TIMESTAMPTZ
 );
 
--- 16. جدول أختام حضور الحصص بالتوقيت غير القابل للتلاعب (Session_Checkins - MVP-09)
+-- 16. Ø¬Ø¯ÙˆÙ„ Ø£Ø®ØªØ§Ù… Ø­Ø¶ÙˆØ± Ø§Ù„Ø­ØµØµ Ø¨Ø§Ù„ØªÙˆÙ‚ÙŠØª ØºÙŠØ± Ø§Ù„Ù‚Ø§Ø¨Ù„ Ù„Ù„ØªÙ„Ø§Ø¹Ø¨ (Session_Checkins - MVP-09)
 CREATE TABLE IF NOT EXISTS public.session_checkins (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     ledger_id UUID NOT NULL REFERENCES public.packages_ledger(id) ON DELETE CASCADE,
@@ -270,7 +275,7 @@ CREATE TABLE IF NOT EXISTS public.session_checkins (
     UNIQUE(ledger_id, session_number)
 );
 
--- 17. جدول أرشيف إيصالات إنستاباي وفودافون كاش غير الحفظي (InstaPay_Proofs - MVP-10)
+-- 17. Ø¬Ø¯ÙˆÙ„ Ø£Ø±Ø´ÙŠÙ Ø¥ÙŠØµØ§Ù„Ø§Øª Ø¥Ù†Ø³ØªØ§Ø¨Ø§ÙŠ ÙˆÙÙˆØ¯Ø§ÙÙˆÙ† ÙƒØ§Ø´ ØºÙŠØ± Ø§Ù„Ø­ÙØ¸ÙŠ (InstaPay_Proofs - MVP-10)
 CREATE TABLE IF NOT EXISTS public.instapay_proofs (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     ledger_id UUID NOT NULL REFERENCES public.packages_ledger(id) ON DELETE CASCADE,
@@ -284,7 +289,7 @@ CREATE TABLE IF NOT EXISTS public.instapay_proofs (
     uploaded_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- 18. جدول الأرقام القياسية الشخصية للسباحة والجيم (PB_Records - MVP-07)
+-- 18. Ø¬Ø¯ÙˆÙ„ Ø§Ù„Ø£Ø±Ù‚Ø§Ù… Ø§Ù„Ù‚ÙŠØ§Ø³ÙŠØ© Ø§Ù„Ø´Ø®ØµÙŠØ© Ù„Ù„Ø³Ø¨Ø§Ø­Ø© ÙˆØ§Ù„Ø¬ÙŠÙ… (PB_Records - MVP-07)
 CREATE TABLE IF NOT EXISTS public.pb_records (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     minor_athlete_id UUID REFERENCES public.minor_athletes(id) ON DELETE CASCADE,
@@ -300,7 +305,7 @@ CREATE TABLE IF NOT EXISTS public.pb_records (
     recorded_at DATE DEFAULT CURRENT_DATE
 );
 
--- 19. جدول التقييم الفني الخماسي للاعبين (Skill_Evaluations - MVP-07)
+-- 19. Ø¬Ø¯ÙˆÙ„ Ø§Ù„ØªÙ‚ÙŠÙŠÙ… Ø§Ù„ÙÙ†ÙŠ Ø§Ù„Ø®Ù…Ø§Ø³ÙŠ Ù„Ù„Ø§Ø¹Ø¨ÙŠÙ† (Skill_Evaluations - MVP-07)
 CREATE TABLE IF NOT EXISTS public.skill_evaluations (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     minor_athlete_id UUID REFERENCES public.minor_athletes(id) ON DELETE CASCADE,
@@ -315,10 +320,10 @@ CREATE TABLE IF NOT EXISTS public.skill_evaluations (
 );
 
 -- -----------------------------------------------------------------------------
--- المجموعة 5: الليدات المهيكلة، رادار الطلب، والرقابة (Leads, Radar & Audit - MVP-11..12)
+-- Ø§Ù„Ù…Ø¬Ù…ÙˆØ¹Ø© 5: Ø§Ù„Ù„ÙŠØ¯Ø§Øª Ø§Ù„Ù…Ù‡ÙŠÙƒÙ„Ø©ØŒ Ø±Ø§Ø¯Ø§Ø± Ø§Ù„Ø·Ù„Ø¨ØŒ ÙˆØ§Ù„Ø±Ù‚Ø§Ø¨Ø© (Leads, Radar & Audit - MVP-11..12)
 -- -----------------------------------------------------------------------------
 
--- 20. جدول الإحالات والليدات الموثقة وعدم التكرار لـ 30 يوماً (Verified_Leads - MVP-11)
+-- 20. Ø¬Ø¯ÙˆÙ„ Ø§Ù„Ø¥Ø­Ø§Ù„Ø§Øª ÙˆØ§Ù„Ù„ÙŠØ¯Ø§Øª Ø§Ù„Ù…ÙˆØ«Ù‚Ø© ÙˆØ¹Ø¯Ù… Ø§Ù„ØªÙƒØ±Ø§Ø± Ù„Ù€ 30 ÙŠÙˆÙ…Ø§Ù‹ (Verified_Leads - MVP-11)
 CREATE TABLE IF NOT EXISTS public.verified_leads (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     referral_code VARCHAR(25) UNIQUE NOT NULL,
@@ -337,7 +342,7 @@ CREATE TABLE IF NOT EXISTS public.verified_leads (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- 21. جدول سجلات رادار الطلب المحلي مجهول الهوية (Search_Radar_Logs - MVP-12)
+-- 21. Ø¬Ø¯ÙˆÙ„ Ø³Ø¬Ù„Ø§Øª Ø±Ø§Ø¯Ø§Ø± Ø§Ù„Ø·Ù„Ø¨ Ø§Ù„Ù…Ø­Ù„ÙŠ Ù…Ø¬Ù‡ÙˆÙ„ Ø§Ù„Ù‡ÙˆÙŠØ© (Search_Radar_Logs - MVP-12)
 CREATE TABLE IF NOT EXISTS public.search_radar_logs (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     governorate VARCHAR(80) NOT NULL,
@@ -350,7 +355,7 @@ CREATE TABLE IF NOT EXISTS public.search_radar_logs (
     searched_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- 22. جدول البلاغات الطارئة وسجل الرقابة (Abuse_Reports & Audit_Logs - 12h Emergency SLA)
+-- 22. Ø¬Ø¯ÙˆÙ„ Ø§Ù„Ø¨Ù„Ø§ØºØ§Øª Ø§Ù„Ø·Ø§Ø±Ø¦Ø© ÙˆØ³Ø¬Ù„ Ø§Ù„Ø±Ù‚Ø§Ø¨Ø© (Abuse_Reports & Audit_Logs - 12h Emergency SLA)
 CREATE TABLE IF NOT EXISTS public.abuse_reports (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     reporter_phone VARCHAR(20),
@@ -369,17 +374,18 @@ CREATE TABLE IF NOT EXISTS public.abuse_reports (
 );
 
 -- -----------------------------------------------------------------------------
--- تفعيل سياسات عزل الخصوصية (PostgreSQL Row-Level Security - RLS)
+-- ØªÙØ¹ÙŠÙ„ Ø³ÙŠØ§Ø³Ø§Øª Ø¹Ø²Ù„ Ø§Ù„Ø®ØµÙˆØµÙŠØ© (PostgreSQL Row-Level Security - RLS)
 -- -----------------------------------------------------------------------------
 ALTER TABLE public.minor_athletes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.packages_ledger ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.instapay_proofs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.verification_requests ENABLE ROW LEVEL SECURITY;
 
--- سياسة حماية بيانات الطفل القاصر (لا يراها إلا ولي أمره الشرعي أو الكابتن المرتبط به حالياً)
+-- Ø³ÙŠØ§Ø³Ø© Ø­Ù…Ø§ÙŠØ© Ø¨ÙŠØ§Ù†Ø§Øª Ø§Ù„Ø·ÙÙ„ Ø§Ù„Ù‚Ø§ØµØ± (Ù„Ø§ ÙŠØ±Ø§Ù‡Ø§ Ø¥Ù„Ø§ ÙˆÙ„ÙŠ Ø£Ù…Ø±Ù‡ Ø§Ù„Ø´Ø±Ø¹ÙŠ Ø£Ùˆ Ø§Ù„ÙƒØ§Ø¨ØªÙ† Ø§Ù„Ù…Ø±ØªØ¨Ø· Ø¨Ù‡ Ø­Ø§Ù„ÙŠØ§Ù‹)
 CREATE POLICY minor_athletes_parent_or_coach_policy ON public.minor_athletes
     FOR SELECT
     USING (
         auth.uid() = parent_user_id
         OR auth.uid() IN (SELECT user_id FROM public.coaches WHERE id = active_coach_id)
     );
+

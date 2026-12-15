@@ -4,7 +4,13 @@ import type { AccountRole, UserSocialLinks } from "@/types/captenly";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { withPgClient } from "@/lib/supabase/pgFallback";
 import { getAuthInstance } from "@/auth";
-import { attachMemberSessionCookie, clearMemberSessionCookie, getServerCaller } from "@/lib/memberSession";
+import {
+  attachMemberSessionCookie,
+  bumpMemberSessionVersion,
+  clearMemberSessionCookie,
+  getServerCaller,
+} from "@/lib/memberSession";
+import { recordAdminAuditEvent } from "@/lib/server/adminAuditLog";
 import { getDeterministicCoachId } from "@/lib/coachProvisioning";
 import { deleteCoachByMemberOrIdInDb, ensureSelfRegisteredCoachInDb } from "@/lib/server/coachDb";
 import { enforceRateLimit, getClientIp, rateLimitExceededResponse } from "@/lib/server/rateLimit";
@@ -307,7 +313,7 @@ async function findProfileByQuery(queryRaw: string): Promise<{
         dbQuery = dbQuery.eq("email", q.toLowerCase());
       } else if (isCode) {
         dbQuery = dbQuery.eq("member_code", q.toUpperCase());
-      } else if (phoneTail.length >= 8) {
+      } else if (/^\d{8,10}$/.test(phoneTail)) {
         dbQuery = dbQuery.ilike("phone", `%${phoneTail}`);
       } else {
         dbQuery = dbQuery.eq("member_code", q.toUpperCase());
@@ -515,6 +521,11 @@ export async function POST(request: Request) {
     }
 
     if (action === "purge_non_owner_accounts") {
+      await recordAdminAuditEvent({
+        actorIp: getClientIp(request),
+        action: "purge_non_owner_accounts_blocked",
+        targetType: "system",
+      });
       return NextResponse.json(
         {
           ok: false,
@@ -950,6 +961,8 @@ export async function POST(request: Request) {
           linkedCoachId: profile.linkedCoachId,
         }).catch(() => {});
       }
+      const foundSv =
+        Number(found.row.session_version ?? (found.row.social_links as Record<string, unknown> | undefined)?._sessionVersion ?? 1) || 1;
       const res = NextResponse.json({
         ok: true,
         profile,
@@ -957,6 +970,7 @@ export async function POST(request: Request) {
       return attachMemberSessionCookie(res, {
         memberCode: profile.memberCode,
         role: (profile.role as AccountRole) || "adult_athlete",
+        sv: foundSv,
         email: profile.email,
         phone: profile.phone,
         linkedFacilityId: profile.linkedFacilityId,
@@ -1168,6 +1182,8 @@ export async function POST(request: Request) {
             linkedCoachId: profile.linkedCoachId,
           }).catch(() => {});
         }
+        const existingSv =
+          Number(existing.row.session_version ?? (existing.row.social_links as Record<string, unknown> | undefined)?._sessionVersion ?? 1) || 1;
         const res = NextResponse.json({
           ok: true,
           persisted: true,
@@ -1178,6 +1194,7 @@ export async function POST(request: Request) {
         return attachMemberSessionCookie(res, {
           memberCode: profile.memberCode,
           role: (profile.role as AccountRole) || "adult_athlete",
+          sv: existingSv,
           email: profile.email || cleanEmail,
           phone: profile.phone,
           linkedFacilityId: profile.linkedFacilityId,
@@ -1491,11 +1508,26 @@ export async function POST(request: Request) {
         coachId: linkedCoachId,
       }).catch(() => {});
 
+      if (caller.isAdmin) {
+        await recordAdminAuditEvent({
+          actorEmail: caller.email,
+          actorMemberCode: caller.memberCode,
+          actorIp: getClientIp(request),
+          action: "admin_delete_account",
+          targetType: "profile",
+          targetId: effectiveCode || effectiveEmail || undefined,
+        });
+      }
+
       const res = NextResponse.json({ ok: true, deleted: true, memberCode: effectiveCode || undefined });
       return clearMemberSessionCookie(res);
     }
 
     if (action === "logout") {
+      const caller = await getServerCaller().catch(() => null);
+      if (caller?.authenticated && caller.memberCode) {
+        await bumpMemberSessionVersion(caller.memberCode).catch(() => null);
+      }
       return clearMemberSessionCookie(NextResponse.json({ ok: true }));
     }
 
@@ -1606,6 +1638,8 @@ export async function POST(request: Request) {
       const cleanedSocial = { ...existingSocial };
       if (requestedPurpose === "email_verify") delete cleanedSocial._emailVerified;
       const profile = sanitizeProfileRow({ ...found.row, social_links: cleanedSocial });
+      const verifiedSv =
+        Number(found.row.session_version ?? existingSocial._sessionVersion ?? 1) || 1;
       const res = NextResponse.json({
         ok: true,
         verified: requestedPurpose === "email_verify",
@@ -1614,6 +1648,7 @@ export async function POST(request: Request) {
       return attachMemberSessionCookie(res, {
         memberCode: profile.memberCode,
         role: (profile.role as AccountRole) || "adult_athlete",
+        sv: verifiedSv,
         email: profile.email,
         phone: profile.phone,
         linkedFacilityId: profile.linkedFacilityId,
@@ -1831,6 +1866,9 @@ export async function POST(request: Request) {
           });
           updated = pg.ok;
         }
+        if (updated && memberCode) {
+          await bumpMemberSessionVersion(memberCode).catch(() => null);
+        }
         return NextResponse.json({
           ok: updated,
           messageAr: updated ? "تم تعيين كلمة المرور الجديدة بنجاح وتشفيرها في قاعدة البيانات." : "تعذر تحديث كلمة المرور حالياً.",
@@ -1959,6 +1997,9 @@ export async function POST(request: Request) {
           return true;
         });
         updated = pg.ok;
+      }
+      if (updated && memberCode) {
+        await bumpMemberSessionVersion(memberCode).catch(() => null);
       }
 
       return NextResponse.json({

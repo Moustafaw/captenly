@@ -5,6 +5,34 @@ import { enforceRateLimit, getClientIp, rateLimitExceededResponse } from "@/lib/
 export const dynamic = "force-dynamic";
 
 const OSM_USER_AGENT = "Captenly-Location-Picker/1.0 (https://captenly.vercel.app)";
+const AUTOCOMPLETE_CACHE_TTL_MS = 15 * 60 * 1000;
+const AUTOCOMPLETE_CACHE_MAX = 200;
+const AUTOCOMPLETE_CACHE = new Map<string, { ts: number; body: Record<string, unknown> }>();
+const PUBLIC_PLACES_CACHE_HEADERS = {
+  "Cache-Control": "public, max-age=300, s-maxage=600",
+};
+
+function getCachedAutocomplete(key: string): Record<string, unknown> | null {
+  const hit = AUTOCOMPLETE_CACHE.get(key);
+  if (!hit) return null;
+  if (Date.now() - hit.ts >= AUTOCOMPLETE_CACHE_TTL_MS) {
+    AUTOCOMPLETE_CACHE.delete(key);
+    return null;
+  }
+  AUTOCOMPLETE_CACHE.delete(key);
+  AUTOCOMPLETE_CACHE.set(key, hit);
+  return hit.body;
+}
+
+function setCachedAutocomplete(key: string, body: Record<string, unknown>): void {
+  if (AUTOCOMPLETE_CACHE.has(key)) AUTOCOMPLETE_CACHE.delete(key);
+  while (AUTOCOMPLETE_CACHE.size >= AUTOCOMPLETE_CACHE_MAX) {
+    const oldest = AUTOCOMPLETE_CACHE.keys().next().value;
+    if (oldest === undefined) break;
+    AUTOCOMPLETE_CACHE.delete(oldest);
+  }
+  AUTOCOMPLETE_CACHE.set(key, { ts: Date.now(), body });
+}
 
 interface AutocompleteSuggestionRaw {
   placePrediction?: {
@@ -288,7 +316,7 @@ export async function GET(request: Request) {
   const rl = await enforceRateLimit({
     bucket: "places:autocomplete",
     identifier: getClientIp(request),
-    limit: 60,
+    limit: 30,
     windowSec: 60,
   });
   if (!rl.allowed) {
@@ -315,6 +343,12 @@ export async function GET(request: Request) {
       return NextResponse.json({ ok: false, reason: "invalid_coordinates" }, { status: 400 });
     }
 
+    const revCacheKey = `rev:${lat.toFixed(4)},${lng.toFixed(4)}`;
+    const revHit = getCachedAutocomplete(revCacheKey);
+    if (revHit) {
+      return NextResponse.json(revHit, { headers: PUBLIC_PLACES_CACHE_HEADERS });
+    }
+
     const nearest = nearestPresetForCoords(lat, lng);
     try {
       const revUrl = new URL("https://nominatim.openstreetmap.org/reverse");
@@ -333,7 +367,7 @@ export async function GET(request: Request) {
       if (res.ok) {
         const data = (await res.json()) as NominatimResult;
         const parsed = parseNominatimAddress(data?.address, lat, lng, data?.display_name);
-        return NextResponse.json({
+        const body = {
           ok: true,
           location: {
             ...parsed,
@@ -341,7 +375,9 @@ export async function GET(request: Request) {
             lng,
             placeName: data?.name || undefined,
           },
-        });
+        };
+        setCachedAutocomplete(revCacheKey, body);
+        return NextResponse.json(body, { headers: PUBLIC_PLACES_CACHE_HEADERS });
       }
     } catch {
       // fall back to nearest Egyptian city preset
@@ -363,6 +399,12 @@ export async function GET(request: Request) {
 
   // 2. Resolve exact coordinates + Arabic city/governorate/district/street for a chosen Google placeId
   if (placeId) {
+    const pidCacheKey = `pid:${placeId}`;
+    const pidHit = getCachedAutocomplete(pidCacheKey);
+    if (pidHit) {
+      return NextResponse.json(pidHit, { headers: PUBLIC_PLACES_CACHE_HEADERS });
+    }
+
     if (!apiKey) {
       return NextResponse.json({ ok: false, reason: "no_places_key" }, { status: 400 });
     }
@@ -409,7 +451,7 @@ export async function GET(request: Request) {
       const cleanCity = cleanEgyptCity(rawCity) || nearest.city;
       const cleanGov = cleanEgyptGov(rawGov) || nearest.governorate;
 
-      return NextResponse.json({
+      const body = {
         ok: true,
         location: {
           placeId,
@@ -422,7 +464,9 @@ export async function GET(request: Request) {
           lng,
           addressLabel: place?.formattedAddress || `${district ? `${district}، ` : ""}${cleanCity}`,
         },
-      });
+      };
+      setCachedAutocomplete(pidCacheKey, body);
+      return NextResponse.json(body, { headers: PUBLIC_PLACES_CACHE_HEADERS });
     } catch {
       return NextResponse.json({ ok: false, reason: "place_resolve_failed" }, { status: 500 });
     }
@@ -431,6 +475,13 @@ export async function GET(request: Request) {
   // 3. Hybrid Search Autocomplete (Google Places + OpenStreetMap streets/landmarks)
   if (input.length < 2) {
     return NextResponse.json({ ok: true, predictions: [] });
+  }
+  const acCacheKey = `ac:${input.toLowerCase().slice(0, 80)}|${
+    Number.isFinite(biasLat) ? biasLat!.toFixed(2) : ""
+  }|${Number.isFinite(biasLng) ? biasLng!.toFixed(2) : ""}`;
+  const acHit = getCachedAutocomplete(acCacheKey);
+  if (acHit) {
+    return NextResponse.json(acHit, { headers: PUBLIC_PLACES_CACHE_HEADERS });
   }
 
   const googlePredictions: UnifiedAutocompletePrediction[] = [];
@@ -503,12 +554,14 @@ export async function GET(request: Request) {
     }
   }
 
-  return NextResponse.json({
+  const responseBody = {
     ok: true,
     predictions: merged,
     providers: {
       google: googlePredictions.length > 0,
       osm: osmPredictions.length > 0,
     },
-  });
+  };
+  setCachedAutocomplete(acCacheKey, responseBody);
+  return NextResponse.json(responseBody, { headers: PUBLIC_PLACES_CACHE_HEADERS });
 }

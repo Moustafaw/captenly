@@ -53,6 +53,7 @@ mockModule("@/lib/memberSession", {
       return res;
     },
     clearMemberSessionCookie: (res: Response) => res,
+    bumpMemberSessionVersion: async () => 2,
   },
 });
 

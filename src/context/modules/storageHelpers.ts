@@ -24,6 +24,25 @@ import type { AccountActivitySnapshot, UserSettingsState } from "./payloadTypes"
 
 export const STORAGE_KEY = "captenly_platform_state_v6";
 export const LEGACY_STORAGE_KEY_V5 = "captenly_platform_state_v5";
+export const STORAGE_TTL_MS = 24 * 60 * 60 * 1000;
+
+export function clearPersistedLocalState(): void {
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(LEGACY_STORAGE_KEY_V5);
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  try {
+    if (typeof window !== "undefined" && window.sessionStorage) {
+      window.sessionStorage.removeItem("captenly_pending_onboarding_email");
+    }
+  } catch {
+    // Ignore sessionStorage errors
+  }
+}
 
 export const LEGACY_FAKE_PERSONA_IDS = new Set([
   "persona-athlete-independent",
@@ -399,21 +418,38 @@ export function readSnapshotPoolFallback(
   return accountSnapshots;
 }
 
+function sanitizePersonaForLocalStorage(p: PersonaAccount): PersonaAccount {
+  return {
+    ...p,
+    email: undefined,
+    phone: "",
+    avatarUrl:
+      typeof p.avatarUrl === "string" && p.avatarUrl.startsWith("data:")
+        ? undefined
+        : p.avatarUrl,
+  };
+}
+
 export function writePersistedStateToStorage(payload: PersistedPayload): void {
-  const persistedFacilities = payload.facilities.filter(
-    (f) => f && f.supplyStatus !== "seeded_unclaimed"
-  );
+  // H-9: Minimize sensitive PII & secret persistence in browser localStorage.
+  // Never store PIN-bearing sessionLedgers, minorAthletes, phone-bearing leads, memberRegistry,
+  // demandSubmissions, newsletterEmails, notifications, PB/skill records, or full accountSnapshots.
+  const activePersona = payload.allPersonas.find((p) => p.id === payload.personaId);
+  const minimalPersonas = activePersona ? [sanitizePersonaForLocalStorage(activePersona)] : [];
+
   const buildPayload = (slim = false) =>
     JSON.stringify({
-      ...payload,
-      facilities: persistedFacilities,
-      notifications: slim ? payload.notifications.slice(0, 15) : payload.notifications,
-      articles: slim
-        ? payload.articles.map((a) =>
-            a.imageUrl && a.imageUrl.startsWith("data:") ? { ...a, imageUrl: "" } : a
-          )
-        : payload.articles,
-      accountSnapshots: slim ? {} : payload.accountSnapshots,
+      savedAt: Date.now(),
+      personaId: payload.personaId,
+      allPersonas: minimalPersonas,
+      savedFavoriteIds: payload.savedFavoriteIds,
+      compareFacilityIds: payload.compareFacilityIds,
+      activeStaffAssignmentId: payload.activeStaffAssignmentId,
+      activeWorkspaceContext: payload.activeWorkspaceContext,
+      userSettings: payload.userSettings,
+      userLocation: payload.userLocation,
+      smartFilters: payload.smartFilters,
+      offlineQueue: slim ? payload.offlineQueue.slice(0, 20) : payload.offlineQueue,
     });
 
   try {

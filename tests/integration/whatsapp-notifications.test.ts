@@ -38,6 +38,7 @@ mockModule("@/lib/memberSession", {
     getServerCaller: async () => caller,
     getCallerFacilityAccessRole: async () => accessRole,
     getCallerAuthorizedFacilityIds: async () => new Set(authorizedFacilities),
+    sanitizeFilterToken: (raw: string) => raw.replace(/[,()*%'"\\;\r\n]/g, "").trim().slice(0, 120),
   },
 });
 
@@ -105,6 +106,14 @@ mockModule("@/lib/supabase/server", {
                           return false;
                         }
                       }
+                      if (filters.recipient_member_code) {
+                        if (
+                          String(r.recipient_member_code || "").toUpperCase() !==
+                          String(filters.recipient_member_code).toUpperCase()
+                        ) {
+                          return false;
+                        }
+                      }
                       if (ltAttempt !== null && Number(r.attempt_count || 0) >= ltAttempt) return false;
                       return true;
                     }),
@@ -153,6 +162,10 @@ mockModule("@/lib/supabase/server", {
             select() {
               let memberCode = "";
               const chain: Record<string, unknown> = {
+                eq(_c: string, v: string) {
+                  memberCode = v.toUpperCase();
+                  return chain;
+                },
                 ilike(_c: string, v: string) {
                   memberCode = v.toUpperCase();
                   return chain;
@@ -171,6 +184,10 @@ mockModule("@/lib/supabase/server", {
             select() {
               let memberCode = "";
               const chain: Record<string, unknown> = {
+                eq(_c: string, v: string) {
+                  memberCode = v.toUpperCase();
+                  return chain;
+                },
                 ilike(_c: string, v: string) {
                   memberCode = v.toUpperCase();
                   return chain;

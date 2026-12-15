@@ -2,9 +2,11 @@ import { NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { withPgClient } from "@/lib/supabase/pgFallback";
 import { getServerCaller } from "@/lib/memberSession";
+import { recordAdminAuditEvent } from "@/lib/server/adminAuditLog";
 import { findExistingCoachById } from "@/lib/server/coachDb";
 import { enforceRateLimit, getClientIp, rateLimitExceededResponse } from "@/lib/server/rateLimit";
 import { findProhibitedMedicalKeyword } from "@/lib/medicalCompliance";
+import { validateImageInput } from "@/lib/server/imageValidation";
 import type { Coach, Facility, MemberRoleClaim, RoleClaimStatus } from "@/types/captenly";
 
 export const dynamic = "force-dynamic";
@@ -154,12 +156,21 @@ export async function POST(request: Request) {
     const cityAr = typeof body.cityAr === "string" ? body.cityAr.trim().slice(0, 80) : "";
     const governorateAr = typeof body.governorateAr === "string" ? body.governorateAr.trim().slice(0, 80) : "";
     const rawDocUrl = typeof body.proofDocumentUrl === "string" ? body.proofDocumentUrl.trim() : "";
-    const proofDocumentUrl =
-      rawDocUrl.startsWith("https://") ||
-      rawDocUrl.startsWith("http://") ||
-      rawDocUrl.startsWith("data:image/")
-        ? rawDocUrl.slice(0, 1_500_000)
-        : null;
+    let proofDocumentUrl: string | null = null;
+    if (rawDocUrl) {
+      const docCheck = validateImageInput(rawDocUrl, { maxBytes: 1_500_000 });
+      if (!docCheck.ok) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: "invalid_proof_document",
+            messageAr: "صيغة أو حجم مستند التوثيق المرفق غير صالحة.",
+          },
+          { status: 400 }
+        );
+      }
+      proofDocumentUrl = docCheck.value;
+    }
     const proofNotesAr = typeof body.proofNotesAr === "string" ? body.proofNotesAr.trim().slice(0, 1200) : null;
     const proposedPayload =
       body.proposedPayload && typeof body.proposedPayload === "object"
@@ -789,6 +800,20 @@ export async function PATCH(request: Request) {
         "/claim"
       );
     }
+
+    await recordAdminAuditEvent({
+      actorEmail: caller.email,
+      actorMemberCode: caller.memberCode,
+      actorIp: getClientIp(request),
+      action: nextStatus === "approved" ? "role_claim_approved" : "role_claim_rejected",
+      targetType: "role_claim",
+      targetId: id,
+      details: {
+        claimType: existing.claimType,
+        applicantMemberCode: existing.applicantMemberCode,
+        ...approvedIds,
+      },
+    });
 
     return NextResponse.json({
       ok: true,

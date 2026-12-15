@@ -1,5 +1,6 @@
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { withPgClient } from "@/lib/supabase/pgFallback";
+import { sanitizeFilterToken } from "@/lib/memberSession";
 
 export type WhatsAppEventType =
   | "attendance_checkin"
@@ -286,16 +287,17 @@ async function resolveRecipientPhoneAndSettings(
 
   if (admin) {
     try {
+      const safeCode = sanitizeFilterToken(code).toUpperCase();
       const [{ data: prefRow }, { data: profileRow }] = await Promise.all([
         admin
           .from("captenly_user_prefs")
           .select("user_settings")
-          .ilike("member_code", code)
+          .eq("member_code", safeCode)
           .maybeSingle(),
         admin
           .from("captenly_profiles")
           .select("phone")
-          .ilike("member_code", code)
+          .eq("member_code", safeCode)
           .maybeSingle(),
       ]);
       if (prefRow?.user_settings && typeof prefRow.user_settings === "object") {
@@ -801,7 +803,10 @@ export async function listWhatsAppDispatches(filter: {
         .order("created_at", { ascending: false })
         .limit(limit);
       if (filter.recipientMemberCode) {
-        query = query.ilike("recipient_member_code", filter.recipientMemberCode.trim());
+        query = query.eq(
+          "recipient_member_code",
+          sanitizeFilterToken(filter.recipientMemberCode).toUpperCase()
+        );
       }
       if (filter.facilityId) {
         query = query.eq("facility_id", filter.facilityId.trim());

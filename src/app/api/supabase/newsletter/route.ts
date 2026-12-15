@@ -12,8 +12,9 @@ export async function POST(request: Request) {
   const rl = await enforceRateLimit({
     bucket: "public:newsletter",
     identifier: getClientIp(request),
-    limit: 10,
-    windowSec: 60,
+    limit: 5,
+    windowSec: 300,
+    failClosed: true,
   });
   if (!rl.allowed) {
     return rateLimitExceededResponse(rl.retryAfterSec);

@@ -103,8 +103,9 @@ export async function POST(request: Request) {
   const rl = await enforceRateLimit({
     bucket: "supabase:demand-radar",
     identifier: getClientIp(request),
-    limit: 20,
-    windowSec: 60,
+    limit: 10,
+    windowSec: 300,
+    failClosed: true,
   });
   if (!rl.allowed) {
     return rateLimitExceededResponse(rl.retryAfterSec);
@@ -123,14 +124,14 @@ export async function POST(request: Request) {
         ? body.targetFacilityNameAr.trim().slice(0, 140)
         : null;
     const fullNameAr =
-      (typeof body.fullNameAr === "string" ? body.fullNameAr.trim() : "") ||
+      (typeof body.fullNameAr === "string" ? body.fullNameAr.trim().slice(0, 120) : "") ||
       (targetFacilityId ? "طلب زائر لتوثيق أكاديمية" : "");
     const phone =
-      (typeof body.phone === "string" ? body.phone.trim() : "") ||
-      caller.phone ||
+      (typeof body.phone === "string" ? body.phone.trim().slice(0, 32) : "") ||
+      (caller.phone ? caller.phone.slice(0, 32) : "") ||
       (targetFacilityId ? caller.memberCode || "web_demand_vote" : "");
-    const city = typeof body.city === "string" ? body.city.trim() : "";
-    const governorate = typeof body.governorate === "string" ? body.governorate.trim() : "";
+    const city = typeof body.city === "string" ? body.city.trim().slice(0, 80) : "";
+    const governorate = typeof body.governorate === "string" ? body.governorate.trim().slice(0, 80) : "";
     const targetSport =
       typeof body.targetSport === "string" && ALLOWED_SPORTS.has(body.targetSport)
         ? body.targetSport

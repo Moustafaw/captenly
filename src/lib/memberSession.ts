@@ -9,11 +9,13 @@ import { withPgClient } from "@/lib/supabase/pgFallback";
 
 export const MEMBER_COOKIE_NAME = "captenly_member_session";
 export const ADMIN_COOKIE_NAME = "captenly_admin_session";
-const MEMBER_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+export const MEMBER_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+export const ADMIN_SESSION_TTL_MS = 4 * 60 * 60 * 1000;
 
 export interface MemberSessionPayload {
   memberCode: string;
   role: AccountRole;
+  sv?: number;
   email?: string;
   phone?: string;
   linkedFacilityId?: string;
@@ -26,6 +28,7 @@ export interface ServerCallerContext {
   isAdmin: boolean;
   memberCode?: string;
   role?: AccountRole;
+  sessionVersion?: number;
   email?: string;
   phone?: string;
   linkedFacilityId?: string;
@@ -46,18 +49,53 @@ function getEphemeralDevSecret(slot: string): string {
   return globalForSecrets.__captenlyEphemeralSecrets[slot];
 }
 
+function derivePurposeSecret(baseSecret: string, purpose: string): string {
+  return crypto.createHmac("sha256", baseSecret).update(purpose).digest("hex");
+}
+
 function getMemberSigningSecret(): string | null {
-  const configured = getAuthSecret() || (process.env.CAPTENLY_ADMIN_KEY || "").trim();
-  if (configured) return configured;
+  const dedicated = (process.env.CAPTENLY_MEMBER_SESSION_SECRET || "").trim();
+  if (dedicated) return derivePurposeSecret(dedicated, "captenly:member_session:v2");
+  const authSecret = getAuthSecret();
+  if (authSecret) return derivePurposeSecret(authSecret, "captenly:member_session:v2");
   if (process.env.NODE_ENV === "production") return null;
   return getEphemeralDevSecret("member_session");
 }
 
 function getAdminSigningSecret(): string | null {
-  const configured = (process.env.AUTH_SECRET || process.env.CAPTENLY_ADMIN_KEY || "").trim();
-  if (configured) return configured;
+  const adminKey = (process.env.CAPTENLY_ADMIN_KEY || "").trim();
+  const dedicated = (process.env.CAPTENLY_ADMIN_SESSION_SECRET || "").trim();
+  if (dedicated) {
+    return derivePurposeSecret(`${dedicated}:${adminKey}`, "captenly:admin_session:v2");
+  }
+  const authSecret = getAuthSecret();
+  if (adminKey && authSecret) {
+    return derivePurposeSecret(`${authSecret}:${adminKey}`, "captenly:admin_session:v2");
+  }
+  if (adminKey) {
+    return derivePurposeSecret(adminKey, "captenly:admin_session:v2");
+  }
   if (process.env.NODE_ENV === "production") return null;
   return getEphemeralDevSecret("admin_session");
+}
+
+export function signAdminSessionToken(exp: number): string | null {
+  const adminSecret = getAdminSigningSecret();
+  if (!adminSecret || !Number.isFinite(exp)) return null;
+  const sig = signValue(`admin:v2:${exp}`, adminSecret);
+  return `${exp}.${sig}`;
+}
+
+export function verifyAdminSessionToken(token: string): boolean {
+  const adminSecret = getAdminSigningSecret();
+  if (!adminSecret || !token) return false;
+  const parts = token.split(".");
+  if (parts.length !== 2) return false;
+  const [expStr, sig] = parts;
+  const exp = Number(expStr);
+  if (!Number.isFinite(exp) || exp <= Date.now()) return false;
+  const expectedSig = signValue(`admin:v2:${exp}`, adminSecret);
+  return Boolean(sig && constantTimeEquals(sig, expectedSig));
 }
 
 function signValue(value: string, secret: string): string {
@@ -87,6 +125,7 @@ export function buildMemberSessionCookieValue(
   const payload: MemberSessionPayload = {
     memberCode: input.memberCode.trim().toUpperCase(),
     role: input.role,
+    sv: typeof input.sv === "number" && Number.isFinite(input.sv) ? input.sv : 1,
     ...(input.email ? { email: input.email.trim().toLowerCase() } : {}),
     ...(input.phone ? { phone: input.phone.trim() } : {}),
     ...(input.linkedFacilityId ? { linkedFacilityId: input.linkedFacilityId.trim() } : {}),
@@ -150,89 +189,209 @@ function verifyMemberToken(token: string): MemberSessionPayload | null {
   }
 }
 
+type ProfileClaimsResult =
+  | {
+      status: "found";
+      claims: {
+        memberCode?: string;
+        role?: AccountRole;
+        sessionVersion: number;
+        email?: string;
+        phone?: string;
+        linkedFacilityId?: string;
+        linkedCoachId?: string;
+      };
+    }
+  | { status: "not_found" }
+  | { status: "db_unconfigured" }
+  | { status: "db_error" };
+
+function parseProfileClaimsRow(row: Record<string, unknown>) {
+  const socialLinks = (row.social_links || {}) as Record<string, unknown>;
+  const colSv = Number(row.session_version);
+  const socialSv = Number(socialLinks._sessionVersion);
+  const sessionVersion =
+    Number.isFinite(colSv) && colSv >= 1
+      ? colSv
+      : Number.isFinite(socialSv) && socialSv >= 1
+        ? socialSv
+        : 1;
+  return {
+    memberCode: typeof row.member_code === "string" ? row.member_code : undefined,
+    role: row.role as AccountRole | undefined,
+    sessionVersion,
+    email: typeof row.email === "string" ? row.email.toLowerCase() : undefined,
+    phone: typeof row.phone === "string" ? row.phone : undefined,
+    linkedFacilityId:
+      typeof socialLinks._linkedFacilityId === "string"
+        ? socialLinks._linkedFacilityId
+        : typeof socialLinks.linkedFacilityId === "string"
+          ? socialLinks.linkedFacilityId
+          : undefined,
+    linkedCoachId:
+      typeof socialLinks._linkedCoachId === "string"
+        ? socialLinks._linkedCoachId
+        : typeof socialLinks.linkedCoachId === "string"
+          ? socialLinks.linkedCoachId
+          : undefined,
+  };
+}
+
 async function lookupProfileClaims(criteria: {
   email?: string;
   memberCode?: string;
-}): Promise<{
-  memberCode?: string;
-  role?: AccountRole;
-  email?: string;
-  phone?: string;
-  linkedFacilityId?: string;
-  linkedCoachId?: string;
-} | null> {
+}): Promise<ProfileClaimsResult> {
   const cleanEmail = criteria.email?.trim().toLowerCase();
   const cleanCode = criteria.memberCode?.trim().toUpperCase();
-  if (!cleanEmail && !cleanCode) return null;
+  if (!cleanEmail && !cleanCode) return { status: "not_found" };
+
+  let sawDbAttempt = false;
+  let sawDbError = false;
 
   const admin = getSupabaseAdminClient();
   if (admin) {
+    sawDbAttempt = true;
     try {
       let query = admin
         .from("captenly_profiles")
-        .select("member_code, role, email, phone, social_links")
+        .select("member_code, role, email, phone, social_links, session_version")
         .limit(1);
       query = cleanEmail ? query.eq("email", cleanEmail) : query.eq("member_code", cleanCode!);
-      const { data, error } = await query;
-      const row = !error && Array.isArray(data) ? (data[0] as Record<string, unknown> | undefined) : undefined;
-      if (row) {
-        const socialLinks = (row.social_links || {}) as Record<string, unknown>;
-        return {
-          memberCode: typeof row.member_code === "string" ? row.member_code : undefined,
-          role: row.role as AccountRole | undefined,
-          email: typeof row.email === "string" ? row.email.toLowerCase() : undefined,
-          phone: typeof row.phone === "string" ? row.phone : undefined,
-          linkedFacilityId:
-            typeof socialLinks._linkedFacilityId === "string"
-              ? socialLinks._linkedFacilityId
-              : typeof socialLinks.linkedFacilityId === "string"
-                ? socialLinks.linkedFacilityId
-                : undefined,
-          linkedCoachId:
-            typeof socialLinks._linkedCoachId === "string"
-              ? socialLinks._linkedCoachId
-              : typeof socialLinks.linkedCoachId === "string"
-                ? socialLinks.linkedCoachId
-                : undefined,
-        };
+      let { data, error } = await query;
+      if (error && (error.code === "42703" || error.code === "PGRST204")) {
+        let fallbackQ = admin
+          .from("captenly_profiles")
+          .select("member_code, role, email, phone, social_links")
+          .limit(1);
+        fallbackQ = cleanEmail ? fallbackQ.eq("email", cleanEmail) : fallbackQ.eq("member_code", cleanCode!);
+        const fb = await fallbackQ;
+        data = fb.data as typeof data;
+        error = fb.error;
       }
+      if (!error) {
+        const row = Array.isArray(data) ? (data[0] as Record<string, unknown> | undefined) : undefined;
+        return row ? { status: "found", claims: parseProfileClaimsRow(row) } : { status: "not_found" };
+      }
+      sawDbError = true;
     } catch {
-      // fall back to pg
+      sawDbError = true;
     }
   }
 
   const pgRes = await withPgClient(async (client) => {
-    const sql = cleanEmail
-      ? `select member_code, role, email, phone, social_links from public.captenly_profiles where lower(email) = lower($1) limit 1`
-      : `select member_code, role, email, phone, social_links from public.captenly_profiles where upper(member_code) = upper($1) limit 1`;
-    const { rows } = await client.query(sql, [cleanEmail || cleanCode]);
-    return rows[0] as Record<string, unknown> | undefined;
+    try {
+      const sql = cleanEmail
+        ? `select member_code, role, email, phone, social_links, session_version from public.captenly_profiles where lower(email) = lower($1) limit 1`
+        : `select member_code, role, email, phone, social_links, session_version from public.captenly_profiles where upper(member_code) = upper($1) limit 1`;
+      const { rows } = await client.query(sql, [cleanEmail || cleanCode]);
+      return rows[0] as Record<string, unknown> | undefined;
+    } catch {
+      const sql = cleanEmail
+        ? `select member_code, role, email, phone, social_links from public.captenly_profiles where lower(email) = lower($1) limit 1`
+        : `select member_code, role, email, phone, social_links from public.captenly_profiles where upper(member_code) = upper($1) limit 1`;
+      const { rows } = await client.query(sql, [cleanEmail || cleanCode]);
+      return rows[0] as Record<string, unknown> | undefined;
+    }
   });
 
-  if (pgRes.ok && pgRes.value) {
-    const row = pgRes.value;
-    const socialLinks = (row.social_links || {}) as Record<string, unknown>;
-    return {
-      memberCode: typeof row.member_code === "string" ? row.member_code : undefined,
-      role: row.role as AccountRole | undefined,
-      email: typeof row.email === "string" ? row.email.toLowerCase() : undefined,
-      phone: typeof row.phone === "string" ? row.phone : undefined,
-      linkedFacilityId:
-        typeof socialLinks._linkedFacilityId === "string"
-          ? socialLinks._linkedFacilityId
-          : typeof socialLinks.linkedFacilityId === "string"
-            ? socialLinks.linkedFacilityId
-            : undefined,
-      linkedCoachId:
-        typeof socialLinks._linkedCoachId === "string"
-          ? socialLinks._linkedCoachId
-          : typeof socialLinks.linkedCoachId === "string"
-            ? socialLinks.linkedCoachId
-            : undefined,
-    };
+  if (pgRes.ok) {
+    return pgRes.value
+      ? { status: "found", claims: parseProfileClaimsRow(pgRes.value) }
+      : { status: "not_found" };
   }
 
-  return null;
+  if (
+    pgRes.errorCode &&
+    pgRes.errorCode !== "db_not_configured" &&
+    pgRes.errorCode !== "missing_postgres_url"
+  ) {
+    sawDbError = true;
+  }
+
+  if (!sawDbAttempt && !sawDbError) {
+    return { status: "db_unconfigured" };
+  }
+  return { status: "db_error" };
+}
+
+export async function bumpMemberSessionVersion(memberCode: string): Promise<number | null> {
+  const cleanCode = memberCode.trim().toUpperCase();
+  if (!cleanCode) return null;
+  const admin = getSupabaseAdminClient();
+  if (admin) {
+    try {
+      const { data, error } = await admin
+        .from("captenly_profiles")
+        .select("session_version, social_links")
+        .eq("member_code", cleanCode)
+        .limit(1);
+      if (!error && Array.isArray(data) && data[0]) {
+        const row = data[0] as { session_version?: number; social_links?: Record<string, unknown> };
+        const social = row.social_links && typeof row.social_links === "object" ? row.social_links : {};
+        const currentSv = Number(row.session_version ?? social._sessionVersion ?? 1) || 1;
+        const nextSv = currentSv + 1;
+        const { error: updErr } = await admin
+          .from("captenly_profiles")
+          .update({
+            session_version: nextSv,
+            social_links: { ...social, _sessionVersion: nextSv },
+            updated_at: new Date().toISOString(),
+          })
+          .eq("member_code", cleanCode);
+        if (!updErr) return nextSv;
+      } else if (error && (error.code === "42703" || error.code === "PGRST204")) {
+        const fb = await admin
+          .from("captenly_profiles")
+          .select("social_links")
+          .eq("member_code", cleanCode)
+          .limit(1);
+        const social =
+          Array.isArray(fb.data) && fb.data[0] && typeof fb.data[0].social_links === "object"
+            ? (fb.data[0].social_links as Record<string, unknown>)
+            : {};
+        const nextSv = (Number(social._sessionVersion ?? 1) || 1) + 1;
+        const { error: updErr } = await admin
+          .from("captenly_profiles")
+          .update({
+            social_links: { ...social, _sessionVersion: nextSv },
+            updated_at: new Date().toISOString(),
+          })
+          .eq("member_code", cleanCode);
+        if (!updErr) return nextSv;
+      }
+    } catch {
+      // fall through to PG
+    }
+  }
+
+  const pgRes = await withPgClient(async (client) => {
+    try {
+      const { rows } = await client.query(
+        `update public.captenly_profiles
+         set session_version = coalesce(session_version, 1) + 1,
+             updated_at = now()
+         where upper(member_code) = upper($1)
+         returning session_version`,
+        [cleanCode]
+      );
+      return Number((rows[0] as { session_version?: number } | undefined)?.session_version ?? 0) || null;
+    } catch {
+      const { rows } = await client.query(
+        `update public.captenly_profiles
+         set social_links = jsonb_set(
+           coalesce(social_links, '{}'::jsonb),
+           '{_sessionVersion}',
+           to_jsonb(coalesce((social_links->>'_sessionVersion')::int, 1) + 1)
+         ),
+         updated_at = now()
+         where upper(member_code) = upper($1)
+         returning (social_links->>'_sessionVersion')::int as sv`,
+        [cleanCode]
+      );
+      return Number((rows[0] as { sv?: number } | undefined)?.sv ?? 0) || null;
+    }
+  });
+  return pgRes.ok ? pgRes.value : null;
 }
 
 export async function isCallerAdmin(): Promise<boolean> {
@@ -259,17 +418,8 @@ export async function isCallerAdmin(): Promise<boolean> {
     try {
       const cookieStore = await cookies();
       const token = cookieStore.get(ADMIN_COOKIE_NAME)?.value || "";
-      const parts = token.split(".");
-      if (parts.length === 2) {
-        const [expStr, sig] = parts;
-        const exp = Number(expStr);
-        const adminSecret = getAdminSigningSecret();
-        if (adminSecret && Number.isFinite(exp) && exp > Date.now()) {
-          const expectedSig = signValue(`admin:${exp}`, adminSecret);
-          if (constantTimeEquals(sig, expectedSig)) {
-            return true;
-          }
-        }
+      if (verifyAdminSessionToken(token)) {
+        return true;
       }
     } catch {
       // cookies() outside request scope
@@ -310,31 +460,77 @@ export async function getServerCaller(): Promise<ServerCallerContext> {
     cookiePayload.email.toLowerCase() === googleEmail.toLowerCase();
 
   if (cookiePayload && cookieMatchesGoogle) {
-    const dbClaims = await lookupProfileClaims({ memberCode: cookiePayload.memberCode });
-    return {
-      authenticated: true,
-      isAdmin,
-      memberCode: cookiePayload.memberCode,
-      role: dbClaims?.role || cookiePayload.role,
-      email: dbClaims?.email || cookiePayload.email || googleEmail,
-      phone: dbClaims?.phone || cookiePayload.phone,
-      linkedFacilityId: dbClaims?.linkedFacilityId || cookiePayload.linkedFacilityId,
-      linkedCoachId: dbClaims?.linkedCoachId || cookiePayload.linkedCoachId,
-    };
+    const dbRes = await lookupProfileClaims({ memberCode: cookiePayload.memberCode });
+    if (dbRes.status === "found") {
+      const dbClaims = dbRes.claims;
+      const cookieSv = typeof cookiePayload.sv === "number" ? cookiePayload.sv : 1;
+      if (cookieSv !== dbClaims.sessionVersion) {
+        return isAdmin
+          ? { authenticated: true, isAdmin: true, role: "super_admin" }
+          : { authenticated: false, isAdmin: false };
+      }
+      return {
+        authenticated: true,
+        isAdmin,
+        memberCode: dbClaims.memberCode || cookiePayload.memberCode,
+        role: dbClaims.role || "adult_athlete",
+        sessionVersion: dbClaims.sessionVersion,
+        email: dbClaims.email || cookiePayload.email || googleEmail,
+        phone: dbClaims.phone,
+        linkedFacilityId: dbClaims.linkedFacilityId,
+        linkedCoachId: dbClaims.linkedCoachId,
+      };
+    }
+
+    // Fail closed when profile row is deleted/missing or DB errored;
+    // allow cookie fallback ONLY outside production when DB is explicitly unconfigured (unit tests).
+    if (dbRes.status === "db_unconfigured" && process.env.NODE_ENV !== "production") {
+      return {
+        authenticated: true,
+        isAdmin,
+        memberCode: cookiePayload.memberCode,
+        role: cookiePayload.role,
+        sessionVersion: cookiePayload.sv ?? 1,
+        email: cookiePayload.email || googleEmail,
+        phone: cookiePayload.phone,
+        linkedFacilityId: cookiePayload.linkedFacilityId,
+        linkedCoachId: cookiePayload.linkedCoachId,
+      };
+    }
+
+    return isAdmin
+      ? { authenticated: true, isAdmin: true, role: "super_admin" }
+      : { authenticated: false, isAdmin: false };
   }
 
   if (googleEmail) {
-    const dbClaims = await lookupProfileClaims({ email: googleEmail });
-    return {
-      authenticated: true,
-      isAdmin,
-      memberCode: dbClaims?.memberCode,
-      role: dbClaims?.role || "adult_athlete",
-      email: googleEmail,
-      phone: dbClaims?.phone,
-      linkedFacilityId: dbClaims?.linkedFacilityId,
-      linkedCoachId: dbClaims?.linkedCoachId,
-    };
+    const dbRes = await lookupProfileClaims({ email: googleEmail });
+    if (dbRes.status === "found") {
+      const dbClaims = dbRes.claims;
+      return {
+        authenticated: true,
+        isAdmin,
+        memberCode: dbClaims.memberCode,
+        role: dbClaims.role || "adult_athlete",
+        sessionVersion: dbClaims.sessionVersion,
+        email: googleEmail,
+        phone: dbClaims.phone,
+        linkedFacilityId: dbClaims.linkedFacilityId,
+        linkedCoachId: dbClaims.linkedCoachId,
+      };
+    }
+    if (dbRes.status === "not_found" || (dbRes.status === "db_unconfigured" && process.env.NODE_ENV !== "production")) {
+      return {
+        authenticated: true,
+        isAdmin,
+        role: "adult_athlete",
+        sessionVersion: 1,
+        email: googleEmail,
+      };
+    }
+    return isAdmin
+      ? { authenticated: true, isAdmin: true, role: "super_admin" }
+      : { authenticated: false, isAdmin: false };
   }
 
   if (isAdmin) {

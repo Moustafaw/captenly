@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { withPgClient } from "@/lib/supabase/pgFallback";
-import { getServerCaller, hasFacilityStaffAccess, type ServerCallerContext } from "@/lib/memberSession";
+import { getServerCaller, hasFacilityStaffAccess, sanitizeFilterToken, type ServerCallerContext } from "@/lib/memberSession";
 import type {
   MinorAthleteProfile,
   PersonalBestRecord,
@@ -10,55 +10,9 @@ import type {
 
 export const runtime = "nodejs";
 
-async function ensureUserStateTablesViaPg() {
-  await withPgClient(async (client) => {
-    await client.query(`
-      create table if not exists public.captenly_pb_records (
-        id text primary key,
-        member_code text not null,
-        athlete_id text not null,
-        payload jsonb not null,
-        updated_at timestamptz default now()
-      );
-      create table if not exists public.captenly_skill_evaluations (
-        athlete_id text primary key,
-        member_code text not null,
-        payload jsonb not null,
-        updated_at timestamptz default now()
-      );
-      create table if not exists public.captenly_minor_athletes (
-        id text primary key,
-        parent_member_code text not null,
-        child_member_code text,
-        full_name_ar text,
-        payload jsonb not null,
-        updated_at timestamptz default now()
-      );
-      create table if not exists public.captenly_user_prefs (
-        member_code text primary key,
-        favorites jsonb default '[]'::jsonb,
-        compare_ids jsonb default '[]'::jsonb,
-        user_settings jsonb default '{}'::jsonb,
-        user_location jsonb default '{}'::jsonb,
-        updated_at timestamptz default now()
-      );
-      alter table public.captenly_pb_records enable row level security;
-      alter table public.captenly_skill_evaluations enable row level security;
-      alter table public.captenly_minor_athletes enable row level security;
-      alter table public.captenly_user_prefs enable row level security;
-      alter table public.captenly_minor_athletes add column if not exists child_member_code text;
-      alter table public.captenly_minor_athletes add column if not exists full_name_ar text;
-    `);
-    return true;
-  });
-}
-
 async function withUserStatePg<T>(
   fn: (client: import("pg").Client) => Promise<T>
 ): Promise<{ ok: true; value: T } | { ok: false; errorCode: string }> {
-  const first = await withPgClient(fn);
-  if (first.ok || first.errorCode !== "42P01") return first;
-  await ensureUserStateTablesViaPg();
   return withPgClient(fn);
 }
 
@@ -74,18 +28,29 @@ async function isProviderLinkedToAthlete(
   const admin = getSupabaseAdminClient();
   if (admin) {
     try {
-      let query = admin
-        .from("captenly_session_ledgers")
-        .select("coach_id, facility_id")
-        .limit(40);
-      if (athleteId) {
-        query = query.or(`member_code.eq.${memberCode},athlete_id.eq.${athleteId}`);
-      } else {
-        query = query.eq("member_code", memberCode);
+      const cleanCode = sanitizeFilterToken(memberCode).toUpperCase();
+      const cleanAthlete = athleteId ? sanitizeFilterToken(athleteId) : "";
+      const queries: Array<Promise<{ data: unknown[] | null; error: unknown }>> = [
+        admin
+          .from("captenly_session_ledgers")
+          .select("coach_id, facility_id")
+          .eq("member_code", cleanCode)
+          .limit(40) as unknown as Promise<{ data: unknown[] | null; error: unknown }>,
+      ];
+      if (cleanAthlete) {
+        queries.push(
+          admin
+            .from("captenly_session_ledgers")
+            .select("coach_id, facility_id")
+            .eq("athlete_id", cleanAthlete)
+            .limit(40) as unknown as Promise<{ data: unknown[] | null; error: unknown }>
+        );
       }
-      const { data, error } = await query;
-      if (!error && Array.isArray(data)) {
-        rows = data as typeof rows;
+      const results = await Promise.all(queries);
+      for (const res of results) {
+        if (!res.error && Array.isArray(res.data)) {
+          rows.push(...(res.data as typeof rows));
+        }
       }
     } catch {
       // fall through

@@ -94,6 +94,7 @@ mockModule("@/lib/memberSession", {
   exports: {
     attachMemberSessionCookie: (res: Response) => res,
     clearMemberSessionCookie: (res: Response) => res,
+    bumpMemberSessionVersion: async () => 2,
     getServerCaller: async () => ({ authenticated: false, isAdmin: false }),
   },
 });

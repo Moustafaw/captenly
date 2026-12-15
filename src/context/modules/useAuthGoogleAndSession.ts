@@ -7,6 +7,7 @@ import { buildSelfRegisteredCoach, getDeterministicCoachId } from "@/lib/coachPr
 import { resolveGovernorateFromCity } from "@/lib/facilityPricing";
 import {
   buildRoleTitleMap,
+  clearPersistedLocalState,
   generateDeterministicEmailMemberCode,
   getDefaultWorkspaceContextForPersona,
   getProfileSyncKey,
@@ -433,11 +434,7 @@ export function createAuthSessionActions({
       }
     }
     if (typeof window !== "undefined") {
-      try {
-        window.sessionStorage.removeItem("captenly_pending_onboarding_email");
-      } catch {
-        // ignore storage errors
-      }
+      clearPersistedLocalState();
       fetch("/api/auth/member-auth", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -494,11 +491,7 @@ export function createAuthSessionActions({
             };
           }
         }
-        try {
-          window.sessionStorage.removeItem("captenly_pending_onboarding_email");
-        } catch {
-          // ignore storage errors
-        }
+        clearPersistedLocalState();
       } catch {
         return {
           ok: false,

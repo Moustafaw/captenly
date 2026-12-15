@@ -2,16 +2,34 @@ import { NextResponse, type NextRequest } from "next/server";
 
 function buildAllowedOrigins(req: NextRequest): Set<string> {
   const allowed = new Set<string>([
-    req.nextUrl.origin,
     "https://captenly.vercel.app",
     "https://captenly.com",
     "https://www.captenly.com",
   ]);
 
+  if (process.env.NODE_ENV !== "production") {
+    allowed.add(req.nextUrl.origin);
+  }
+
+  if (process.env.VERCEL === "1") {
+    for (const vercelHost of [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL]) {
+      const clean = (vercelHost || "").trim();
+      if (clean && !clean.includes("/") && !clean.includes(" ")) {
+        allowed.add(`https://${clean}`);
+      }
+    }
+  }
+
+  const envOrigins = (process.env.ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
   for (const rawUrl of [
     process.env.AUTH_URL,
     process.env.NEXTAUTH_URL,
     process.env.NEXT_PUBLIC_SITE_URL,
+    ...envOrigins,
   ]) {
     if (!rawUrl) continue;
     try {
@@ -22,6 +40,22 @@ function buildAllowedOrigins(req: NextRequest): Set<string> {
   }
 
   return allowed;
+}
+
+const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+const CSRF_EXEMPT_PREFIXES = ["/api/auth/callback/", "/api/whatsapp/webhook", "/api/cron/"];
+
+function isMutatingCsrfExempt(pathname: string): boolean {
+  return CSRF_EXEMPT_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+}
+
+function isAllowedRefererOrigin(refererHeader: string, req: NextRequest): boolean {
+  try {
+    const refOrigin = new URL(refererHeader.trim()).origin;
+    return isAllowedOrigin(refOrigin, req);
+  } catch {
+    return false;
+  }
 }
 
 function isLocalHostname(hostname: string): boolean {
@@ -120,6 +154,51 @@ export function middleware(req: NextRequest) {
       blocked.headers.set("Vary", "Origin");
       applyHstsIfProductionHttps(req, blocked);
       return blocked;
+    }
+
+    if (MUTATING_METHODS.has(req.method) && !isMutatingCsrfExempt(pathname)) {
+      const secFetchSite = (req.headers.get("sec-fetch-site") || "").trim().toLowerCase();
+      const referer = (req.headers.get("referer") || "").trim();
+      const cookieHdr = req.headers.get("cookie") || "";
+      const hasSessionCookie =
+        cookieHdr.includes("captenly_member_session=") ||
+        cookieHdr.includes("captenly_admin_session=");
+
+      if (secFetchSite === "cross-site") {
+        const blocked = NextResponse.json(
+          { ok: false, error: "forbidden_csrf_origin" },
+          { status: 403 }
+        );
+        blocked.headers.set("Vary", "Origin");
+        applyHstsIfProductionHttps(req, blocked);
+        return blocked;
+      }
+
+      if (!origin && referer && !isAllowedRefererOrigin(referer, req)) {
+        const blocked = NextResponse.json(
+          { ok: false, error: "forbidden_csrf_origin" },
+          { status: 403 }
+        );
+        blocked.headers.set("Vary", "Origin");
+        applyHstsIfProductionHttps(req, blocked);
+        return blocked;
+      }
+
+      if (
+        process.env.NODE_ENV === "production" &&
+        hasSessionCookie &&
+        !origin &&
+        !referer &&
+        secFetchSite !== "same-origin"
+      ) {
+        const blocked = NextResponse.json(
+          { ok: false, error: "missing_csrf_origin" },
+          { status: 403 }
+        );
+        blocked.headers.set("Vary", "Origin");
+        applyHstsIfProductionHttps(req, blocked);
+        return blocked;
+      }
     }
 
     if (req.method === "OPTIONS") {

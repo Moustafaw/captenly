@@ -18,8 +18,12 @@ export function getAuthInstance(): AuthResult | null {
   }
 
   if (!cachedAuth) {
+    const isProd = process.env.NODE_ENV === "production";
+    const hasExplicitHostEnv = Boolean(
+      process.env.AUTH_URL || process.env.NEXTAUTH_URL || process.env.VERCEL === "1"
+    );
     cachedAuth = NextAuth({
-      trustHost: true,
+      trustHost: isProd ? hasExplicitHostEnv : true,
       secret: getAuthSecret(),
       providers: [
         Google({

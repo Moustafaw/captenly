@@ -54,6 +54,7 @@ mockModule("@/lib/memberSession", {
       cookieClearedCount += 1;
       return res;
     },
+    bumpMemberSessionVersion: async () => 2,
   },
 });
 

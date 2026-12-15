@@ -875,12 +875,13 @@ export async function GET(request: Request) {
   const rl = await enforceRateLimit({
     bucket: "places:search",
     identifier: getClientIp(request),
-    limit: 60,
+    limit: 30,
     windowSec: 60,
   });
   if (!rl.allowed) {
     return rateLimitExceededResponse(rl.retryAfterSec);
   }
+  const cacheHeaders = { "Cache-Control": "public, max-age=300, s-maxage=600" };
 
   const apiKey = process.env.GOOGLE_PLACES_SERVER_API_KEY?.trim();
 
@@ -975,12 +976,15 @@ export async function GET(request: Request) {
   const now = Date.now();
   const cachedEntry = placesQueryCache.get(cacheKey);
   if (cachedEntry && now - cachedEntry.fetchedAt < FRESH_TTL_MS && cachedEntry.places.length > 0) {
-    return NextResponse.json({
-      ok: true,
-      places: cachedEntry.places,
-      scope: cachedEntry.scope,
-      source: "cache",
-    });
+    return NextResponse.json(
+      {
+        ok: true,
+        places: cachedEntry.places,
+        scope: cachedEntry.scope,
+        source: "cache",
+      },
+      { headers: cacheHeaders }
+    );
   }
 
   const fetchGoogleSearchText = async (
@@ -1185,9 +1189,12 @@ export async function GET(request: Request) {
     });
   }
 
-  return NextResponse.json({
-    ok: true,
-    places: finalPlaces,
-    source: "osm",
-  });
+  return NextResponse.json(
+    {
+      ok: true,
+      places: finalPlaces,
+      source: "osm",
+    },
+    { headers: cacheHeaders }
+  );
 }

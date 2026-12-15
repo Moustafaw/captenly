@@ -7,6 +7,7 @@ import { attachMemberSessionCookie, getServerCaller } from "@/lib/memberSession"
 import { getDeterministicCoachId } from "@/lib/coachProvisioning";
 import { ensureSelfRegisteredCoachInDb } from "@/lib/server/coachDb";
 import { findProhibitedMedicalKeyword } from "@/lib/medicalCompliance";
+import { validateImageInput } from "@/lib/server/imageValidation";
 
 export const dynamic = "force-dynamic";
 
@@ -527,9 +528,12 @@ export async function POST(request: Request) {
     const existingGov = typeof existingRow?.governorate === "string" ? existingRow.governorate : "";
     const effectiveGov = incomingGov || existingGov || null;
 
+    const existingSv =
+      Number(existingRow?.session_version ?? existingSocial._sessionVersion ?? 1) || 1;
     const sessionCookieInput = {
       memberCode: effectiveMemberCode,
       role: (effectiveRole === "super_admin" ? "super_admin" : dbRole) as AccountRole,
+      sv: existingSv,
       email: effectiveEmail || caller.email,
       phone: effectivePhone || caller.phone,
       linkedFacilityId: effectiveLinkedFacilityId,
@@ -561,6 +565,10 @@ export async function POST(request: Request) {
 
     const mergedSocialLinks: Record<string, unknown> = {
       ...cleanIncomingSocial,
+      ...(typeof existingSocial._emailVerified === "boolean"
+        ? { _emailVerified: existingSocial._emailVerified }
+        : {}),
+      ...(existingSv > 1 ? { _sessionVersion: existingSv } : {}),
       ...(effectiveLinkedFacilityId ? { _linkedFacilityId: effectiveLinkedFacilityId } : {}),
       ...(effectiveLinkedCoachId ? { _linkedCoachId: effectiveLinkedCoachId } : {}),
       ...(incomingIntent ? { _accountIntent: incomingIntent } : {}),
@@ -588,7 +596,18 @@ export async function POST(request: Request) {
     };
 
     if (typeof body.avatarUrl === "string" && body.avatarUrl.trim()) {
-      baseRecord.avatar_url = body.avatarUrl.trim();
+      const avatarCheck = validateImageInput(body.avatarUrl, { maxBytes: 512 * 1024 });
+      if (!avatarCheck.ok) {
+        return NextResponse.json(
+          {
+            persisted: false,
+            error: "invalid_avatar_image",
+            messageAr: "صيغة أو حجم صورة الملف الشخصي غير صالحة.",
+          },
+          { status: 400 }
+        );
+      }
+      baseRecord.avatar_url = avatarCheck.value;
     } else if (typeof existingRow?.avatar_url === "string" && existingRow.avatar_url.trim()) {
       baseRecord.avatar_url = existingRow.avatar_url.trim();
     }

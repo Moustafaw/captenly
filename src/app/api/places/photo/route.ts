@@ -1,4 +1,7 @@
 import { NextResponse } from "next/server";
+import { enforceRateLimit, getClientIp, rateLimitExceededResponse } from "@/lib/server/rateLimit";
+import { validatePublicHttpsUrl } from "@/lib/server/ssrfGuard";
+import { detectImageMagicBytes } from "@/lib/server/imageValidation";
 
 export const dynamic = "force-dynamic";
 
@@ -123,8 +126,12 @@ async function fetchSafeImageBytes(
     IMAGE_BYTES_CACHE.delete(startUrl);
   }
 
-  let currentUrl = isSafePublicHttpUrl(startUrl);
-  if (!currentUrl) return null;
+  const checkStart = await validatePublicHttpsUrl(startUrl, {
+    allowedHostCheck: isTrustedImageRedirectHost,
+    resolveDns: true,
+  });
+  if (!checkStart.ok) return null;
+  let currentUrl = checkStart.url;
 
   try {
     let res: Response | null = null;
@@ -142,9 +149,13 @@ async function fetchSafeImageBytes(
       if (res.status >= 300 && res.status < 400) {
         const loc = res.headers.get("location");
         if (!loc) return null;
-        const nextUrl = isSafePublicHttpUrl(new URL(loc, currentUrl.origin).toString());
-        if (!nextUrl) return null;
-        currentUrl = nextUrl;
+        const nextResolved = new URL(loc, currentUrl.origin).toString();
+        const nextCheck = await validatePublicHttpsUrl(nextResolved, {
+          allowedHostCheck: isTrustedImageRedirectHost,
+          resolveDns: true,
+        });
+        if (!nextCheck.ok) return null;
+        currentUrl = nextCheck.url;
         continue;
       }
       break;
@@ -157,15 +168,18 @@ async function fetchSafeImageBytes(
     const bytes = await readBoundedResponseBytes(res, MAX_IMAGE_BYTES);
     if (!bytes) return null;
 
+    const magicMime = detectImageMagicBytes(new Uint8Array(bytes), { allowIco: true });
+    if (!magicMime) return null;
+
     if (bytes.byteLength <= MAX_CACHED_IMAGE_BYTES) {
       setLruCacheEntry(
         IMAGE_BYTES_CACHE,
         startUrl,
-        { bytes, contentType: rawContentType, ts: now },
+        { bytes, contentType: magicMime, ts: now },
         MAX_CACHE_ENTRIES
       );
     }
-    return { bytes, contentType: rawContentType };
+    return { bytes, contentType: magicMime };
   } catch {
     return null;
   }
@@ -216,44 +230,13 @@ function isTrustedImageRedirectHost(hostname: string): boolean {
   return false;
 }
 
-function isSafePublicHttpUrl(raw?: string | null): URL | null {
+async function isSafeTrustedImageUrl(raw?: string | null): Promise<string | null> {
   if (!raw) return null;
-  try {
-    const parsed = new URL(raw.trim());
-    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
-    if (parsed.username || parsed.password) return null;
-    const rawHost = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
-    if (
-      !rawHost ||
-      rawHost === "localhost" ||
-      rawHost.endsWith(".local") ||
-      rawHost.endsWith(".internal") ||
-      rawHost === "0.0.0.0" ||
-      rawHost === "::" ||
-      rawHost === "::1" ||
-      rawHost === "0:0:0:0:0:0:0:0" ||
-      rawHost === "0:0:0:0:0:0:0:1"
-    ) {
-      return null;
-    }
-    if (
-      /^0\./.test(rawHost) ||
-      /^127\./.test(rawHost) ||
-      /^10\./.test(rawHost) ||
-      /^192\.168\./.test(rawHost) ||
-      /^169\.254\./.test(rawHost) ||
-      /^172\.(1[6-9]|2\d|3[0-1])\./.test(rawHost) ||
-      /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(rawHost) ||
-      /^(::ffff:|fe80|fc00|fd[0-9a-f]{2})/i.test(rawHost) ||
-      /^\d+$/.test(rawHost) ||
-      /^0x[0-9a-f]+$/i.test(rawHost)
-    ) {
-      return null;
-    }
-    return parsed;
-  } catch {
-    return null;
-  }
+  const check = await validatePublicHttpsUrl(raw, {
+    allowedHostCheck: isTrustedImageRedirectHost,
+    resolveDns: false,
+  });
+  return check.ok ? check.url.toString() : null;
 }
 
 async function resolveGooglePlacePhoto(photoName: string): Promise<string | null> {
@@ -270,7 +253,7 @@ async function resolveGooglePlacePhoto(photoName: string): Promise<string | null
     );
     if (!res.ok) return null;
     const data = (await res.json()) as { photoUri?: string };
-    return isSafePublicHttpUrl(data?.photoUri)?.toString() || null;
+    return await isSafeTrustedImageUrl(data?.photoUri);
   } catch {
     return null;
   }
@@ -325,8 +308,8 @@ async function queryWikipediaPageImages(lang: "ar" | "en", titles: string[]): Pr
     const pages = data?.query?.pages ? Object.values(data.query.pages) : [];
     for (const page of pages) {
       const candidate = page?.thumbnail?.source || page?.original?.source;
-      const safe = isSafePublicHttpUrl(candidate);
-      if (safe) return safe.toString();
+      const safe = await isSafeTrustedImageUrl(candidate);
+      if (safe) return safe;
     }
   } catch {
     // Ignore wiki lookup errors
@@ -372,8 +355,8 @@ async function searchWikipediaClubImage(lang: "ar" | "en", queryTitle: string): 
       if (lang === "ar" && !/(نادي|ستاد|إستاد|اوليمبي|أوليمبي|مركز)/.test(pageTitle)) continue;
       if (tokens.length > 0 && !tokens.some((tok) => pageTitle.includes(tok))) continue;
       const candidate = page?.thumbnail?.source || page?.original?.source;
-      const safe = isSafePublicHttpUrl(candidate);
-      if (safe) return safe.toString();
+      const safe = await isSafeTrustedImageUrl(candidate);
+      if (safe) return safe;
     }
   } catch {
     // Ignore wiki search failures
@@ -381,88 +364,30 @@ async function searchWikipediaClubImage(lang: "ar" | "en", queryTitle: string): 
   return null;
 }
 
-function extractMetaImageFromHtml(html: string, baseUrl: URL): string | null {
-  const patterns = [
-    /<meta[^>]+(?:property|name)=["']og:image(?::secure_url)?["'][^>]+content=["']([^"']+)["'][^>]*>/i,
-    /<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']og:image(?::secure_url)?["'][^>]*>/i,
-    /<meta[^>]+(?:property|name)=["']twitter:image(?::src)?["'][^>]+content=["']([^"']+)["'][^>]*>/i,
-    /<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']twitter:image(?::src)?["'][^>]*>/i,
-    /<link[^>]+rel=["'][^"']*apple-touch-icon[^"']*["'][^>]+href=["']([^"']+)["'][^>]*>/i,
-    /<link[^>]+href=["']([^"']+)["'][^>]+rel=["'][^"']*apple-touch-icon[^"']*["'][^>]*>/i,
-    /<link[^>]+rel=["'](?:shortcut\s+)?icon["'][^>]+href=["']([^"']+)["'][^>]*>/i,
-  ];
-  for (const regex of patterns) {
-    const match = html.match(regex);
-    if (match?.[1]) {
-      try {
-        const resolved = new URL(match[1].trim(), baseUrl.origin);
-        const safe = isSafePublicHttpUrl(resolved.toString());
-        if (safe) return safe.toString();
-      } catch {
-        // continue trying other patterns
-      }
-    }
-  }
-  return null;
-}
-
 async function resolveWebsiteImageOrLogo(websiteRaw: string): Promise<string | null> {
-  const parsed = isSafePublicHttpUrl(websiteRaw);
-  if (!parsed) return null;
-  const host = parsed.hostname.toLowerCase();
+  const check = await validatePublicHttpsUrl(websiteRaw, { resolveDns: true });
+  if (!check.ok) return null;
+  const host = check.url.hostname.toLowerCase();
   if (SOCIAL_ONLY_HOSTS.has(host)) return null;
 
-  try {
-    const res = await fetch(parsed.toString(), {
-      headers: {
-        "User-Agent": "Mozilla/5.0 (compatible; CaptenlyBot/1.0)",
-        Accept: "text/html,application/xhtml+xml",
-      },
-      redirect: "manual",
-      signal: AbortSignal.timeout(2500),
-      cache: "no-store",
-    });
-    if (res.status >= 300 && res.status < 400) {
-      const location = res.headers.get("location");
-      const redirectUrl = location ? isSafePublicHttpUrl(new URL(location, parsed.origin).toString()) : null;
-      if (!redirectUrl || SOCIAL_ONLY_HOSTS.has(redirectUrl.hostname.toLowerCase())) {
-        return null;
-      }
-      const followed = await fetch(redirectUrl.toString(), {
-        headers: {
-          "User-Agent": "Mozilla/5.0 (compatible; CaptenlyBot/1.0)",
-          Accept: "text/html,application/xhtml+xml",
-        },
-        redirect: "manual",
-        signal: AbortSignal.timeout(2000),
-        cache: "no-store",
-      });
-      if (followed.ok) {
-        const ctype = (followed.headers.get("content-type") || "").toLowerCase();
-        if (ctype.includes("text/html") || ctype.includes("application/xhtml")) {
-          const html = (await followed.text()).slice(0, 65000);
-          const metaImg = extractMetaImageFromHtml(html, redirectUrl);
-          if (metaImg) return metaImg;
-        }
-      }
-    } else if (res.ok) {
-      const ctype = (res.headers.get("content-type") || "").toLowerCase();
-      if (ctype.includes("text/html") || ctype.includes("application/xhtml")) {
-        const html = (await res.text()).slice(0, 65000);
-        const metaImg = extractMetaImageFromHtml(html, parsed);
-        if (metaImg) return metaImg;
-      }
-    }
-  } catch {
-    // Fall back to domain icon service below
-  }
-
+  // H-7: Avoid arbitrary server-side HTML scraping of visitor-supplied domains;
+  // resolve domain branding safely via trusted favicon CDN only.
   return `https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=${encodeURIComponent(
-    parsed.origin
+    check.url.origin
   )}&size=256`;
 }
 
 export async function GET(request: Request) {
+  const rl = await enforceRateLimit({
+    bucket: "places:photo",
+    identifier: getClientIp(request),
+    limit: 40,
+    windowSec: 60,
+  });
+  if (!rl.allowed) {
+    return rateLimitExceededResponse(rl.retryAfterSec);
+  }
+
   const { searchParams } = new URL(request.url);
   const nameAr = (searchParams.get("name") || "").trim();
   const nameEn = (searchParams.get("en") || "").trim();
@@ -473,27 +398,33 @@ export async function GET(request: Request) {
 
   const cacheKey = `${photoName}|${directImg}|${wikiParam}|${website}|${nameAr}|${nameEn}`.toLowerCase();
 
-  // 1. Direct verified OSM image tag — strict allowlist to prevent Open Redirect (F-009)
+  // 1. Direct verified OSM image tag — strict HTTPS + allowlist + DNS validation
   if (directImg) {
-    const safeDirect = isSafePublicHttpUrl(directImg);
-    if (!safeDirect || !isTrustedImageRedirectHost(safeDirect.hostname)) {
+    const safeCheck = await validatePublicHttpsUrl(directImg, {
+      allowedHostCheck: isTrustedImageRedirectHost,
+      resolveDns: true,
+    });
+    if (!safeCheck.ok) {
       return NextResponse.json(
         { ok: false, error: "untrusted_image_host" },
         { status: 400 }
       );
     }
-    return NextResponse.redirect(safeDirect.toString(), {
+    return NextResponse.redirect(safeCheck.url.toString(), {
       status: 302,
       headers: { "Cache-Control": "public, max-age=86400, s-maxage=86400" },
     });
   }
 
   // Reject unsafe website SSRF targets before proceeding
-  if (website && !isSafePublicHttpUrl(website)) {
-    return NextResponse.json(
-      { ok: false, error: "unsafe_website_url" },
-      { status: 400 }
-    );
+  if (website) {
+    const siteCheck = await validatePublicHttpsUrl(website, { resolveDns: true });
+    if (!siteCheck.ok) {
+      return NextResponse.json(
+        { ok: false, error: "unsafe_website_url" },
+        { status: 400 }
+      );
+    }
   }
 
   const cached = getLruCacheEntry(PHOTO_CACHE, cacheKey);

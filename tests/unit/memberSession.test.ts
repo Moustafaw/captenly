@@ -15,17 +15,23 @@ import {
   getServerCaller,
   MEMBER_COOKIE_NAME,
   sanitizeFilterToken,
+  signAdminSessionToken,
 } from "@/lib/memberSession";
 
 const ENV_KEYS = [
   "AUTH_SECRET",
   "NEXTAUTH_SECRET",
+  "CAPTENLY_MEMBER_SESSION_SECRET",
+  "CAPTENLY_ADMIN_SESSION_SECRET",
   "CAPTENLY_ADMIN_KEY",
   "CAPTENLY_ADMIN_EMAILS",
   "NODE_ENV",
   "NEXT_PUBLIC_SUPABASE_URL",
+  "SUPABASE_URL",
   "SUPABASE_SERVICE_ROLE_KEY",
+  "SUPABASE_SECRET_KEY",
   "POSTGRES_URL",
+  "POSTGRES_URL_NON_POOLING",
   "DATABASE_URL",
 ] as const;
 
@@ -85,8 +91,12 @@ describe("memberSession: HMAC signing, verification, expiry & sanitization", () 
 
     const [encoded, sig] = token.split(".");
     assert.ok(encoded && sig);
-    const expectedSig = crypto
+    const derivedMemberKey = crypto
       .createHmac("sha256", process.env.AUTH_SECRET!)
+      .update("captenly:member_session:v2")
+      .digest("hex");
+    const expectedSig = crypto
+      .createHmac("sha256", derivedMemberKey)
       .update(encoded)
       .digest("hex");
     assert.equal(sig, expectedSig);
@@ -148,21 +158,28 @@ describe("memberSession: HMAC signing, verification, expiry & sanitization", () 
     assert.equal(expiredCaller.authenticated, false);
   });
 
-  it("verifies signed admin cookie when CAPTENLY_ADMIN_KEY is configured", async () => {
+  it("verifies signed admin cookie with separate purpose secret and rejects CAPTENLY_ADMIN_KEY-signed member cookies (H-4)", async () => {
     process.env.CAPTENLY_ADMIN_KEY = "admin-key-secret";
     const exp = Date.now() + 60_000;
-    const sig = crypto
-      .createHmac("sha256", process.env.AUTH_SECRET!)
-      .update(`admin:${exp}`)
-      .digest("hex");
+    const adminToken = signAdminSessionToken(exp);
+    assert.ok(adminToken);
 
     const adminCaller = await runWithRequestCookies(
-      { [ADMIN_COOKIE_NAME]: `${exp}.${sig}` },
+      { [ADMIN_COOKIE_NAME]: adminToken! },
       () => getServerCaller()
     );
     assert.equal(adminCaller.authenticated, true);
     assert.equal(adminCaller.isAdmin, true);
     assert.equal(adminCaller.role, "super_admin");
+
+    // Admin signing key alone must NEVER validate a forged member session cookie in production
+    const env = process.env as Record<string, string | undefined>;
+    delete env.AUTH_SECRET;
+    env.NODE_ENV = "production";
+    assert.throws(
+      () => buildMemberSessionCookieValue({ memberCode: "CAP-M-1", role: "adult_athlete" }),
+      /AUTH_SECRET_MISSING_IN_PRODUCTION/
+    );
   });
 
   it("fails closed in production when signing secret is missing", () => {

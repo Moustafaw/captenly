@@ -22,6 +22,7 @@ import type {
 } from "@/types/captenly";
 import { GUEST_PERSONA } from "@/data/seedData";
 import {
+  clearPersistedLocalState,
   DEFAULT_EGYPT_LOCATION,
   DEFAULT_SMART_FILTERS,
   DEFAULT_USER_SETTINGS,
@@ -29,6 +30,7 @@ import {
   LEGACY_STORAGE_KEY_V5,
   readCleanPersonasFromSaved,
   STORAGE_KEY,
+  STORAGE_TTL_MS,
 } from "./storageHelpers";
 import type { AccountActivitySnapshot, UserSettingsState } from "./types";
 
@@ -65,6 +67,11 @@ export function hydrateCaptenlyFromLocalStorage(t: HydrationTargets): boolean {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
       const parsed = JSON.parse(saved);
+      const savedAt = Number(parsed?.savedAt);
+      if (Number.isFinite(savedAt) && Date.now() - savedAt > STORAGE_TTL_MS) {
+        clearPersistedLocalState();
+        return false;
+      }
       const cleanedPersonas = readCleanPersonasFromSaved(parsed.allPersonas);
       if (Array.isArray(parsed.allPersonas)) t.setAllPersonas(cleanedPersonas);
       if (Array.isArray(parsed.memberRegistry)) {

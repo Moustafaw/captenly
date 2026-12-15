@@ -12,6 +12,9 @@ import { findExistingCoachById } from "@/lib/server/coachDb";
 import { getDeterministicCoachId } from "@/lib/coachProvisioning";
 import { cleanPublicAddressAr } from "@/lib/maps";
 import { findProhibitedMedicalKeyword } from "@/lib/medicalCompliance";
+import { validateImageInput } from "@/lib/server/imageValidation";
+import { recordAdminAuditEvent } from "@/lib/server/adminAuditLog";
+import { getClientIp } from "@/lib/server/rateLimit";
 import type { Coach, Facility } from "@/types/captenly";
 
 export const dynamic = "force-dynamic";
@@ -375,33 +378,6 @@ function mapCoachRow(row: Record<string, unknown>, caller?: ServerCallerContext)
   };
 }
 
-const ARTICLES_BOOTSTRAP_SQL = `
-  create table if not exists public.captenly_articles (
-    id text primary key,
-    slug text unique,
-    title_ar text not null,
-    category_ar text,
-    author_entity_id text,
-    payload jsonb not null,
-    updated_at timestamptz default now()
-  );
-  alter table public.captenly_articles enable row level security;
-  drop policy if exists "captenly_articles_public_read" on public.captenly_articles;
-  create policy "captenly_articles_public_read"
-    on public.captenly_articles for select using (true);
-`;
-
-async function ensureArticlesTableViaPg(existingClient?: import("pg").Client) {
-  if (existingClient) {
-    await existingClient.query(ARTICLES_BOOTSTRAP_SQL);
-    return;
-  }
-  await withPgClient(async (client) => {
-    await client.query(ARTICLES_BOOTSTRAP_SQL);
-    return true;
-  });
-}
-
 export async function GET() {
   const caller = await getServerCaller();
   const admin = getSupabaseAdminClient();
@@ -466,11 +442,7 @@ export async function GET() {
       const artRes = await client.query(`select payload from public.captenly_articles order by updated_at desc limit 60`);
       articleRows = artRes.rows;
     } catch (err) {
-      if ((err as { code?: string })?.code === "42P01") {
-        await ensureArticlesTableViaPg(client);
-        const retryArt = await client.query(`select payload from public.captenly_articles order by updated_at desc limit 60`);
-        articleRows = retryArt.rows;
-      } else {
+      if ((err as { code?: string })?.code !== "42P01") {
         throw err;
       }
     }
@@ -762,6 +734,8 @@ async function authorizePublicSupplyPost(params: {
   return { allowed: false };
 }
 
+const MAX_PUBLIC_SUPPLY_BODY_BYTES = 2_500_000;
+
 export async function POST(request: Request) {
   const caller = await getServerCaller();
   if (!caller.authenticated) {
@@ -769,7 +743,14 @@ export async function POST(request: Request) {
   }
 
   try {
-    const body = await request.json();
+    const rawText = await request.text();
+    if (Buffer.byteLength(rawText, "utf8") > MAX_PUBLIC_SUPPLY_BODY_BYTES) {
+      return NextResponse.json(
+        { persisted: false, error: "payload_too_large", messageAr: "حجم البيانات المرسلة يتجاوز الحد المسموح (2.5MB)." },
+        { status: 413 }
+      );
+    }
+    const body = JSON.parse(rawText) as Record<string, unknown>;
     const facility = body?.facility as Facility | undefined;
     const coach = body?.coach as Coach | undefined;
     const article = body?.article as Record<string, unknown> | undefined;
@@ -777,6 +758,51 @@ export async function POST(request: Request) {
 
     if (!facility?.id && !coach?.id && !article?.id && !deleteArticleId) {
       return NextResponse.json({ persisted: false, error: "missing_entity" }, { status: 400 });
+    }
+
+    if (facility?.id) {
+      if (facility.heroImage) {
+        const heroCheck = validateImageInput(facility.heroImage, { maxBytes: 1_500_000 });
+        if (!heroCheck.ok) {
+          return NextResponse.json({ persisted: false, error: "invalid_image" }, { status: 400 });
+        }
+      }
+      const rawGallery = (facility as unknown as { gallery?: unknown }).gallery;
+      if (Array.isArray(rawGallery)) {
+        if (rawGallery.length > 20) {
+          return NextResponse.json({ persisted: false, error: "gallery_limit_exceeded" }, { status: 400 });
+        }
+        for (const item of rawGallery) {
+          if (item) {
+            const gCheck = validateImageInput(item, { maxBytes: 1_500_000 });
+            if (!gCheck.ok) {
+              return NextResponse.json({ persisted: false, error: "invalid_gallery_image" }, { status: 400 });
+            }
+          }
+        }
+      }
+      if (
+        (Array.isArray(facility.pricePackages) && facility.pricePackages.length > 40) ||
+        (Array.isArray(facility.schoolPrograms) && facility.schoolPrograms.length > 40) ||
+        (Array.isArray(facility.staffMembers) && facility.staffMembers.length > 50) ||
+        (Array.isArray(facility.poolDeskConfig?.promoCodes) && facility.poolDeskConfig.promoCodes.length > 50)
+      ) {
+        return NextResponse.json({ persisted: false, error: "array_limit_exceeded" }, { status: 400 });
+      }
+    }
+
+    if (coach?.id && coach.avatarUrl) {
+      const avatarCheck = validateImageInput(coach.avatarUrl, { maxBytes: 1_000_000 });
+      if (!avatarCheck.ok) {
+        return NextResponse.json({ persisted: false, error: "invalid_avatar_image" }, { status: 400 });
+      }
+    }
+
+    if (article?.id && typeof article.imageUrl === "string" && article.imageUrl.trim()) {
+      const articleImgCheck = validateImageInput(article.imageUrl, { maxBytes: 1_500_000 });
+      if (!articleImgCheck.ok) {
+        return NextResponse.json({ persisted: false, error: "invalid_article_image" }, { status: 400 });
+      }
     }
 
     const authz = await authorizePublicSupplyPost({
@@ -975,66 +1001,84 @@ export async function POST(request: Request) {
       };
 
       let lastError: string | undefined;
+      let facilityPersisted = false;
       if (admin) {
         const { error } = await admin.from("captenly_facilities").upsert(row, { onConflict: "id" });
-        if (!error) return NextResponse.json({ persisted: true, type: "facility" });
-        lastError = error.message || error.code || "supabase_error";
+        if (!error) facilityPersisted = true;
+        else lastError = error.message || error.code || "supabase_error";
       }
 
-      const pgRes = await withPgClient(async (client) => {
-        await client.query(
-          `insert into public.captenly_facilities
-            (id, slug, name_ar, name_en, sport_sector, supply_status, city, district, governorate, address_ar, lat, lng, rating, reviews_count, whatsapp_phone, payload, updated_at)
-           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb,now())
-           on conflict (id) do update set
-            slug = coalesce(nullif(public.captenly_facilities.slug, ''), excluded.slug),
-            name_ar = excluded.name_ar,
-            name_en = excluded.name_en,
-            sport_sector = excluded.sport_sector,
-            supply_status = excluded.supply_status,
-            city = excluded.city,
-            district = excluded.district,
-            governorate = excluded.governorate,
-            address_ar = excluded.address_ar,
-            lat = excluded.lat,
-            lng = excluded.lng,
-            rating = excluded.rating,
-            reviews_count = excluded.reviews_count,
-            whatsapp_phone = excluded.whatsapp_phone,
-            payload = excluded.payload,
-            updated_at = now()`,
-          [
-            row.id,
-            row.slug,
-            row.name_ar,
-            row.name_en,
-            row.sport_sector,
-            row.supply_status,
-            row.city,
-            row.district,
-            row.governorate,
-            row.address_ar,
-            row.lat,
-            row.lng,
-            row.rating,
-            row.reviews_count,
-            row.whatsapp_phone,
-            JSON.stringify(payloadWithStableSlug),
-          ]
-        );
-        return true;
-      });
-      if (pgRes.ok) {
+      let pgFacErrorCode: string | undefined;
+      if (!facilityPersisted) {
+        const pgRes = await withPgClient(async (client) => {
+          await client.query(
+            `insert into public.captenly_facilities
+              (id, slug, name_ar, name_en, sport_sector, supply_status, city, district, governorate, address_ar, lat, lng, rating, reviews_count, whatsapp_phone, payload, updated_at)
+             values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb,now())
+             on conflict (id) do update set
+              slug = coalesce(nullif(public.captenly_facilities.slug, ''), excluded.slug),
+              name_ar = excluded.name_ar,
+              name_en = excluded.name_en,
+              sport_sector = excluded.sport_sector,
+              supply_status = excluded.supply_status,
+              city = excluded.city,
+              district = excluded.district,
+              governorate = excluded.governorate,
+              address_ar = excluded.address_ar,
+              lat = excluded.lat,
+              lng = excluded.lng,
+              rating = excluded.rating,
+              reviews_count = excluded.reviews_count,
+              whatsapp_phone = excluded.whatsapp_phone,
+              payload = excluded.payload,
+              updated_at = now()`,
+            [
+              row.id,
+              row.slug,
+              row.name_ar,
+              row.name_en,
+              row.sport_sector,
+              row.supply_status,
+              row.city,
+              row.district,
+              row.governorate,
+              row.address_ar,
+              row.lat,
+              row.lng,
+              row.rating,
+              row.reviews_count,
+              row.whatsapp_phone,
+              JSON.stringify(payloadWithStableSlug),
+            ]
+          );
+          return true;
+        });
+        facilityPersisted = pgRes.ok;
+        if (!pgRes.ok) pgFacErrorCode = pgRes.errorCode;
+      }
+
+      if (facilityPersisted) {
+        if (caller.isAdmin) {
+          await recordAdminAuditEvent({
+            actorEmail: caller.email,
+            actorMemberCode: caller.memberCode,
+            actorIp: getClientIp(request),
+            action: "admin_upsert_facility",
+            targetType: "facility",
+            targetId: row.id,
+            details: { supplyStatus: row.supply_status },
+          });
+        }
         return NextResponse.json({ persisted: true, type: "facility" });
       }
       return NextResponse.json(
         {
           persisted: false,
           type: "facility",
-          error: pgRes.errorCode || lastError || "db_error",
+          error: pgFacErrorCode || lastError || "db_error",
           messageAr: "تعذر حفظ بيانات أو صورة المنشأة على الخادم حالياً.",
         },
-        { status: !admin && pgRes.errorCode === "db_not_configured" ? 503 : 500 }
+        { status: !admin && pgFacErrorCode === "db_not_configured" ? 503 : 500 }
       );
     }
 
@@ -1090,71 +1134,97 @@ export async function POST(request: Request) {
       };
 
       let lastCoachError: string | undefined;
+      let coachPersisted = false;
       if (admin) {
         const { error } = await admin.from("captenly_coaches").upsert(row, { onConflict: "id" });
-        if (!error) return NextResponse.json({ persisted: true, type: "coach" });
-        lastCoachError = error.message || error.code || "supabase_error";
+        if (!error) coachPersisted = true;
+        else lastCoachError = error.message || error.code || "supabase_error";
       }
 
-      const pgRes = await withPgClient(async (client) => {
-        await client.query(
-          `insert into public.captenly_coaches
-            (id, slug, full_name_ar, city, sport_sector, trust_tier, rating, reviews_count, payload, updated_at)
-           values ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,now())
-           on conflict (id) do update set
-            slug = coalesce(nullif(public.captenly_coaches.slug, ''), excluded.slug),
-            full_name_ar = excluded.full_name_ar,
-            city = excluded.city,
-            sport_sector = excluded.sport_sector,
-            trust_tier = excluded.trust_tier,
-            rating = excluded.rating,
-            reviews_count = excluded.reviews_count,
-            payload = excluded.payload,
-            updated_at = now()`,
-          [
-            row.id,
-            row.slug,
-            row.full_name_ar,
-            row.city,
-            row.sport_sector,
-            row.trust_tier,
-            row.rating,
-            row.reviews_count,
-            JSON.stringify(safeCoach),
-          ]
-        );
-        return true;
-      });
-      if (pgRes.ok) {
+      let pgCoachErrorCode: string | undefined;
+      if (!coachPersisted) {
+        const pgRes = await withPgClient(async (client) => {
+          await client.query(
+            `insert into public.captenly_coaches
+              (id, slug, full_name_ar, city, sport_sector, trust_tier, rating, reviews_count, payload, updated_at)
+             values ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,now())
+             on conflict (id) do update set
+              slug = coalesce(nullif(public.captenly_coaches.slug, ''), excluded.slug),
+              full_name_ar = excluded.full_name_ar,
+              city = excluded.city,
+              sport_sector = excluded.sport_sector,
+              trust_tier = excluded.trust_tier,
+              rating = excluded.rating,
+              reviews_count = excluded.reviews_count,
+              payload = excluded.payload,
+              updated_at = now()`,
+            [
+              row.id,
+              row.slug,
+              row.full_name_ar,
+              row.city,
+              row.sport_sector,
+              row.trust_tier,
+              row.rating,
+              row.reviews_count,
+              JSON.stringify(safeCoach),
+            ]
+          );
+          return true;
+        });
+        coachPersisted = pgRes.ok;
+        if (!pgRes.ok) pgCoachErrorCode = pgRes.errorCode;
+      }
+
+      if (coachPersisted) {
+        if (caller.isAdmin) {
+          await recordAdminAuditEvent({
+            actorEmail: caller.email,
+            actorMemberCode: caller.memberCode,
+            actorIp: getClientIp(request),
+            action: "admin_upsert_coach",
+            targetType: "coach",
+            targetId: row.id,
+            details: { isVerifiedCoach: safeCoach.isVerifiedCoach },
+          });
+        }
         return NextResponse.json({ persisted: true, type: "coach" });
       }
       return NextResponse.json(
         {
           persisted: false,
           type: "coach",
-          error: pgRes.errorCode || lastCoachError || "db_error",
+          error: pgCoachErrorCode || lastCoachError || "db_error",
           messageAr: "تعذر حفظ بيانات أو صورة الكابتن على الخادم حالياً.",
         },
-        { status: !admin && pgRes.errorCode === "db_not_configured" ? 503 : 500 }
+        { status: !admin && pgCoachErrorCode === "db_not_configured" ? 503 : 500 }
       );
     }
 
     if (deleteArticleId) {
+      let deleted = false;
       if (admin) {
         const { error } = await admin.from("captenly_articles").delete().eq("id", deleteArticleId);
-        if (!error) return NextResponse.json({ persisted: true, type: "article_delete" });
+        if (!error) deleted = true;
       }
-      const runDelete = () =>
-        withPgClient(async (client) => {
+      if (!deleted) {
+        const pgRes = await withPgClient(async (client) => {
           await client.query(`delete from public.captenly_articles where id = $1`, [deleteArticleId]);
           return true;
         });
-      let pgRes = await runDelete();
-      if (!pgRes.ok && pgRes.errorCode === "42P01") {
-        await ensureArticlesTableViaPg();
-        pgRes = await runDelete();
+        deleted = pgRes.ok;
       }
-      return NextResponse.json({ persisted: pgRes.ok, type: "article_delete" });
+      if (deleted && caller.isAdmin) {
+        await recordAdminAuditEvent({
+          actorEmail: caller.email,
+          actorMemberCode: caller.memberCode,
+          actorIp: getClientIp(request),
+          action: "admin_delete_article",
+          targetType: "article",
+          targetId: deleteArticleId,
+        });
+      }
+      return NextResponse.json({ persisted: deleted, type: "article_delete" });
     }
 
     if (article?.id) {
@@ -1172,27 +1242,21 @@ export async function POST(request: Request) {
         const { error } = await admin.from("captenly_articles").upsert(row, { onConflict: "id" });
         if (!error) return NextResponse.json({ persisted: true, type: "article" });
       }
-      const runUpsert = () =>
-        withPgClient(async (client) => {
-          await client.query(
-            `insert into public.captenly_articles (id, slug, title_ar, category_ar, author_entity_id, payload, updated_at)
-             values ($1,$2,$3,$4,$5,$6::jsonb,now())
-             on conflict (id) do update set
-               slug = excluded.slug,
-               title_ar = excluded.title_ar,
-               category_ar = excluded.category_ar,
-               author_entity_id = excluded.author_entity_id,
-               payload = excluded.payload,
-               updated_at = now()`,
-            [row.id, row.slug, row.title_ar, row.category_ar, row.author_entity_id, JSON.stringify(article)]
-          );
-          return true;
-        });
-      let pgRes = await runUpsert();
-      if (!pgRes.ok && pgRes.errorCode === "42P01") {
-        await ensureArticlesTableViaPg();
-        pgRes = await runUpsert();
-      }
+      const pgRes = await withPgClient(async (client) => {
+        await client.query(
+          `insert into public.captenly_articles (id, slug, title_ar, category_ar, author_entity_id, payload, updated_at)
+           values ($1,$2,$3,$4,$5,$6::jsonb,now())
+           on conflict (id) do update set
+             slug = excluded.slug,
+             title_ar = excluded.title_ar,
+             category_ar = excluded.category_ar,
+             author_entity_id = excluded.author_entity_id,
+             payload = excluded.payload,
+             updated_at = now()`,
+          [row.id, row.slug, row.title_ar, row.category_ar, row.author_entity_id, JSON.stringify(article)]
+        );
+        return true;
+      });
       return NextResponse.json({ persisted: pgRes.ok, type: "article" });
     }
 

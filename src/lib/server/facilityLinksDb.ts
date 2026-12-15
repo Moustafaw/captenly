@@ -2,46 +2,9 @@ import { getSupabaseAdminClient } from "@/lib/supabase/server";
 import { withPgClient } from "@/lib/supabase/pgFallback";
 import type { Facility, FacilityLinkedEntity } from "@/types/captenly";
 
-let linksTableBootstrapped = false;
-
-const CREATE_LINKS_STATEMENTS = [
-  `create table if not exists public.captenly_facility_links (
-    id text primary key,
-    facility_id text not null,
-    linked_coach_id text,
-    linked_facility_id text,
-    linked_member_code text,
-    direction text not null default 'added_by_facility',
-    status text not null default 'pending',
-    can_scan_group_qr boolean not null default false,
-    payload jsonb not null default '{}'::jsonb,
-    created_at timestamptz not null default now(),
-    updated_at timestamptz not null default now()
-  )`,
-  `create index if not exists idx_captenly_facility_links_fac on public.captenly_facility_links (facility_id)`,
-  `create index if not exists idx_captenly_facility_links_coach on public.captenly_facility_links (linked_coach_id)`,
-  `create index if not exists idx_captenly_facility_links_code on public.captenly_facility_links (linked_member_code)`,
-  `alter table public.captenly_facility_links enable row level security`,
-];
-
-export async function ensureFacilityLinksTable(): Promise<{ ok: boolean; errorCode?: string }> {
-  if (linksTableBootstrapped) return { ok: true };
-  const res = await withPgClient(async (client) => {
-    for (const stmt of CREATE_LINKS_STATEMENTS) {
-      await client.query(stmt);
-    }
-    linksTableBootstrapped = true;
-    return true;
-  });
-  return res.ok ? { ok: true } : { ok: false, errorCode: res.errorCode };
-}
-
 export async function withFacilityLinksPg<T>(
   fn: (client: import("pg").Client) => Promise<T>
 ): Promise<{ ok: true; value: T } | { ok: false; errorCode: string }> {
-  const first = await withPgClient(fn);
-  if (first.ok || first.errorCode !== "42P01") return first;
-  await ensureFacilityLinksTable();
   return withPgClient(fn);
 }
 

@@ -24,6 +24,55 @@ const DUPLICATE_SCAN_WINDOW_MS = 3 * 60 * 60 * 1000;
 const DEFAULT_PAGE_LIMIT = 80;
 const MAX_PAGE_LIMIT = 200;
 
+const globalForPinSecret = globalThis as unknown as { __captenlyPinSecret?: string };
+
+function getLedgerPinSecret(): string {
+  const configured = (
+    process.env.CAPTENLY_PIN_SECRET ||
+    process.env.AUTH_SECRET ||
+    process.env.NEXTAUTH_SECRET ||
+    ""
+  ).trim();
+  if (configured) {
+    return crypto.createHmac("sha256", configured).update("captenly:ledger_pin:v1").digest("hex");
+  }
+  if (!globalForPinSecret.__captenlyPinSecret) {
+    globalForPinSecret.__captenlyPinSecret = crypto.randomBytes(32).toString("hex");
+  }
+  return globalForPinSecret.__captenlyPinSecret;
+}
+
+function isHashedPin(value: string): boolean {
+  return value.startsWith("v1:") && value.length >= 20;
+}
+
+function hashLedgerPin(ledgerId: string, pin: string): string {
+  const secret = getLedgerPinSecret();
+  const digest = crypto
+    .createHmac("sha256", secret)
+    .update(`${ledgerId.trim()}:${pin.trim()}`)
+    .digest("hex");
+  return `v1:${digest}`;
+}
+
+function buildStoredPinPayload(
+  ledger: SessionLedger,
+  storedPinOrHash: string
+): SessionLedger {
+  const { _pinHash: _omit, ...clean } = ledger as SessionLedger & { _pinHash?: string };
+  if (isHashedPin(storedPinOrHash)) {
+    return {
+      ...clean,
+      pinCode: "****",
+      _pinHash: storedPinOrHash,
+    } as SessionLedger;
+  }
+  return {
+    ...clean,
+    pinCode: storedPinOrHash,
+  };
+}
+
 function canCallerReadLedger(
   ledger: SessionLedger,
   caller: ServerCallerContext,
@@ -76,7 +125,8 @@ function rowToSessionLedger(
   row: Record<string, unknown>,
   revealPin = false
 ): SessionLedger | null {
-  const payload = (row.payload || {}) as Partial<SessionLedger>;
+  const rawPayload = (row.payload || {}) as Partial<SessionLedger> & { _pinHash?: unknown };
+  const payload = rawPayload;
   const id = String(row.id || payload.id || "");
   const ledgerCode = String(row.ledger_code || payload.ledgerCode || "");
   if (!id || !ledgerCode) return null;
@@ -90,6 +140,9 @@ function rowToSessionLedger(
       ? "completed"
       : row.status || payload.status || "active"
   ) as SessionLedger["status"];
+
+  const rawStoredPin = extractStoredPinFromRow(row);
+  const exposedPin = !revealPin || !rawStoredPin || isHashedPin(rawStoredPin) ? "****" : rawStoredPin;
 
   return {
     id,
@@ -114,7 +167,7 @@ function rowToSessionLedger(
     packageTitleAr: payload.packageTitleAr || "باقة سباحة",
     totalSessions,
     completedSessions,
-    pinCode: revealPin ? String(row.pin_code || payload.pinCode || "0000") : "****",
+    pinCode: exposedPin,
     status,
     isCodeExpired: Boolean(payload.isCodeExpired || completedSessions >= totalSessions || status === "completed"),
     isFrozen: Boolean(payload.isFrozen),
@@ -131,10 +184,17 @@ function rowToSessionLedger(
   };
 }
 
-function timingSafePinMatch(storedPin: string, inputPin: string): boolean {
-  const cleanStored = storedPin.trim();
+function timingSafePinMatch(storedPinOrHash: string, inputPin: string, ledgerId?: string): boolean {
+  const cleanStored = storedPinOrHash.trim();
   const cleanInput = inputPin.trim();
   if (!cleanStored || cleanStored === "****" || !cleanInput) return false;
+  if (isHashedPin(cleanStored)) {
+    if (!ledgerId) return false;
+    const expectedHash = hashLedgerPin(ledgerId, cleanInput);
+    const ha = crypto.createHash("sha256").update(cleanStored).digest();
+    const hb = crypto.createHash("sha256").update(expectedHash).digest();
+    return crypto.timingSafeEqual(ha, hb);
+  }
   if (cleanStored.length !== cleanInput.length) return false;
   const bufA = Buffer.from(cleanStored.padEnd(16, "\0"), "utf8");
   const bufB = Buffer.from(cleanInput.padEnd(16, "\0"), "utf8");
@@ -142,9 +202,13 @@ function timingSafePinMatch(storedPin: string, inputPin: string): boolean {
 }
 
 function extractStoredPinFromRow(row: Record<string, unknown>): string {
+  const colHash = typeof row.pin_hash === "string" ? row.pin_hash.trim() : "";
+  if (colHash && isHashedPin(colHash)) return colHash;
+  const payload = (row.payload || {}) as Partial<SessionLedger> & { _pinHash?: unknown };
+  const payloadHash = typeof payload._pinHash === "string" ? payload._pinHash.trim() : "";
+  if (payloadHash && isHashedPin(payloadHash)) return payloadHash;
   const colPin = typeof row.pin_code === "string" ? row.pin_code.trim() : "";
   if (colPin && colPin !== "****") return colPin;
-  const payload = (row.payload || {}) as Partial<SessionLedger>;
   const payloadPin = typeof payload.pinCode === "string" ? payload.pinCode.trim() : "";
   if (payloadPin && payloadPin !== "****") return payloadPin;
   return "";
@@ -154,12 +218,17 @@ function maskLedgerForCaller(
   ledger: SessionLedger,
   caller: ServerCallerContext
 ): SessionLedger {
+  const { _pinHash: _omit, ...cleanLedger } = ledger as SessionLedger & { _pinHash?: string };
   const isSwimmerOwner = Boolean(
     caller.memberCode &&
-      ledger.memberCode &&
-      caller.memberCode.trim().toUpperCase() === ledger.memberCode.trim().toUpperCase()
+      cleanLedger.memberCode &&
+      caller.memberCode.trim().toUpperCase() === cleanLedger.memberCode.trim().toUpperCase()
   );
-  return caller.isAdmin || isSwimmerOwner ? ledger : { ...ledger, pinCode: "****" };
+  const safePin =
+    (caller.isAdmin || isSwimmerOwner) && !isHashedPin(cleanLedger.pinCode || "")
+      ? cleanLedger.pinCode
+      : "****";
+  return { ...cleanLedger, pinCode: safePin };
 }
 
 function extractPromoCodeFromEnrollment(
@@ -520,27 +589,67 @@ async function fetchScopedLedgerRowsForPin(
 
   if (admin) {
     try {
-      let query = admin
-        .from("captenly_session_ledgers")
-        .select("*")
-        .order("updated_at", { ascending: false })
-        .limit(200);
       if (facilityId) {
-        query = query.eq("facility_id", facilityId);
-      } else if (coachId && authorizedFacilityIds.size > 0) {
-        const facList = Array.from(authorizedFacilityIds).map((id) => `facility_id.eq.${id}`);
-        query = query.or([`coach_id.eq.${coachId}`, ...facList].join(","));
-      } else if (coachId) {
-        query = query.eq("coach_id", coachId);
-      } else if (authorizedFacilityIds.size > 0) {
-        query = query.in("facility_id", Array.from(authorizedFacilityIds));
-      }
-      const { data, error } = await query;
-      if (!error) {
-        return { ok: true, rows: (data || []) as Record<string, unknown>[] };
-      }
-      if (error.code !== "42P01" && error.code !== "PGRST205") {
-        return { ok: false, rows: [], errorCode: error.code };
+        const { data, error } = await admin
+          .from("captenly_session_ledgers")
+          .select("*")
+          .eq("facility_id", facilityId)
+          .order("updated_at", { ascending: false })
+          .limit(200);
+        if (!error) return { ok: true, rows: (data || []) as Record<string, unknown>[] };
+        if (error.code !== "42P01" && error.code !== "PGRST205") {
+          return { ok: false, rows: [], errorCode: error.code };
+        }
+      } else if (coachId || authorizedFacilityIds.size > 0) {
+        const queries: Promise<{ data: unknown[] | null; error: { code?: string } | null }>[] = [];
+        if (coachId) {
+          queries.push(
+            admin
+              .from("captenly_session_ledgers")
+              .select("*")
+              .eq("coach_id", coachId)
+              .order("updated_at", { ascending: false })
+              .limit(200) as unknown as Promise<{ data: unknown[] | null; error: { code?: string } | null }>
+          );
+        }
+        if (authorizedFacilityIds.size > 0) {
+          queries.push(
+            admin
+              .from("captenly_session_ledgers")
+              .select("*")
+              .in("facility_id", Array.from(authorizedFacilityIds))
+              .order("updated_at", { ascending: false })
+              .limit(200) as unknown as Promise<{ data: unknown[] | null; error: { code?: string } | null }>
+          );
+        }
+        const results = await Promise.all(queries);
+        const tableErr = results.find((r) => r.error && (r.error.code === "42P01" || r.error.code === "PGRST205"))?.error;
+        if (tableErr) {
+          // fall through to PG
+        } else {
+          const otherErr = results.find((r) => r.error)?.error;
+          if (otherErr) {
+            return { ok: false, rows: [], errorCode: otherErr.code };
+          }
+          const byId = new Map<string, Record<string, unknown>>();
+          for (const res of results) {
+            for (const row of (res.data || []) as Record<string, unknown>[]) {
+              const id = String(row.id || "");
+              if (id && !byId.has(id)) byId.set(id, row);
+            }
+          }
+          return { ok: true, rows: Array.from(byId.values()) };
+        }
+      } else {
+        const { data, error } = await admin
+          .from("captenly_session_ledgers")
+          .select("*")
+          .order("updated_at", { ascending: false })
+          .limit(200);
+        if (!error) return { ok: true, rows: (data || []) as Record<string, unknown>[] };
+        if (error.code !== "42P01" && error.code !== "PGRST205") {
+          return { ok: false, rows: [], errorCode: error.code };
+        }
       }
     } catch {
       // fall through to PG
@@ -970,7 +1079,7 @@ async function handlePinCheckinPost(
     );
   }
 
-  const pinMatches = authorizedCandidates.filter((c) => timingSafePinMatch(c.storedPin, rawPin));
+  const pinMatches = authorizedCandidates.filter((c) => timingSafePinMatch(c.storedPin, rawPin, c.ledger.id));
   if (pinMatches.length === 0) {
     return NextResponse.json(
       {
@@ -1104,14 +1213,16 @@ async function handlePinCheckinPost(
         : "gate_kiosk",
   };
 
-  const storedLedger: SessionLedger = {
-    ...targetLedger,
-    pinCode: chosen.storedPin,
-    completedSessions: nextNum,
-    status: isNowExpired ? "completed" : remaining <= oneWeekThreshold ? "renewal_due" : "active",
-    isCodeExpired: isNowExpired,
-    checkins: [...targetLedger.checkins, newCheckin],
-  };
+  const storedLedger: SessionLedger = buildStoredPinPayload(
+    {
+      ...targetLedger,
+      completedSessions: nextNum,
+      status: isNowExpired ? "completed" : remaining <= oneWeekThreshold ? "renewal_due" : "active",
+      isCodeExpired: isNowExpired,
+      checkins: [...targetLedger.checkins, newCheckin],
+    },
+    chosen.storedPin
+  );
 
   const record = {
     id: storedLedger.id,
@@ -1263,7 +1374,7 @@ export async function GET(request: Request) {
         const { data: pRow } = await admin
           .from("captenly_profiles")
           .select("member_code, full_name_ar, phone, city, role, avatar_url")
-          .ilike("member_code", memberCode)
+          .eq("member_code", sanitizeFilterToken(memberCode).toUpperCase())
           .maybeSingle();
 
         if (pRow) {
@@ -1339,36 +1450,74 @@ export async function GET(request: Request) {
   }
 
   try {
-    const orClauses: string[] = [];
-    if (ledgerCode) orClauses.push(`ledger_code.ilike.${ledgerCode}`);
-    if (memberCode) orClauses.push(`member_code.ilike.${memberCode}`);
-    if (athleteId) orClauses.push(`athlete_id.eq.${athleteId}`);
-    if (coachId) orClauses.push(`coach_id.eq.${coachId}`);
-    if (facilityId) orClauses.push(`facility_id.eq.${facilityId}`);
+    const querySpecs: Array<{ col: string; val: string }> = [];
+    if (ledgerCode) querySpecs.push({ col: "ledger_code", val: sanitizeFilterToken(ledgerCode).toUpperCase() });
+    if (memberCode) querySpecs.push({ col: "member_code", val: sanitizeFilterToken(memberCode).toUpperCase() });
+    if (athleteId) querySpecs.push({ col: "athlete_id", val: sanitizeFilterToken(athleteId) });
+    if (coachId) querySpecs.push({ col: "coach_id", val: sanitizeFilterToken(coachId) });
+    if (facilityId) querySpecs.push({ col: "facility_id", val: sanitizeFilterToken(facilityId) });
 
-    const { data, error } = await admin
-      .from("captenly_session_ledgers")
-      .select("*")
-      .or(orClauses.join(","))
-      .order("updated_at", { ascending: false })
-      .range(offset, offset + limit);
+    let rows: Record<string, unknown>[] = [];
+    if (querySpecs.length <= 1) {
+      let singleQ = admin.from("captenly_session_ledgers").select("*");
+      if (querySpecs.length === 1) {
+        singleQ = singleQ.eq(querySpecs[0].col, querySpecs[0].val);
+      }
+      const { data, error } = await singleQ
+        .order("updated_at", { ascending: false })
+        .range(offset, offset + limit);
 
-    if (error && (error.code === "42P01" || error.code === "PGRST205")) {
-      return pgFallbackResponse(error.code);
+      if (error && (error.code === "42P01" || error.code === "PGRST205")) {
+        return pgFallbackResponse(error.code);
+      }
+      if (error) {
+        return NextResponse.json({
+          persisted: false,
+          ledgers: [],
+          hasMore: false,
+          nextOffset: null,
+          profile: null,
+          reason: error.code || "db_error",
+        });
+      }
+      rows = (data || []) as Record<string, unknown>[];
+    } else {
+      const results = await Promise.all(
+        querySpecs.map(({ col, val }) =>
+          admin
+            .from("captenly_session_ledgers")
+            .select("*")
+            .eq(col, val)
+            .order("updated_at", { ascending: false })
+            .range(0, offset + limit)
+        )
+      );
+      const tableErr = results.find((r) => r.error && (r.error.code === "42P01" || r.error.code === "PGRST205"))?.error;
+      if (tableErr) {
+        return pgFallbackResponse(tableErr.code);
+      }
+      const otherErr = results.find((r) => r.error)?.error;
+      if (otherErr) {
+        return NextResponse.json({
+          persisted: false,
+          ledgers: [],
+          hasMore: false,
+          nextOffset: null,
+          profile: null,
+          reason: otherErr.code || "db_error",
+        });
+      }
+      const byId = new Map<string, Record<string, unknown>>();
+      for (const res of results) {
+        for (const r of (res.data || []) as Record<string, unknown>[]) {
+          const rid = String(r.id || "");
+          if (rid && !byId.has(rid)) byId.set(rid, r);
+        }
+      }
+      rows = Array.from(byId.values())
+        .sort((a, b) => String(b.updated_at || "").localeCompare(String(a.updated_at || "")))
+        .slice(offset, offset + limit + 1);
     }
-
-    if (error) {
-      return NextResponse.json({
-        persisted: false,
-        ledgers: [],
-        hasMore: false,
-        nextOffset: null,
-        profile: null,
-        reason: error.code || "db_error",
-      });
-    }
-
-    const rows = (data || []) as Record<string, unknown>[];
     const hasMore = rows.length > limit;
     const rawLedgers = rows
       .slice(0, limit)
@@ -1880,9 +2029,22 @@ export async function POST(request: Request) {
       }
     }
 
-    let resolvedPinCode = (sanitizedLedger.pinCode || "").trim();
-    if (!resolvedPinCode || resolvedPinCode === "****") {
-      resolvedPinCode = existingPin || String(crypto.randomInt(1000, 10000));
+    const isNewLedgerCreation = !existingPayload;
+    let plainPinForCreationResponse: string | null = null;
+    let storedPinColumnValue: string;
+
+    if (isNewLedgerCreation) {
+      const candidatePin = (sanitizedLedger.pinCode || "").trim();
+      const validFourDigit = /^\d{4}$/.test(candidatePin)
+        ? candidatePin
+        : String(crypto.randomInt(1000, 10000));
+      plainPinForCreationResponse = validFourDigit;
+      storedPinColumnValue = hashLedgerPin(sanitizedLedger.id, validFourDigit);
+    } else {
+      storedPinColumnValue =
+        existingPin && existingPin !== "****"
+          ? existingPin
+          : hashLedgerPin(sanitizedLedger.id, String(crypto.randomInt(1000, 10000)));
     }
 
     // Ensure clientEventId on latest check-in if passed in body
@@ -1901,16 +2063,27 @@ export async function POST(request: Request) {
         )
       : [];
 
-    const storedLedger: SessionLedger = {
-      ...sanitizedLedger,
-      checkins: normalizedCheckins,
-      pinCode: resolvedPinCode,
-    };
+    const storedLedger: SessionLedger = buildStoredPinPayload(
+      {
+        ...sanitizedLedger,
+        checkins: normalizedCheckins,
+      },
+      storedPinColumnValue
+    );
 
+    const { _pinHash: _omitResponseHash, ...cleanResponseBase } = storedLedger as SessionLedger & {
+      _pinHash?: string;
+    };
     const responseLedger: SessionLedger =
-      caller.isAdmin || isSwimmerOwner
-        ? storedLedger
-        : { ...storedLedger, pinCode: "****" };
+      isNewLedgerCreation && plainPinForCreationResponse && (caller.isAdmin || isSwimmerOwner)
+        ? { ...cleanResponseBase, pinCode: plainPinForCreationResponse }
+        : {
+            ...cleanResponseBase,
+            pinCode:
+              !isHashedPin(storedPinColumnValue) && (caller.isAdmin || isSwimmerOwner)
+                ? storedPinColumnValue
+                : "****",
+          };
 
     const record = {
       id: storedLedger.id,
@@ -1920,7 +2093,7 @@ export async function POST(request: Request) {
       athlete_name_ar: storedLedger.athleteNameAr,
       coach_id: storedLedger.coachId,
       facility_id: storedLedger.facilityId,
-      pin_code: storedLedger.pinCode,
+      pin_code: storedPinColumnValue,
       total_sessions: storedLedger.totalSessions,
       completed_sessions: storedLedger.completedSessions,
       status: storedLedger.status,
@@ -2097,7 +2270,7 @@ export async function PATCH(request: Request) {
 
     const authorAr = caller.memberCode ? `${caller.memberCode}` : caller.email || "المسؤول";
     const nowIso = new Date().toISOString();
-    let updatedLedger: SessionLedger = { ...existingLedger, pinCode: storedPin };
+    let updatedLedger: SessionLedger = buildStoredPinPayload(existingLedger, storedPin);
 
     if (action === "toggle_freeze") {
       const nextFrozen = Boolean(body?.isFrozen);
@@ -2197,7 +2370,15 @@ export async function PATCH(request: Request) {
     return NextResponse.json({
       ok: true,
       persisted: true,
-      ledger: maskLedgerForCaller(updatedLedger, caller),
+      ledger: maskLedgerForCaller(
+        (() => {
+          const { _pinHash: _omitPatchHash, ...clean } = updatedLedger as SessionLedger & {
+            _pinHash?: string;
+          };
+          return isHashedPin(storedPin) ? { ...clean, pinCode: "****" } : clean;
+        })(),
+        caller
+      ),
     });
   } catch {
     return NextResponse.json(

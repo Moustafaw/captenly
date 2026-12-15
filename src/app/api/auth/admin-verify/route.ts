@@ -3,16 +3,15 @@ import crypto from "crypto";
 import { cookies } from "next/headers";
 import { getAuthInstance } from "@/auth";
 import { enforceRateLimit, getClientIp, rateLimitExceededResponse } from "@/lib/server/rateLimit";
+import {
+  ADMIN_COOKIE_NAME,
+  ADMIN_SESSION_TTL_MS,
+  signAdminSessionToken,
+  verifyAdminSessionToken,
+} from "@/lib/memberSession";
+import { recordAdminAuditEvent } from "@/lib/server/adminAuditLog";
 
 export const runtime = "nodejs";
-
-const ADMIN_COOKIE_NAME = "captenly_admin_session";
-
-function signToken(payload: string): string | null {
-  const secret = (process.env.AUTH_SECRET || process.env.CAPTENLY_ADMIN_KEY || "").trim();
-  if (!secret) return null;
-  return crypto.createHmac("sha256", secret).update(payload).digest("hex");
-}
 
 function constantTimeEquals(a: string, b: string): boolean {
   const ha = crypto.createHash("sha256").update(a).digest();
@@ -48,16 +47,8 @@ async function isAuthorizedAdmin(): Promise<{
   if (expectedKey.length > 0) {
     const cookieStore = await cookies();
     const token = cookieStore.get(ADMIN_COOKIE_NAME)?.value || "";
-    const parts = token.split(".");
-    if (parts.length === 2) {
-      const [expStr, sig] = parts;
-      const exp = Number(expStr);
-      if (Number.isFinite(exp) && exp > Date.now()) {
-        const expectedSig = signToken(`admin:${exp}`);
-        if (expectedSig && constantTimeEquals(sig, expectedSig)) {
-          return { configured: true, authorized: true };
-        }
-      }
+    if (verifyAdminSessionToken(token)) {
+      return { configured: true, authorized: true };
     }
   }
 
@@ -70,12 +61,14 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const ip = getClientIp(request);
   try {
     const rl = await enforceRateLimit({
       bucket: "auth:admin-verify",
-      identifier: getClientIp(request),
-      limit: 10,
-      windowSec: 300,
+      identifier: ip,
+      limit: 5,
+      windowSec: 900,
+      failClosed: true,
     });
     if (!rl.allowed) {
       return rateLimitExceededResponse(rl.retryAfterSec, "تم تجاوز محاولات الدخول الإداري مؤقتاً.");
@@ -97,28 +90,37 @@ export async function POST(request: Request) {
     const body = (await request.json()) as { key?: string };
     const providedKey = String(body.key || "").trim();
     if (!providedKey || !constantTimeEquals(providedKey, expectedKey)) {
+      await recordAdminAuditEvent({
+        actorIp: ip,
+        action: "admin_login_failed",
+        targetType: "admin_session",
+      });
       return NextResponse.json(
         { ok: false, configured: true, authorized: false, messageAr: "مفتاح الإدارة غير صحيح." },
         { status: 401 }
       );
     }
 
-    const exp = Date.now() + 8 * 60 * 60 * 1000;
-    const sig = signToken(`admin:${exp}`);
-    if (!sig) {
+    const exp = Date.now() + ADMIN_SESSION_TTL_MS;
+    const cookieValue = signAdminSessionToken(exp);
+    if (!cookieValue) {
       return NextResponse.json(
         { ok: false, configured: false, authorized: false, messageAr: "مفتاح توقيع الجلسة غير مضبوط." },
         { status: 503 }
       );
     }
-    const cookieValue = `${exp}.${sig}`;
+    await recordAdminAuditEvent({
+      actorIp: ip,
+      action: "admin_login_success",
+      targetType: "admin_session",
+    });
     const response = NextResponse.json({ ok: true, configured: true, authorized: true });
     response.cookies.set(ADMIN_COOKIE_NAME, cookieValue, {
       httpOnly: true,
       sameSite: "lax",
       secure: process.env.NODE_ENV === "production",
       path: "/",
-      maxAge: 8 * 60 * 60,
+      maxAge: Math.floor(ADMIN_SESSION_TTL_MS / 1000),
     });
     return response;
   } catch {
@@ -126,7 +128,12 @@ export async function POST(request: Request) {
   }
 }
 
-export async function DELETE() {
+export async function DELETE(request: Request) {
+  await recordAdminAuditEvent({
+    actorIp: getClientIp(request),
+    action: "admin_logout",
+    targetType: "admin_session",
+  });
   const response = NextResponse.json({ ok: true, authorized: false });
   response.cookies.delete(ADMIN_COOKIE_NAME);
   return response;

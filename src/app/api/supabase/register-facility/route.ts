@@ -7,6 +7,7 @@ import { resolveGovernorateFromCity } from "@/lib/facilityPricing";
 import { cleanPublicAddressAr } from "@/lib/maps";
 import { findProhibitedMedicalKeyword } from "@/lib/medicalCompliance";
 import { enforceRateLimit, getClientIp, rateLimitExceededResponse } from "@/lib/server/rateLimit";
+import { validateImageInput } from "@/lib/server/imageValidation";
 import type { AccountRole, Facility, FacilityLocation, MemberRoleClaim } from "@/types/captenly";
 
 export const dynamic = "force-dynamic";
@@ -146,10 +147,28 @@ export async function POST(request: Request) {
       );
     }
     const instapayHandle = String(body.instapayHandle || "").trim();
-    const heroImageInput = String(body.heroImage || "").trim();
+    const rawHeroImageInput = String(body.heroImage || "").trim();
+    const heroImageCheck = validateImageInput(rawHeroImageInput, { maxBytes: 1_500_000 });
+    if (!heroImageCheck.ok) {
+      return NextResponse.json(
+        { ok: false, error: "invalid_hero_image", messageAr: "صيغة أو حجم صورة المنشأة غير صالحة." },
+        { status: 400 }
+      );
+    }
+    const heroImageInput = heroImageCheck.value;
     const updatedBasePriceEgp = Number(body.updatedBasePriceEgp) || 0;
     const commercialRegRef = String(body.commercialRegRef || "").trim() || undefined;
-    const proofDocumentUrl = String(body.proofDocumentUrl || "").trim() || undefined;
+    const rawProofDocUrl = String(body.proofDocumentUrl || "").trim() || undefined;
+    if (rawProofDocUrl) {
+      const proofCheck = validateImageInput(rawProofDocUrl, { maxBytes: 1_500_000 });
+      if (!proofCheck.ok) {
+        return NextResponse.json(
+          { ok: false, error: "invalid_proof_document", messageAr: "صيغة أو حجم مستند التوثيق غير صالحة." },
+          { status: 400 }
+        );
+      }
+    }
+    const proofDocumentUrl = rawProofDocUrl;
     const proofNotesAr = String(body.proofNotesAr || "").trim() || undefined;
 
     const admin = getSupabaseAdminClient();

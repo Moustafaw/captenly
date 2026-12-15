@@ -16,6 +16,7 @@ mockModule("@/lib/memberSession", {
   exports: {
     getServerCaller: async () => currentCaller,
     hasFacilityStaffAccess: async () => false,
+    sanitizeFilterToken: (raw: string) => raw.replace(/[,()*%'"\\;\r\n]/g, "").trim().slice(0, 120),
   },
 });
 
