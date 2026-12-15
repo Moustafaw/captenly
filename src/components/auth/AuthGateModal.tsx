@@ -4,6 +4,7 @@ import React, { useEffect } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { useCaptenly } from "@/context/CaptenlyContext";
+import { useBackButtonDismiss } from "@/hooks/useBackButtonDismiss";
 
 export function AuthGateModal() {
   const { authGateModalOpen, authGateFeatureNameAr, closeAuthGateModal } = useCaptenly();
@@ -16,6 +17,8 @@ export function AuthGateModal() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [authGateModalOpen, closeAuthGateModal]);
+
+  useBackButtonDismiss(authGateModalOpen, closeAuthGateModal, "auth-gate-modal");
 
   if (!authGateModalOpen) return null;
 

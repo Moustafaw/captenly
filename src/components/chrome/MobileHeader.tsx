@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon } from "@/components/Icon";
@@ -9,6 +9,7 @@ import { isChromeless } from "./chromeRoutes";
 import { signOut } from "next-auth/react";
 import { GoogleMark, GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 import { CaptenlyImage } from "@/components/CaptenlyImage";
+import { useBackButtonDismiss } from "@/hooks/useBackButtonDismiss";
 
 export function MobileHeader() {
   const pathname = usePathname() || "/";
@@ -29,6 +30,21 @@ export function MobileHeader() {
   } = useCaptenly();
 
   const [sheetOpen, setSheetOpen] = useState(false);
+
+  useBackButtonDismiss(sheetOpen, () => setSheetOpen(false), "mobile-header-drawer");
+
+  useEffect(() => {
+    setSheetOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!sheetOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSheetOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [sheetOpen]);
 
   if (isChromeless(pathname)) return null;
 

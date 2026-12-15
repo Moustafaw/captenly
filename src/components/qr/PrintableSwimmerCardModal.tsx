@@ -5,6 +5,7 @@ import { Icon } from "@/components/Icon";
 import { QrCodeBox } from "@/components/editorial/QrCodeBox";
 import { buildCaptenlyQrUrl } from "@/lib/qrPayload";
 import type { SessionLedger } from "@/types/captenly";
+import { useBackButtonDismiss } from "@/hooks/useBackButtonDismiss";
 
 interface PrintableSwimmerCardModalProps {
   open: boolean;
@@ -30,6 +31,8 @@ export function PrintableSwimmerCardModal({
   onClose,
   ledger,
 }: PrintableSwimmerCardModalProps) {
+  useBackButtonDismiss(open, onClose, "printable-swimmer-card-modal");
+
   if (!open) return null;
 
   const subCode = ledger.subscriptionCode || ledger.ledgerCode;

@@ -5,6 +5,7 @@ import { Icon } from "@/components/Icon";
 import { useCaptenly } from "@/context/CaptenlyContext";
 import { parseCaptenlyQr } from "@/lib/qrPayload";
 import type { SessionLedger } from "@/types/captenly";
+import { useBackButtonDismiss } from "@/hooks/useBackButtonDismiss";
 
 interface QrCameraScannerModalProps {
   open: boolean;
@@ -88,6 +89,8 @@ export function QrCameraScannerModal({
     memberCode?: string;
     memberNameAr?: string;
   }>({ type: "idle", titleAr: "" });
+
+  useBackButtonDismiss(open, onClose, "qr-camera-scanner-modal");
 
   useEffect(() => {
     if (typeof window === "undefined") return;

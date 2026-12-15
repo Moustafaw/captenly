@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { useCaptenly } from "@/context/CaptenlyContext";
 import { ScreenErrorBanner } from "@/components/editorial/ScreenStatePrimitives";
+import { useBackButtonDismiss } from "@/hooks/useBackButtonDismiss";
 
 export interface JoinRequestModalProps {
   open: boolean;
@@ -66,6 +67,8 @@ export function JoinRequestModal({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, onClose]);
+
+  useBackButtonDismiss(open, onClose, "join-request-modal");
 
   if (!open) return null;
 

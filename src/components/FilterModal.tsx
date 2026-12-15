@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { useCaptenly } from "@/context/CaptenlyContext";
 import { SWIMMING_SPECIALTIES_9 } from "@/data/seedData";
+import { useBackButtonDismiss } from "@/hooks/useBackButtonDismiss";
 
 export function FilterModal() {
   const {
@@ -39,6 +40,8 @@ export function FilterModal() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [filterModalOpen, setFilterModalOpen]);
+
+  useBackButtonDismiss(filterModalOpen, () => setFilterModalOpen(false), "filter-modal");
 
   if (!filterModalOpen) return null;
 

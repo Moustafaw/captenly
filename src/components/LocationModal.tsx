@@ -6,6 +6,7 @@ import { useCaptenly } from "@/context/CaptenlyContext";
 import { LocationAutocompleteInput } from "@/components/maps/LocationAutocompleteInput";
 import { InteractiveLocationMapPicker } from "@/components/maps/InteractiveLocationMapPicker";
 import { calculateDistanceKm, EGYPT_CITY_PRESETS } from "@/lib/maps";
+import { useBackButtonDismiss } from "@/hooks/useBackButtonDismiss";
 
 export function LocationModal() {
   const {
@@ -39,6 +40,8 @@ export function LocationModal() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [locationModalOpen, setLocationModalOpen]);
+
+  useBackButtonDismiss(locationModalOpen, () => setLocationModalOpen(false), "location-modal");
 
   if (!locationModalOpen) return null;
 

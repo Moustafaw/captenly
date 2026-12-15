@@ -5,6 +5,7 @@ import { Icon } from "@/components/Icon";
 import { QrCodeBox } from "@/components/editorial/QrCodeBox";
 import { buildCaptenlyQrUrl } from "@/lib/qrPayload";
 import type { MinorAthleteProfile, PersonaAccount, SessionLedger } from "@/types/captenly";
+import { useBackButtonDismiss } from "@/hooks/useBackButtonDismiss";
 
 interface FullScreenQrModalProps {
   open: boolean;
@@ -25,6 +26,8 @@ export function FullScreenQrModal({
 }: FullScreenQrModalProps) {
   const [selectedId, setSelectedId] = useState<string>(initialAthleteId || currentPersona.id);
   const [copied, setCopied] = useState(false);
+
+  useBackButtonDismiss(open, onClose, "fullscreen-qr-modal");
 
   useEffect(() => {
     if (open) {

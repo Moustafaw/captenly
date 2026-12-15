@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Icon } from "@/components/Icon";
 import { resolveShareUrl, triggerNativeShare } from "@/lib/shareContent";
+import { useBackButtonDismiss } from "@/hooks/useBackButtonDismiss";
 
 interface ShareButtonProps {
   title: string;
@@ -29,6 +30,8 @@ export function ShareButton({
 }: ShareButtonProps) {
   const [fallbackOpen, setFallbackOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  useBackButtonDismiss(fallbackOpen, () => setFallbackOpen(false));
 
   const shareUrl = resolveShareUrl(url);
   const shareBody = `${title}\n${text}`.trim();
