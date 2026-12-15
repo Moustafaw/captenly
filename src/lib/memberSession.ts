@@ -498,9 +498,16 @@ export async function getServerCaller(): Promise<ServerCallerContext> {
       };
     }
 
-    return isAdmin
-      ? { authenticated: true, isAdmin: true, role: "super_admin" }
-      : { authenticated: false, isAdmin: false };
+    const canFallThroughToGoogle =
+      dbRes.status === "not_found" &&
+      Boolean(googleEmail) &&
+      Boolean(cookiePayload.email && cookiePayload.email.toLowerCase() === googleEmail!.toLowerCase());
+
+    if (!canFallThroughToGoogle) {
+      return isAdmin
+        ? { authenticated: true, isAdmin: true, role: "super_admin" }
+        : { authenticated: false, isAdmin: false };
+    }
   }
 
   if (googleEmail) {

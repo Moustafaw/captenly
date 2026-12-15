@@ -18,8 +18,7 @@ alter table if exists public.captenly_profiles
 update public.captenly_profiles
    set email_verified = true,
        email_verified_at = coalesce(email_verified_at, created_at, now())
- where email is not null
-   and email_verified = false
+ where email_verified = false
    and (auth_provider = 'google' or needs_onboarding = false);
 
 -- 3) Allow 'self_listed_pending' in captenly_facilities.supply_status check constraint

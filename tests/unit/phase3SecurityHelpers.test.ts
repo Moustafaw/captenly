@@ -1,5 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { isPrivateIpAddress, validatePublicHttpsUrl } from "@/lib/server/ssrfGuard";
 import { detectImageMagicBytes, parseAndValidateDataUrlImage, validateImageInput } from "@/lib/server/imageValidation";
 import { validateProductionEnv } from "@/lib/server/envValidation";
@@ -245,5 +247,11 @@ describe("Phase 3 unit helpers: SSRF guard, image magic bytes, env validation, l
     assert.ok(store.get(STORAGE_KEY));
     clearPersistedLocalState();
     assert.equal(store.get(STORAGE_KEY), undefined);
+  });
+
+  it("next.config.mjs CSP img-src allows Leaflet OpenStreetMap tiles for LocationPinPicker", () => {
+    const nextConfigSrc = fs.readFileSync(path.join(process.cwd(), "next.config.mjs"), "utf8");
+    assert.match(nextConfigSrc, /https:\/\/\*\.tile\.openstreetmap\.org/);
+    assert.match(nextConfigSrc, /https:\/\/tile\.openstreetmap\.org/);
   });
 });

@@ -37,6 +37,7 @@ import type {
   RegisterCoachPayload,
   RegisterFacilityPayload,
   RegisterMemberPayload,
+  RemoteProfilePayload,
   SaveEditorialArticlePayload,
   SubmitRoleClaimPayload,
   UpdatePersonaProfilePayload,
@@ -130,6 +131,7 @@ export interface CaptenlyContextType {
     persona?: PersonaAccount;
     messageAr?: string;
   }>;
+  hydratePersonaFromRemoteProfile: (remote: RemoteProfilePayload) => PersonaAccount;
   loginOrCreateWithGoogle: (payload: {
     name: string;
     email: string;

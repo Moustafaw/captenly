@@ -43,6 +43,7 @@ export function useAuthRemoteProfileSync({
           if (cancelled || !data?.found || !data?.profile) return;
           const remote = data.profile as {
             role?: PersonaAccount["role"];
+            email?: string;
             linkedFacilityId?: string;
             linkedCoachId?: string;
             accountIntent?: AccountIntent;
@@ -60,6 +61,7 @@ export function useAuthRemoteProfileSync({
           const mergeRemoteIntoPersona = (prev: PersonaAccount): PersonaAccount => ({
             ...prev,
             role: remote.role || prev.role,
+            email: remote.email && remote.email.trim() ? remote.email : prev.email,
             linkedFacilityId: remote.linkedFacilityId ?? prev.linkedFacilityId,
             linkedCoachId: remote.linkedCoachId ?? prev.linkedCoachId,
             accountIntent: remote.accountIntent ?? prev.accountIntent,
@@ -83,6 +85,7 @@ export function useAuthRemoteProfileSync({
             const nextPersona = mergeRemoteIntoPersona(prev);
             if (
               nextPersona.role === prev.role &&
+              nextPersona.email === prev.email &&
               nextPersona.linkedFacilityId === prev.linkedFacilityId &&
               nextPersona.linkedCoachId === prev.linkedCoachId &&
               nextPersona.accountIntent === prev.accountIntent &&

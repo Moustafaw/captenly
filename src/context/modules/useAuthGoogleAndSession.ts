@@ -371,7 +371,11 @@ export function createAuthSessionActions({
         ? "/dashboard/coach"
         : finalRole === "facility_manager"
           ? "/claim"
-          : "/dashboard/athlete";
+          : payload.role === "coach"
+            ? "/claim?mode=coach"
+            : payload.role === "facility_manager"
+              ? "/claim"
+              : "/dashboard/athlete";
 
     setCurrentPersona(finalPersona);
     setAllPersonas((prev) => prev.map((p) => (p.id === currentPersona.id ? finalPersona : p)));

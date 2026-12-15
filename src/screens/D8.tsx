@@ -837,7 +837,9 @@ export default function Desktop8() {
                             <span className="font-mono text-[#64748B]">
                               {isProvider
                                 ? l.subscriptionCode || l.ledgerCode
-                                : `${l.ledgerCode} • PIN ${l.pinCode}`}
+                                : l.pinCode && l.pinCode !== "****"
+                                  ? `${l.ledgerCode} • PIN ${l.pinCode}`
+                                  : l.ledgerCode}
                             </span>
                             <span className="font-extrabold text-[#1D6E7D]">
                               {l.completedSessions} من {l.totalSessions} حصص

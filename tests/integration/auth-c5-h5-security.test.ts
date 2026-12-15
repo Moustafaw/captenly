@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import type { ServerCallerContext } from "@/lib/memberSession";
 
 interface ProfileRow {
@@ -450,5 +451,47 @@ describe("API integration: /api/auth/member-auth C-5 pre-hijack, role restrictio
       makePost({ action: "request_otp", query: "nonexistent@example.com", purpose: "password_reset" })
     );
     assert.equal(unknownOtp.status, 200);
+  });
+
+  it("does not attach a pre-DB session cookie on new Google signup and allows legacy phone-only completed accounts to log in", async () => {
+    currentOAuthSession = { user: { email: "brandnew-google@example.com", name: "سباح جوجل" } };
+    const googleRes = await POST(makePost({ action: "google_login" }));
+    assert.equal(googleRes.status, 200);
+    const googleJson = (await googleRes.json()) as {
+      ok: boolean;
+      persisted: boolean;
+      isNewUser: boolean;
+    };
+    assert.equal(googleJson.ok, true);
+    assert.equal(googleJson.persisted, false);
+    assert.equal(googleJson.isNewUser, true);
+    assert.equal(attachedCookies.length, 0);
+
+    const salt = "11223344556677889900aabbccddeeff";
+    const derived = crypto.scryptSync("LegacyPass123", salt, 64).toString("hex");
+    profiles.set("CAP-M-LEGACY", {
+      id: "prof-legacy",
+      member_code: "CAP-M-LEGACY",
+      email: null,
+      phone: "01055556666",
+      full_name_ar: "عضو قديم",
+      role: "adult_athlete",
+      auth_provider: "phone",
+      password_hash: `scrypt$${salt}$${derived}`,
+      email_verified: false,
+      needs_onboarding: false,
+      social_links: {},
+    });
+
+    const legacyLogin = await POST(
+      makePost({
+        action: "login",
+        query: "CAP-M-LEGACY",
+        password: "LegacyPass123",
+      })
+    );
+    assert.equal(legacyLogin.status, 200);
+    assert.equal((await legacyLogin.json()).ok, true);
+    assert.equal(attachedCookies.length, 1);
   });
 });

@@ -61,3 +61,5 @@ create index if not exists idx_captenly_coaches_updated
 
 create index if not exists idx_captenly_articles_updated
   on public.captenly_articles (updated_at desc);
+
+notify pgrst, 'reload schema';

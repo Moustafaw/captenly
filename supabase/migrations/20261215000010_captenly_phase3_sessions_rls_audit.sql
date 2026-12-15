@@ -108,3 +108,5 @@ create trigger trg_captenly_admin_audit_immutable
   before update or delete on public.captenly_admin_audit_log
   for each row
   execute function public.captenly_prevent_audit_log_mutation();
+
+notify pgrst, 'reload schema';

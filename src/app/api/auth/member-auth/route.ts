@@ -55,9 +55,11 @@ function validatePasswordPolicy(pw: string): { ok: boolean; messageAr?: string }
 
 function isRowEmailVerified(row: Record<string, unknown> | null | undefined): boolean {
   if (!row) return false;
-  if (row.email_verified === false) return false;
   const social = row.social_links as Record<string, unknown> | undefined;
   if (social && social._emailVerified === false) return false;
+  const hasEmail = typeof row.email === "string" && row.email.trim().length > 0;
+  if (!hasEmail && row.needs_onboarding === false) return true;
+  if (row.email_verified === false) return false;
   return true;
 }
 
@@ -1246,17 +1248,12 @@ export async function POST(request: Request) {
         hasPassword: staleWasUnverified ? false : Boolean(existing.row?.password_hash),
       };
 
-      const res = NextResponse.json({
+      return NextResponse.json({
         ok: true,
         persisted: false,
         isNewUser: true,
         ...(staleWasUnverified ? { passwordClearedForSecurity: true } : {}),
         profile: pendingProfile,
-      });
-      return attachMemberSessionCookie(res, {
-        memberCode: chosenCode,
-        role: "adult_athlete",
-        email: cleanEmail,
       });
     }
 

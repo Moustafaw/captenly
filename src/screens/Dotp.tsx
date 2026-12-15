@@ -10,7 +10,7 @@ import { CaptenlyImage } from "@/components/CaptenlyImage";
 function DotpInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { currentPersona } = useCaptenly();
+  const { currentPersona, hydratePersonaFromRemoteProfile } = useCaptenly();
 
   const codeParam = searchParams?.get("code") || currentPersona.memberCode || "";
   const roleParam = searchParams?.get("role") || currentPersona.role;
@@ -61,17 +61,16 @@ function DotpInner() {
       }
 
       if (flowParam === "register" || flowParam === "login") {
+        if (data.profile) {
+          hydratePersonaFromRemoteProfile(data.profile);
+        }
         const dest =
           roleParam === "coach"
             ? "/claim?mode=coach"
             : roleParam === "facility_manager"
               ? "/claim"
               : "/dashboard/athlete";
-        if (typeof window !== "undefined") {
-          window.location.assign(dest);
-        } else {
-          router.push(dest);
-        }
+        router.push(dest);
         return;
       }
 

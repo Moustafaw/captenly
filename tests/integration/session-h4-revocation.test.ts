@@ -28,6 +28,7 @@ const legacyFacilitiesStore: Array<{ id: string; payload: Record<string, unknown
 let simulateDbError = false;
 let simulateNoDb = false;
 let simulateMembershipTableMissing = false;
+let mockGoogleEmail: string | null = null;
 
 const mockModule = mock.module.bind(mock) as unknown as (
   specifier: string,
@@ -35,7 +36,10 @@ const mockModule = mock.module.bind(mock) as unknown as (
 ) => void;
 
 mockModule("@/auth", {
-  exports: { getAuthInstance: () => null },
+  exports: {
+    getAuthInstance: () =>
+      mockGoogleEmail ? { auth: async () => ({ user: { email: mockGoogleEmail } }) } : null,
+  },
 });
 
 mockModule("@/lib/supabase/server", {
@@ -165,6 +169,7 @@ describe("session-h4: DB-authoritative claims, sessionVersion revocation & fail-
     profileStore.clear();
     simulateDbError = false;
     simulateNoDb = false;
+    mockGoogleEmail = null;
     profileStore.set("CAP-M-USER1", {
       member_code: "CAP-M-USER1",
       role: "adult_athlete",
@@ -265,5 +270,25 @@ describe("session-h4: DB-authoritative claims, sessionVersion revocation & fail-
     });
     const legacyIds = await getCallerAuthorizedFacilityIds(callerCtx);
     assert.equal(legacyIds.has("fac-legacy-2"), true);
+  });
+
+  it("allows verified Google OAuth onboarding to fall through even if an unpersisted cookie exists, while non-Google deleted cookies fail closed", async () => {
+    const newGoogleCookie = buildMemberSessionCookieValue({
+      memberCode: "CAP-M-NEWGGL",
+      role: "adult_athlete",
+      email: "newgoogle@example.com",
+    });
+
+    // Without Google OAuth session: deleted/missing DB row fails closed
+    mockGoogleEmail = null;
+    const withoutGoogle = await runWithCookie(newGoogleCookie, () => getServerCaller());
+    assert.equal(withoutGoogle.authenticated, false);
+
+    // With verified matching Google OAuth session: falls through for onboarding
+    mockGoogleEmail = "newgoogle@example.com";
+    const withGoogle = await runWithCookie(newGoogleCookie, () => getServerCaller());
+    assert.equal(withGoogle.authenticated, true);
+    assert.equal(withGoogle.email, "newgoogle@example.com");
+    assert.equal(withGoogle.role, "adult_athlete");
   });
 });

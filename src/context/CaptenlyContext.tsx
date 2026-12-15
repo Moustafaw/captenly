@@ -354,6 +354,7 @@ export function CaptenlyProvider({ children, initialPublicSupply }: CaptenlyProv
       loginOrCreateWithGoogle: auth.loginOrCreateWithGoogle,
       restoreOrLoginWithGoogle: auth.restoreOrLoginWithGoogle,
       restoreProfileByLogin: auth.restoreProfileByLogin,
+      hydratePersonaFromRemoteProfile: auth.hydratePersonaFromRemoteProfile,
       completeGoogleOnboarding: auth.completeGoogleOnboarding,
       signOutToGuest: auth.signOutToGuest,
       deleteCurrentAccount: auth.deleteCurrentAccount,
