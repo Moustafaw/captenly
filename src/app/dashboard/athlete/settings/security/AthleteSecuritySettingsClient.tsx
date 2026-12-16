@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCaptenly } from "@/context/CaptenlyContext";
 import { Icon } from "@/components/Icon";
-import { signOut } from "next-auth/react";
 import { GoogleMark, GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 import { GuestAccountGateScreen } from "@/components/auth/GuestAccountGateScreen";
 import { isMemberAccountRole } from "@/types/captenly";
@@ -35,6 +34,7 @@ export default function SecuritySettingsPage() {
   const [showDeletePasswordFallback, setShowDeletePasswordFallback] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
 
   const needsPasswordInput = currentPersona.authProvider !== "google" || showDeletePasswordFallback;
 
@@ -222,13 +222,20 @@ export default function SecuritySettingsPage() {
               </Link>
               <button
                 type="button"
-                onClick={() => {
-                  signOutToGuest();
-                  signOut({ redirect: false }).catch(() => undefined);
+                disabled={signingOut}
+                onClick={async () => {
+                  if (signingOut) return;
+                  setSigningOut(true);
+                  try {
+                    await signOutToGuest();
+                    window.location.assign("/");
+                  } finally {
+                    setSigningOut(false);
+                  }
                 }}
-                className="text-status-danger font-bold hover:underline"
+                className="text-status-danger font-bold hover:underline disabled:opacity-50"
               >
-                فصل / تسجيل الخروج من Google
+                {signingOut ? "جاري الخروج..." : "فصل / تسجيل الخروج من Google"}
               </button>
             </div>
           )}

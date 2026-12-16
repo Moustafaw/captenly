@@ -6,7 +6,6 @@ import { usePathname } from "next/navigation";
 import { Icon } from "@/components/Icon";
 import { useCaptenly } from "@/context/CaptenlyContext";
 import { isChromeless } from "./chromeRoutes";
-import { signOut } from "next-auth/react";
 import { GoogleMark, GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 import { CaptenlyImage } from "@/components/CaptenlyImage";
 import { useBackButtonDismiss } from "@/hooks/useBackButtonDismiss";
@@ -32,6 +31,7 @@ export function MobileHeader() {
 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [searchSheetOpen, setSearchSheetOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
 
   useBackButtonDismiss(sheetOpen, () => setSheetOpen(false), "mobile-header-drawer");
   useBackButtonDismiss(searchSheetOpen, () => setSearchSheetOpen(false), "mobile-search-sheet");
@@ -431,16 +431,21 @@ export function MobileHeader() {
               {isAuthenticated ? (
                 <button
                   type="button"
-                  onClick={() => {
-                    signOutToGuest();
-                    if (currentPersona.authProvider === "google") {
-                      signOut({ redirect: false }).catch(() => undefined);
+                  disabled={signingOut}
+                  onClick={async () => {
+                    if (signingOut) return;
+                    setSigningOut(true);
+                    try {
+                      await signOutToGuest();
+                      setSheetOpen(false);
+                      window.location.assign("/");
+                    } finally {
+                      setSigningOut(false);
                     }
-                    setSheetOpen(false);
                   }}
-                  className="w-full py-2.5 rounded-full bg-error-container/40 hover:bg-error-container text-status-danger font-bold text-xs text-center transition-colors"
+                  className="w-full py-2.5 rounded-full bg-error-container/40 hover:bg-error-container text-status-danger font-bold text-xs text-center transition-colors disabled:opacity-50"
                 >
-                  تسجيل الخروج
+                  {signingOut ? "جاري الخروج..." : "تسجيل الخروج"}
                 </button>
               ) : (
                 <GoogleSignInButton

@@ -17,8 +17,10 @@ import {
 } from "@/data/seedData";
 import { hydrateCaptenlyFromLocalStorage } from "./modules/hydrateLocalState";
 import {
+  clearPersistedLocalState,
   DEFAULT_EGYPT_LOCATION,
   DEFAULT_SMART_FILTERS,
+  DEFAULT_USER_SETTINGS,
   STORAGE_KEY,
   writePersistedStateToStorage,
 } from "./modules/storageHelpers";
@@ -39,6 +41,8 @@ export function CaptenlyProvider({ children, initialPublicSupply }: CaptenlyProv
   const [storageHydrated, setStorageHydrated] = useState(false);
   const hadSavedStateRef = useRef(false);
   const skipInitialPersistRef = useRef(true);
+  const skipNextPersistRef = useRef(false);
+  const serverSessionCheckedRef = useRef(false);
 
   const supplyDepsRef = useRef<SupplyDomainDeps>({} as SupplyDomainDeps);
   const discoveryDepsRef = useRef<DiscoveryDomainDeps>({} as DiscoveryDomainDeps);
@@ -146,6 +150,10 @@ export function CaptenlyProvider({ children, initialPublicSupply }: CaptenlyProv
     persistPrefsToRemote: telemetry.persistPrefsToRemote,
     lookupRemoteLedgersOrProfile: poolDesk.lookupRemoteLedgersOrProfile,
     isBrowserOffline: poolDesk.isBrowserOffline,
+    onBeforeSignOut: () => {
+      hadSavedStateRef.current = false;
+      skipNextPersistRef.current = true;
+    },
   };
   roleStaffDepsRef.current = {
     isAuthenticated: auth.isAuthenticated,
@@ -222,9 +230,53 @@ export function CaptenlyProvider({ children, initialPublicSupply }: CaptenlyProv
   ]);
 
   useEffect(() => {
+    if (!storageHydrated || serverSessionCheckedRef.current) return;
+    serverSessionCheckedRef.current = true;
+    if (!hadSavedStateRef.current || !auth.isAuthenticated) return;
+
+    let cancelled = false;
+    fetch("/api/auth/member-auth", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled) return;
+        if (data?.enforced === true && data.authenticated === false) {
+          hadSavedStateRef.current = false;
+          skipNextPersistRef.current = true;
+          clearPersistedLocalState();
+          auth.setCurrentPersona(GUEST_PERSONA);
+          auth.setAllPersonas([GUEST_PERSONA]);
+          auth.setAccountSnapshots({});
+          auth.setMemberRegistry([]);
+          roleStaff.setActiveStaffAssignmentId(null);
+          roleStaff.setActiveWorkspaceContextState("member");
+          roleStaff.setRoleClaims([]);
+          poolDesk.setSessionLedgers([]);
+          discovery.setSavedFavoriteIds([]);
+          discovery.setCompareFacilityIds([]);
+          telemetry.setMinorAthletes([]);
+          telemetry.setPbRecords([]);
+          telemetry.setSkillEvaluationsByAthlete({});
+          telemetry.setNotifications([]);
+          telemetry.setVerifiedLeads([]);
+          telemetry.setUserSettings(DEFAULT_USER_SETTINGS);
+          discovery.setUserLocation(DEFAULT_EGYPT_LOCATION);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storageHydrated]);
+
+  useEffect(() => {
     if (!storageHydrated) return;
     if (skipInitialPersistRef.current) {
       skipInitialPersistRef.current = false;
+      return;
+    }
+    if (skipNextPersistRef.current) {
+      skipNextPersistRef.current = false;
       return;
     }
     const hasGuestUserPrefs =

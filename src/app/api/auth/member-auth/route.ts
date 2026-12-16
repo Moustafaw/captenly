@@ -498,6 +498,20 @@ async function sendExternalOtpIfConfigured(params: {
   return { delivered: false };
 }
 
+export async function GET() {
+  const caller = await getServerCaller().catch(() => ({ authenticated: false, isAdmin: false, memberCode: undefined }));
+  const enforced = process.env.NODE_ENV === "production" || Boolean(getSupabaseAdminClient());
+  return NextResponse.json(
+    {
+      ok: true,
+      authenticated: Boolean(caller.authenticated),
+      memberCode: caller.authenticated && caller.memberCode ? caller.memberCode : null,
+      enforced,
+    },
+    { headers: { "Cache-Control": "no-store" } }
+  );
+}
+
 export async function POST(request: Request) {
   try {
     const body = (await request.json()) as Record<string, unknown>;
@@ -1517,7 +1531,7 @@ export async function POST(request: Request) {
       }
 
       const res = NextResponse.json({ ok: true, deleted: true, memberCode: effectiveCode || undefined });
-      return clearMemberSessionCookie(res);
+      return clearMemberSessionCookie(res, true);
     }
 
     if (action === "logout") {
@@ -1525,7 +1539,7 @@ export async function POST(request: Request) {
       if (caller?.authenticated && caller.memberCode) {
         await bumpMemberSessionVersion(caller.memberCode).catch(() => null);
       }
-      return clearMemberSessionCookie(NextResponse.json({ ok: true }));
+      return clearMemberSessionCookie(NextResponse.json({ ok: true }), true);
     }
 
     if (action === "verify_otp") {

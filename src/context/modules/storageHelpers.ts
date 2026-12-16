@@ -24,7 +24,60 @@ import type { AccountActivitySnapshot, UserSettingsState } from "./payloadTypes"
 
 export const STORAGE_KEY = "captenly_platform_state_v6";
 export const LEGACY_STORAGE_KEY_V5 = "captenly_platform_state_v5";
+export const EXPLICIT_LOGOUT_KEY = "captenly_explicit_logout";
 export const STORAGE_TTL_MS = 24 * 60 * 60 * 1000;
+
+export function markExplicitLogout(): void {
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(EXPLICIT_LOGOUT_KEY, "1");
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  try {
+    if (typeof window !== "undefined" && window.sessionStorage) {
+      window.sessionStorage.setItem(EXPLICIT_LOGOUT_KEY, "1");
+    }
+  } catch {
+    // Ignore sessionStorage errors
+  }
+}
+
+export function clearExplicitLogout(): void {
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.removeItem(EXPLICIT_LOGOUT_KEY);
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  try {
+    if (typeof window !== "undefined" && window.sessionStorage) {
+      window.sessionStorage.removeItem(EXPLICIT_LOGOUT_KEY);
+    }
+  } catch {
+    // Ignore sessionStorage errors
+  }
+}
+
+export function isExplicitlyLoggedOut(): boolean {
+  try {
+    if (typeof window !== "undefined" && window.sessionStorage) {
+      if (window.sessionStorage.getItem(EXPLICIT_LOGOUT_KEY) === "1") return true;
+    }
+  } catch {
+    // Ignore sessionStorage errors
+  }
+  try {
+    if (typeof localStorage !== "undefined") {
+      if (localStorage.getItem(EXPLICIT_LOGOUT_KEY) === "1") return true;
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return false;
+}
 
 export function clearPersistedLocalState(): void {
   try {
@@ -431,6 +484,9 @@ function sanitizePersonaForLocalStorage(p: PersonaAccount): PersonaAccount {
 }
 
 export function writePersistedStateToStorage(payload: PersistedPayload): void {
+  if (isExplicitlyLoggedOut() && payload.personaId !== GUEST_PERSONA.id) {
+    return;
+  }
   // H-9: Minimize sensitive PII & secret persistence in browser localStorage.
   // Never store PIN-bearing sessionLedgers, minorAthletes, phone-bearing leads, memberRegistry,
   // demandSubmissions, newsletterEmails, notifications, PB/skill records, or full accountSnapshots.

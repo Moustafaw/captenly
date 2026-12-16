@@ -429,7 +429,7 @@ test.describe("Remediation Regression Suite (GAP-001..GAP-021 & GAP-008)", () =>
     expect(errors).toEqual([]);
   });
 
-  test("7. AthleteProfileSocialEditor shows Law 3/1985 error instead of 'تم الحفظ ✓' on prohibited bio (GAP-010)", async ({
+  test("7. BioEditorModal shows Law 3/1985 error instead of saving on prohibited bio (GAP-010)", async ({
     page,
   }) => {
     await page.addInitScript(
@@ -447,14 +447,16 @@ test.describe("Remediation Regression Suite (GAP-001..GAP-021 & GAP-008)", () =>
     );
 
     await page.goto("/dashboard/athlete/settings", { waitUntil: "domcontentloaded" });
-    const bioTextarea = page.getByPlaceholder(/سبّاح حرة وفراشة/);
+    await page.getByRole("button", { name: /إضافة نبذة تعريفية|تعديل النبذة/ }).first().click();
+
+    const bioTextarea = page.locator("#bio-modal-textarea");
     await expect(bioTextarea).toBeVisible({ timeout: 15_000 });
     await bioTextarea.fill("أخصائي علاج طبيعي وتأهيل إصابات طبية");
 
-    await page.getByRole("button", { name: /حفظ النبذة وروابط التواصل/ }).click();
+    await page.getByRole("button", { name: /حفظ النبذة/ }).click();
 
     await expect(page.getByRole("alert")).toBeVisible();
-    await expect(page.getByText("تم الحفظ ✓")).toHaveCount(0);
+    await expect(page.getByText("تم حفظ النبذة ✓")).toHaveCount(0);
   });
 
   test("8. /dashboard/athlete/settings/notifications shows in-platform notifications & deferred automated WhatsApp status", async ({

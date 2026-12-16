@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Icon } from "@/components/Icon";
 import { useCaptenly } from "@/context/CaptenlyContext";
 import { ProfileSocialPillsRow } from "@/components/editorial/AthleteProfileSocialEditor";
+import { BioEditorModal } from "@/components/editorial/BioEditorModal";
 import { GuestAccountGateScreen } from "@/components/auth/GuestAccountGateScreen";
 import { RoleAccessDeniedScreen } from "@/components/auth/RoleAccessDeniedScreen";
 import { FullScreenQrModal } from "@/components/qr/FullScreenQrModal";
@@ -35,6 +36,7 @@ export default function Phone2() {
   const router = useRouter();
   const {
     currentPersona,
+    updateCurrentPersonaProfile,
     userLocation,
     isAuthenticated,
     storageHydrated,
@@ -57,6 +59,7 @@ export default function Phone2() {
     isParentOnlyIntent && minorAthletes.length > 0 ? minorAthletes[0].id : ""
   );
   const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [bioModalOpen, setBioModalOpen] = useState(false);
 
   const [childName, setChildName] = useState("");
   const [childAge, setChildAge] = useState("8");
@@ -234,13 +237,31 @@ export default function Phone2() {
               {currentPersona.fullNameAr}
             </h1>
             {currentPersona.bioAr ? (
-              <p className="text-[11px] text-on-surface-variant mt-0.5 line-clamp-2">
-                {currentPersona.bioAr}
-              </p>
+              <div className="flex items-start gap-1.5 flex-wrap mt-0.5">
+                <p
+                  onClick={() => setBioModalOpen(true)}
+                  className="text-[11px] text-on-surface-variant line-clamp-2 cursor-pointer"
+                >
+                  {currentPersona.bioAr}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setBioModalOpen(true)}
+                  className="text-[11px] text-primary font-bold hover:underline inline-flex items-center gap-0.5 shrink-0 cursor-pointer"
+                >
+                  <Icon name="edit" className="text-[11px]" />
+                  <span>تعديل</span>
+                </button>
+              </div>
             ) : (
-              <Link href="/dashboard/athlete/settings" className="text-[11px] text-primary font-bold mt-0.5 inline-block hover:underline">
-                أضف نبذة تعريفية +
-              </Link>
+              <button
+                type="button"
+                onClick={() => setBioModalOpen(true)}
+                className="text-[11px] text-primary font-bold mt-0.5 inline-flex items-center gap-1 hover:underline cursor-pointer"
+              >
+                <Icon name="edit" className="text-[12px]" />
+                <span>أضف نبذة تعريفية +</span>
+              </button>
             )}
             <ProfileSocialPillsRow />
           </div>
@@ -764,6 +785,13 @@ export default function Phone2() {
         minorAthletes={minorAthletes}
         ledgers={myLedgers}
         initialAthleteId={effectiveAthleteId}
+      />
+
+      <BioEditorModal
+        open={bioModalOpen}
+        onClose={() => setBioModalOpen(false)}
+        initialBio={currentPersona.bioAr || ""}
+        onSave={(bio) => updateCurrentPersonaProfile({ bioAr: bio })}
       />
     </div>
   );

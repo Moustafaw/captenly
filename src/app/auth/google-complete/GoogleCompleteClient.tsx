@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { GoogleMark } from "@/components/auth/GoogleSignInButton";
 import { useCaptenly } from "@/context/CaptenlyContext";
+import { clearExplicitLogout } from "@/context/modules/storageHelpers";
 
 export default function GoogleCompletePage() {
   const router = useRouter();
@@ -23,6 +24,7 @@ export default function GoogleCompletePage() {
   }) => {
     if (handledRef.current) return;
     handledRef.current = true;
+    clearExplicitLogout();
 
     try {
       const res = await restoreRef.current({

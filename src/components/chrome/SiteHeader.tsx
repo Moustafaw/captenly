@@ -6,7 +6,6 @@ import { useEffect, useRef, useState } from "react";
 import { useCaptenly } from "@/context/CaptenlyContext";
 import { isChromeless } from "./chromeRoutes";
 import { Icon } from "@/components/Icon";
-import { signOut } from "next-auth/react";
 import { GoogleMark } from "@/components/auth/GoogleSignInButton";
 import { CaptenlyImage } from "@/components/CaptenlyImage";
 import { GlobalSearchBar } from "./GlobalSearchBar";
@@ -37,6 +36,7 @@ export function SiteHeader() {
     storageHydrated,
   } = useCaptenly();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const tabRefs = useRef<(HTMLAnchorElement | null)[]>([]);
@@ -511,17 +511,22 @@ export function SiteHeader() {
                       </Link>
                       <button
                         type="button"
-                        onClick={() => {
-                          signOutToGuest();
-                          if (currentPersona.authProvider === "google") {
-                            signOut({ redirect: false }).catch(() => undefined);
+                        disabled={signingOut}
+                        onClick={async () => {
+                          if (signingOut) return;
+                          setSigningOut(true);
+                          try {
+                            await signOutToGuest();
+                            setMenuOpen(false);
+                            window.location.assign("/");
+                          } finally {
+                            setSigningOut(false);
                           }
-                          setMenuOpen(false);
                         }}
-                        className="flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-error-container/40 font-body-compact text-body-compact text-status-danger font-bold text-right transition-colors"
+                        className="flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-error-container/40 font-body-compact text-body-compact text-status-danger font-bold text-right transition-colors disabled:opacity-50"
                       >
                         <Icon name="logout" className="text-[17px]" />
-                        <span>تسجيل الخروج</span>
+                        <span>{signingOut ? "جاري الخروج..." : "تسجيل الخروج"}</span>
                       </button>
                     </div>
                   </div>

@@ -26,6 +26,7 @@ import {
   DEFAULT_EGYPT_LOCATION,
   DEFAULT_SMART_FILTERS,
   DEFAULT_USER_SETTINGS,
+  isExplicitlyLoggedOut,
   LEGACY_FAKE_PERSONA_IDS,
   LEGACY_STORAGE_KEY_V5,
   readCleanPersonasFromSaved,
@@ -64,6 +65,23 @@ export interface HydrationTargets {
 
 export function hydrateCaptenlyFromLocalStorage(t: HydrationTargets): boolean {
   try {
+    try {
+      if (typeof localStorage !== "undefined") {
+        localStorage.removeItem(LEGACY_STORAGE_KEY_V5);
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+
+    if (isExplicitlyLoggedOut()) {
+      clearPersistedLocalState();
+      t.setCurrentPersona(GUEST_PERSONA);
+      t.setAllPersonas([GUEST_PERSONA]);
+      t.setAccountSnapshots({});
+      t.setMemberRegistry([]);
+      return false;
+    }
+
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
       const parsed = JSON.parse(saved);
@@ -171,30 +189,6 @@ export function hydrateCaptenlyFromLocalStorage(t: HydrationTargets): boolean {
       if (parsed.smartFilters && typeof parsed.smartFilters === "object") {
         t.setSmartFilters({ ...DEFAULT_SMART_FILTERS, ...parsed.smartFilters });
       }
-      return true;
-    }
-
-    const legacyV5 = localStorage.getItem(LEGACY_STORAGE_KEY_V5);
-    if (legacyV5) {
-      const parsed = JSON.parse(legacyV5);
-      if (Array.isArray(parsed.allPersonas)) {
-        const realAccounts = (parsed.allPersonas as PersonaAccount[]).filter(
-          (p) =>
-            p &&
-            !LEGACY_FAKE_PERSONA_IDS.has(p.id) &&
-            p.role !== "guest" &&
-            (p.authProvider === "google" || p.id.startsWith("user-") || p.id.startsWith("google-"))
-        );
-        if (realAccounts.length > 0) {
-          t.setAllPersonas([GUEST_PERSONA, ...realAccounts]);
-          const activeReal = realAccounts.find((p) => p.id === parsed.personaId);
-          if (activeReal) {
-            t.setCurrentPersona(activeReal);
-            if (parsed.userLocation?.isSpecified) t.setUserLocation(parsed.userLocation);
-          }
-        }
-      }
-      if (Array.isArray(parsed.coaches) && parsed.coaches.length > 0) t.setCoaches(parsed.coaches);
       return true;
     }
   } catch {

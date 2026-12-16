@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useCaptenly } from "@/context/CaptenlyContext";
+import { isExplicitlyLoggedOut } from "@/context/modules/storageHelpers";
 
 const PENDING_ONBOARDING_EMAIL_KEY = "captenly_pending_onboarding_email";
 
@@ -27,6 +28,10 @@ export function GoogleSessionBridge() {
       return;
     }
     if (status !== "authenticated") return;
+    if (isExplicitlyLoggedOut()) return;
+    const isExplicitGoogleFlow =
+      pathname.startsWith("/auth/google-complete") || pathname.startsWith("/auth/onboarding");
+    if (!isExplicitGoogleFlow && !isAuthenticated) return;
     const email = session?.user?.email?.trim().toLowerCase();
     if (!email) return;
 
@@ -68,7 +73,7 @@ export function GoogleSessionBridge() {
         active = false;
       };
     }
-  }, [status, session, currentPersona.email, pathname, router]);
+  }, [status, session, currentPersona.email, isAuthenticated, pathname, router]);
 
   useEffect(() => {
     if (!isAuthenticated || !currentPersona.needsOnboarding) return;

@@ -151,7 +151,7 @@ export interface CaptenlyContextType {
     city?: string;
     hasParentSupervision?: boolean;
   }) => Promise<{ ok: boolean; persona: PersonaAccount; nextPath?: string }>;
-  signOutToGuest: () => void;
+  signOutToGuest: () => Promise<void>;
   deleteCurrentAccount: (options?: {
     password?: string;
     otpCode?: string;
@@ -692,4 +692,5 @@ export interface AuthDomainDeps {
   ) => void;
   lookupRemoteLedgersOrProfile: CaptenlyContextType["lookupRemoteLedgersOrProfile"];
   isBrowserOffline: boolean;
+  onBeforeSignOut?: () => void;
 }

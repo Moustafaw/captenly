@@ -163,9 +163,45 @@ export function attachMemberSessionCookie(
   return response;
 }
 
-export function clearMemberSessionCookie(response: NextResponse): NextResponse {
-  response.cookies.delete(MEMBER_COOKIE_NAME);
+const NEXTAUTH_SESSION_COOKIES = [
+  "authjs.session-token",
+  "__Secure-authjs.session-token",
+  "next-auth.session-token",
+  "__Secure-next-auth.session-token",
+  "authjs.callback-url",
+  "__Secure-authjs.callback-url",
+] as const;
+
+export function clearMemberSessionCookie(
+  response: NextResponse,
+  clearNextAuthCookies = false
+): NextResponse {
+  const isProd = process.env.NODE_ENV === "production";
+  response.cookies.set(MEMBER_COOKIE_NAME, "", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: isProd,
+    path: "/",
+    maxAge: 0,
+    expires: new Date(0),
+  });
+  if (clearNextAuthCookies) {
+    for (const name of NEXTAUTH_SESSION_COOKIES) {
+      response.cookies.set(name, "", {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: name.startsWith("__Secure-") ? true : isProd,
+        path: "/",
+        maxAge: 0,
+        expires: new Date(0),
+      });
+    }
+  }
   return response;
+}
+
+export function clearAllAuthSessionCookies(response: NextResponse): NextResponse {
+  return clearMemberSessionCookie(response, true);
 }
 
 function verifyMemberToken(token: string): MemberSessionPayload | null {

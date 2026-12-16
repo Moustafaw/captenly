@@ -8,6 +8,7 @@ import { GuestAccountGateScreen } from "@/components/auth/GuestAccountGateScreen
 import { RoleAccessDeniedScreen } from "@/components/auth/RoleAccessDeniedScreen";
 import { DynamicScheduleCardsBuilder } from "@/components/editorial/DynamicScheduleCardsBuilder";
 import { AuthorArticlesManager } from "@/components/editorial/AuthorArticlesManager";
+import { BioEditorModal } from "@/components/editorial/BioEditorModal";
 import { QrCameraScannerModal } from "@/components/qr/QrCameraScannerModal";
 import { CoachHostLinksPanel } from "@/components/coach-desk/CoachHostLinksPanel";
 import { CoachCvManager } from "@/components/coach/CoachCvManager";
@@ -84,6 +85,7 @@ export default function Desktop13() {
   const [rosterGroupFilter, setRosterGroupFilter] = useState<string>("all");
 
   // Bio check
+  const [bioModalOpen, setBioModalOpen] = useState(false);
   const [bioDraft, setBioDraft] = useState(
     activeCoach?.bioAr || currentPersona.bioAr || ""
   );
@@ -243,6 +245,14 @@ export default function Desktop13() {
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setBioModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-lime-tint text-primary hover:bg-primary/15 text-xs font-bold border border-primary/20 transition-colors cursor-pointer"
+              >
+                <Icon name="edit" className="text-[14px]" />
+                <span>{currentPersona.bioAr ? "تعديل النبذة المهنية" : "أضف نبذتك المهنية +"}</span>
+              </button>
               <Link
                 href="/claim?mode=coach"
                 className="px-5 py-2.5 rounded-full bg-primary hover:bg-tertiary text-on-primary font-black text-xs text-center transition-colors shadow-xs"
@@ -323,6 +333,14 @@ export default function Desktop13() {
               >
                 إعدادات البروفايل والصورة
               </Link>
+              <button
+                type="button"
+                onClick={() => setBioModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-canvas-alabaster hover:bg-lime-tint text-on-surface hover:text-primary text-xs font-bold border border-outline-variant transition-colors cursor-pointer"
+              >
+                <Icon name="edit" className="text-[14px]" />
+                <span>{activeCoach.bioAr ? "تعديل النبذة المهنية" : "أضف نبذتك المهنية +"}</span>
+              </button>
             </div>
           </section>
         )}
@@ -1050,6 +1068,35 @@ export default function Desktop13() {
               athleteNameAr ? ` (${athleteNameAr})` : ""
             } — اضغط تفعيل لإصدار كود الاشتراك فوراً.`,
           });
+        }}
+      />
+      <BioEditorModal
+        open={bioModalOpen}
+        onClose={() => setBioModalOpen(false)}
+        initialBio={activeCoach?.bioAr || currentPersona.bioAr || ""}
+        titleAr="النبذة والسيرة المهنية للكابتن"
+        subtitleAr="تظهر نبذتك في بطاقة الكابتن وصفحتك العامة للمتدربين وأولياء الأمور"
+        placeholderAr="مدرب سباحة معتمد بخبرة 6 سنوات في تأسيس الأطفال وتصحيح التكنيك..."
+        suggestionsAr={[
+          "مدرب سباحة معتمد متخصص في تأسيس الأطفال وكسر حاجز الخوف بالماء",
+          "كابتن إعداد سباحي بطولات • تصحيح تكنيك الحرة والفراشة والصدر",
+          "مدرب سباحة وإنقاذ مائي معتمد • تدريب فردي وجماعي لجميع الأعمار",
+        ]}
+        onSave={(bio) => {
+          if (!bio) {
+            return { ok: false, messageAr: "يرجى كتابة النبذة المهنية أولاً قبل الحفظ." };
+          }
+          setBioDraft(bio);
+          if (activeCoach) {
+            const res = validateAndSaveCoachBio(activeCoach.id, bio);
+            setStatusMsg({ ok: res.ok, msg: res.messageAr });
+            return { ok: res.ok, messageAr: res.messageAr };
+          }
+          const res = updateCurrentPersonaProfile({ bioAr: bio });
+          if (res.ok) {
+            setStatusMsg({ ok: true, msg: "تم تحديث وحفظ النبذة المهنية في ملفك ✓" });
+          }
+          return res;
         }}
       />
     </div>

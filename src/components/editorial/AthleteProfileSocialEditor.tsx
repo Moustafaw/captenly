@@ -41,7 +41,6 @@ export function ProfileSocialPillsRow() {
 
 export function AthleteProfileSocialEditor({ compact = false }: { compact?: boolean }) {
   const { currentPersona, updateCurrentPersonaProfile } = useCaptenly();
-  const [bio, setBio] = useState(currentPersona.bioAr || "");
   const [facebook, setFacebook] = useState(currentPersona.socialLinks?.facebook || "");
   const [instagram, setInstagram] = useState(currentPersona.socialLinks?.instagram || "");
   const [xHandle, setXHandle] = useState(currentPersona.socialLinks?.x || "");
@@ -49,17 +48,15 @@ export function AthleteProfileSocialEditor({ compact = false }: { compact?: bool
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
-    setBio(currentPersona.bioAr || "");
     setFacebook(currentPersona.socialLinks?.facebook || "");
     setInstagram(currentPersona.socialLinks?.instagram || "");
     setXHandle(currentPersona.socialLinks?.x || "");
     setThreads(currentPersona.socialLinks?.threads || "");
-  }, [currentPersona.id, currentPersona.bioAr, currentPersona.socialLinks]);
+  }, [currentPersona.id, currentPersona.socialLinks]);
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     const res = updateCurrentPersonaProfile({
-      bioAr: bio.trim(),
       socialLinks: {
         facebook: normalizeSocialUrl(facebook, "facebook") || "",
         instagram: normalizeSocialUrl(instagram, "instagram") || "",
@@ -70,11 +67,11 @@ export function AthleteProfileSocialEditor({ compact = false }: { compact?: bool
     if (!res.ok) {
       setFeedback({
         ok: false,
-        text: res.messageAr || "تعذر حفظ البيانات لمخالفتها شروط النشر المهني.",
+        text: res.messageAr || "تعذر حفظ الروابط لمخالفتها شروط النشر المهني.",
       });
       return;
     }
-    setFeedback({ ok: true, text: "تم الحفظ ✓" });
+    setFeedback({ ok: true, text: "تم حفظ روابط التواصل ✓" });
     setTimeout(() => {
       setFeedback((prev) => (prev?.ok ? null : prev));
     }, 3000);
@@ -91,9 +88,9 @@ export function AthleteProfileSocialEditor({ compact = false }: { compact?: bool
         <div>
           <h3 className="font-card-title text-[#0F172A] flex items-center gap-2">
             <span className="w-8 h-8 rounded-xl bg-[#EAF4F8] text-[#1D6E7D] flex items-center justify-center shrink-0">
-              <Icon name="edit_note" className="text-[18px]" />
+              <Icon name="share" className="text-[18px]" />
             </span>
-            <span>النبذة التعريفية (Bio) وحسابات التواصل</span>
+            <span>حسابات التواصل الاجتماعي</span>
           </h3>
           <p className="text-xs text-[#64748B] mt-1">
             تظهر هذه الروابط في بطاقة حسابك لتسهيل التعارف داخل مجتمع السباحة
@@ -121,18 +118,6 @@ export function AthleteProfileSocialEditor({ compact = false }: { compact?: bool
           </button>
         </div>
       )}
-
-      <div className="flex flex-col gap-1.5">
-        <label className="text-xs font-bold text-[#0F172A]">النبذة التعريفية (Bio)</label>
-        <textarea
-          rows={3}
-          maxLength={220}
-          value={bio}
-          onChange={(e) => setBio(e.target.value)}
-          placeholder="سبّاح حرة وفراشة 50م • أسعى لتحسين رقمي إلى تحت 31 ثانية"
-          className="rounded-xl bg-[#F7F9FA] px-3.5 py-2.5 text-sm text-[#0F172A] outline-none border border-[#0F172A]/10 focus:border-[#1D6E7D] focus:bg-white transition-colors"
-        />
-      </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <label className="flex flex-col gap-1.5">
@@ -198,9 +183,9 @@ export function AthleteProfileSocialEditor({ compact = false }: { compact?: bool
 
       <button
         type="submit"
-        className="self-start px-6 py-2.5 rounded-full bg-[#1D6E7D] hover:bg-[#155460] text-white font-badge-label text-xs shadow-sm transition-colors"
+        className="self-start px-6 py-2.5 rounded-full bg-[#1D6E7D] hover:bg-[#155460] text-white font-badge-label text-xs shadow-sm transition-colors cursor-pointer"
       >
-        حفظ النبذة وروابط التواصل ✓
+        حفظ روابط التواصل ✓
       </button>
     </form>
   );

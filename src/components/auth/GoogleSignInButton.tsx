@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { signIn } from "next-auth/react";
+import { clearExplicitLogout } from "@/context/modules/storageHelpers";
 
 interface GoogleStatusResponse {
   configured: boolean;
@@ -80,6 +81,7 @@ export function GoogleSignInButton({
       }
 
       if (currentStatus?.configured) {
+        clearExplicitLogout();
         await signIn("google", { callbackUrl: "/auth/google-complete" });
         return;
       }

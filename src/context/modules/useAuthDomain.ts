@@ -12,6 +12,7 @@ import { buildSelfRegisteredCoach, getDeterministicCoachId } from "@/lib/coachPr
 import { resolveGovernorateFromCity } from "@/lib/facilityPricing";
 import {
   buildRoleTitleMap,
+  clearExplicitLogout,
   DEFAULT_EGYPT_LOCATION,
   DEFAULT_USER_SETTINGS,
   findAccountSnapshot,
@@ -303,6 +304,7 @@ export function useAuthDomain({
         return { ok: false, messageAr: "تعذر استلام بيانات الحساب بعد التسجيل." };
       }
 
+      clearExplicitLogout();
       const persistedPersona = sessionActions.hydratePersonaFromRemoteProfile({
         ...data.profile,
         memberCode: data.profile.memberCode,
@@ -340,6 +342,7 @@ export function useAuthDomain({
       });
       const data = await res.json().catch(() => null);
       if (res.ok && data?.ok && data?.profile) {
+        clearExplicitLogout();
         return { ok: true, persona: sessionActions.hydratePersonaFromRemoteProfile(data.profile) };
       }
       return {

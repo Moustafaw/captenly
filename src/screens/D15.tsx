@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Icon } from "@/components/Icon";
 import { useCaptenly } from "@/context/CaptenlyContext";
 import { ProfileSocialPillsRow } from "@/components/editorial/AthleteProfileSocialEditor";
+import { BioEditorModal } from "@/components/editorial/BioEditorModal";
 import { GuestAccountGateScreen } from "@/components/auth/GuestAccountGateScreen";
 import { RoleAccessDeniedScreen } from "@/components/auth/RoleAccessDeniedScreen";
 import { FullScreenQrModal } from "@/components/qr/FullScreenQrModal";
@@ -35,6 +36,7 @@ export default function Desktop15() {
   const router = useRouter();
   const {
     currentPersona,
+    updateCurrentPersonaProfile,
     userLocation,
     isAuthenticated,
     storageHydrated,
@@ -58,6 +60,7 @@ export default function Desktop15() {
     isParentOnlyIntent && minorAthletes.length > 0 ? minorAthletes[0].id : ""
   );
   const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [bioModalOpen, setBioModalOpen] = useState(false);
 
   // Child form
   const [childFormOpen, setChildFormOpen] = useState(false);
@@ -366,17 +369,31 @@ export default function Desktop15() {
                   {currentPersona.city || "كل مصر"} · سبّاح / ولي أمر
                 </p>
                 {currentPersona.bioAr ? (
-                  <p className="font-micro-caption text-on-surface-variant line-clamp-2">
-                    {currentPersona.bioAr}
-                  </p>
+                  <div className="flex items-start gap-2 flex-wrap">
+                    <p
+                      onClick={() => setBioModalOpen(true)}
+                      className="font-micro-caption text-on-surface-variant line-clamp-2 cursor-pointer hover:text-on-surface transition-colors"
+                    >
+                      {currentPersona.bioAr}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setBioModalOpen(true)}
+                      className="text-[11px] text-primary font-bold hover:underline inline-flex items-center gap-0.5 shrink-0 cursor-pointer"
+                    >
+                      <Icon name="edit" className="text-[12px]" />
+                      <span>تعديل</span>
+                    </button>
+                  </div>
                 ) : (
-                  <Link
-                    href="/dashboard/athlete/settings"
-                    className="text-xs text-primary font-bold hover:underline w-fit inline-flex items-center gap-1"
+                  <button
+                    type="button"
+                    onClick={() => setBioModalOpen(true)}
+                    className="text-xs text-primary font-bold hover:underline w-fit inline-flex items-center gap-1 cursor-pointer"
                   >
                     <Icon name="edit" className="text-[13px]" />
                     <span>أضف نبذة تعريفية لملفك +</span>
-                  </Link>
+                  </button>
                 )}
                 <ProfileSocialPillsRow />
               </div>
@@ -976,6 +993,13 @@ export default function Desktop15() {
         minorAthletes={minorAthletes}
         ledgers={myLedgers}
         initialAthleteId={effectiveAthleteId}
+      />
+
+      <BioEditorModal
+        open={bioModalOpen}
+        onClose={() => setBioModalOpen(false)}
+        initialBio={currentPersona.bioAr || ""}
+        onSave={(bio) => updateCurrentPersonaProfile({ bioAr: bio })}
       />
     </div>
   );

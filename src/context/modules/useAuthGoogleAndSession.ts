@@ -7,10 +7,11 @@ import { buildSelfRegisteredCoach, getDeterministicCoachId } from "@/lib/coachPr
 import { resolveGovernorateFromCity } from "@/lib/facilityPricing";
 import {
   buildRoleTitleMap,
+  clearExplicitLogout,
   clearPersistedLocalState,
   generateDeterministicEmailMemberCode,
   getDefaultWorkspaceContextForPersona,
-  getProfileSyncKey,
+  markExplicitLogout,
   resolveMemberRoleAndIntent,
 } from "./storageHelpers";
 import type {
@@ -25,11 +26,11 @@ export function createAuthSessionActions({
   setAllPersonas,
   currentPersona,
   setCurrentPersona,
-  isAuthenticated,
+  isAuthenticated: _isAuthenticated,
   setMemberRegistry,
   setAccountSnapshots,
   clearSnapshotKeys,
-  upsertSnapshotForCurrentUser,
+  upsertSnapshotForCurrentUser: _upsertSnapshotForCurrentUser,
   resetMemberActivityState,
   applyAccountSnapshotForPersona,
   depsRef,
@@ -50,7 +51,10 @@ export function createAuthSessionActions({
   ) => boolean;
   depsRef: React.MutableRefObject<AuthDomainDeps>;
 }) {
+  let signOutInFlight: Promise<void> | null = null;
+
   const hydratePersonaFromRemoteProfile = (remote: RemoteProfilePayload): PersonaAccount => {
+    clearExplicitLogout();
     const firstName = remote.fullNameAr.split(" ")[0] || "عضو";
     const isPendingOnboarding = Boolean(remote.needsOnboarding);
     const effectiveRole: PersonaAccount["role"] = isPendingOnboarding
@@ -181,6 +185,7 @@ export function createAuthSessionActions({
     if (payload.isSimulatedPreview) {
       return { ok: false, isNewUser: false, persona: GUEST_PERSONA, memberCode: "" };
     }
+    clearExplicitLogout();
     const memberCode = generateDeterministicEmailMemberCode(cleanEmail);
     const newId = `google-${cleanEmail.replace(/[^a-z0-9]/g, "-")}`;
     const firstName = cleanName.split(" ")[0];
@@ -232,6 +237,7 @@ export function createAuthSessionActions({
     if (payload.isSimulatedPreview) {
       return { ok: false, isNewUser: false, persona: GUEST_PERSONA, memberCode: "" };
     }
+    clearExplicitLogout();
     try {
       const authRes = await fetch("/api/auth/member-auth", {
         method: "POST",
@@ -420,41 +426,50 @@ export function createAuthSessionActions({
     return { ok: true, persona: finalPersona, nextPath };
   };
 
-  const signOutToGuest = () => {
-    const d = depsRef.current;
-    if (isAuthenticated) {
-      upsertSnapshotForCurrentUser();
-      const syncCode = getProfileSyncKey(currentPersona);
-      if (syncCode) {
-        d.persistPrefsToRemote(
-          {
-            favorites: d.savedFavoriteIds,
-            compareIds: d.compareFacilityIds,
-            userSettings: d.userSettings as unknown as Record<string, unknown>,
-            userLocation: d.userLocation as unknown as Record<string, unknown>,
-          },
-          syncCode
-        );
+  const signOutToGuest = async (): Promise<void> => {
+    if (signOutInFlight) return signOutInFlight;
+    const run = (async () => {
+      const d = depsRef.current;
+      markExplicitLogout();
+      d.onBeforeSignOut?.();
+      if (typeof window !== "undefined") {
+        clearPersistedLocalState();
+        markExplicitLogout();
+        d.onBeforeSignOut?.();
       }
+
+      const guest = GUEST_PERSONA;
+      setCurrentPersona(guest);
+      setAllPersonas([guest]);
+      setAccountSnapshots({});
+      setMemberRegistry([]);
+      d.setActiveStaffAssignmentId(null);
+      d.setActiveWorkspaceContextState("member");
+      d.setRoleClaims([]);
+      d.setSessionLedgers([]);
+      resetMemberActivityState(true);
+
+      if (typeof window !== "undefined") {
+        const logoutServer = fetch("/api/auth/member-auth", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "logout" }),
+          keepalive: true,
+        }).catch(() => undefined);
+        const logoutNextAuth = nextAuthSignOut({ redirect: false }).catch(() => undefined);
+        const timeout = new Promise<void>((resolve) => setTimeout(resolve, 4000));
+        await Promise.race([Promise.allSettled([logoutServer, logoutNextAuth]), timeout]);
+        clearPersistedLocalState();
+        markExplicitLogout();
+        d.onBeforeSignOut?.();
+      }
+    })();
+    signOutInFlight = run;
+    try {
+      await run;
+    } finally {
+      if (signOutInFlight === run) signOutInFlight = null;
     }
-    if (typeof window !== "undefined") {
-      clearPersistedLocalState();
-      fetch("/api/auth/member-auth", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "logout" }),
-      }).catch(() => {});
-      nextAuthSignOut({ redirect: false }).catch(() => {});
-    }
-    const guest =
-      allPersonas.find((p) => p.role === "guest") ||
-      PERSONA_ACCOUNTS.find((p) => p.role === "guest") ||
-      PERSONA_ACCOUNTS[0];
-    setCurrentPersona(guest);
-    d.setActiveStaffAssignmentId(null);
-    d.setActiveWorkspaceContextState("member");
-    d.setRoleClaims([]);
-    resetMemberActivityState(true);
   };
 
   const deleteCurrentAccount: CaptenlyContextType["deleteCurrentAccount"] = async (options) => {
@@ -496,6 +511,8 @@ export function createAuthSessionActions({
           }
         }
         clearPersistedLocalState();
+        markExplicitLogout();
+        d.onBeforeSignOut?.();
       } catch {
         return {
           ok: false,

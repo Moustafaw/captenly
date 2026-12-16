@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCaptenly } from "@/context/CaptenlyContext";
@@ -8,6 +8,7 @@ import { Icon } from "@/components/Icon";
 import { CaptenlyImage } from "@/components/CaptenlyImage";
 import { AvatarUploader } from "@/components/editorial/AvatarUploader";
 import { AthleteProfileSocialEditor } from "@/components/editorial/AthleteProfileSocialEditor";
+import { BioEditorModal } from "@/components/editorial/BioEditorModal";
 import { GuestAccountGateScreen } from "@/components/auth/GuestAccountGateScreen";
 import { isMemberAccountRole } from "@/types/captenly";
 
@@ -15,6 +16,7 @@ export default function SettingsHubPage() {
   const router = useRouter();
   const {
     currentPersona,
+    updateCurrentPersonaProfile,
     facilities,
     updateFacilityHeroImage,
     userLocation,
@@ -35,6 +37,17 @@ export default function SettingsHubPage() {
   const [showDeletePasswordFallback, setShowDeletePasswordFallback] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deletingAccount, setDeletingAccount] = useState(false);
+  const [bioModalOpen, setBioModalOpen] = useState(false);
+  const [bioSavedNotice, setBioSavedNotice] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("editBio") === "1") {
+      setBioModalOpen(true);
+    }
+  }, []);
 
   const needsPasswordInput = currentPersona.authProvider !== "google" || showDeletePasswordFallback;
 
@@ -164,6 +177,44 @@ export default function SettingsHubPage() {
           <span className="px-3 py-1 rounded-full bg-lime-tint text-primary border border-primary/20 text-micro-caption font-extrabold">
             الحساب: {currentPersona.shortLabelAr}
           </span>
+        </div>
+
+        {/* 1.5 Bio Card (First Interactive Item at Top of Settings, Popup Modal Trigger) */}
+        <div className="w-full bg-surface-card rounded-[24px] p-5 border border-primary/20 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3.5 min-w-0 flex-1">
+            <div className="w-11 h-11 rounded-2xl bg-lime-tint text-primary border border-primary/20 flex items-center justify-center shrink-0">
+              <Icon name="edit_note" className="text-[22px]" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="font-cairo font-bold text-sm text-on-surface">
+                  النبذة التعريفية لحسابك
+                </h2>
+                {bioSavedNotice && (
+                  <span className="px-2.5 py-0.5 rounded-full bg-lime-tint text-primary border border-primary/20 text-[11px] font-bold">
+                    تم حفظ النبذة ✓
+                  </span>
+                )}
+              </div>
+              {currentPersona.bioAr ? (
+                <p className="text-xs text-on-surface-variant mt-1 leading-relaxed line-clamp-2">
+                  {currentPersona.bioAr}
+                </p>
+              ) : (
+                <p className="text-xs text-on-surface-variant mt-1 leading-relaxed">
+                  أضف نبذة تعريفية قصيرة تعبّر عنك في مجتمع السباحة لتظهر في أعلى ملفك.
+                </p>
+              )}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setBioModalOpen(true)}
+            className="px-5 py-2.5 rounded-full bg-primary hover:bg-tertiary text-on-primary font-bold text-xs shadow-sm transition-colors inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+          >
+            <Icon name={currentPersona.bioAr ? "edit" : "add"} className="text-[15px]" />
+            <span>{currentPersona.bioAr ? "تعديل النبذة" : "إضافة نبذة تعريفية +"}</span>
+          </button>
         </div>
 
         {/* 2. Identity Snapshot Card */}
@@ -441,13 +492,20 @@ export default function SettingsHubPage() {
             <div className="flex flex-wrap gap-2 shrink-0">
               <button
                 type="button"
-                onClick={() => {
-                  signOutToGuest();
-                  router.push("/");
+                disabled={signingOut}
+                onClick={async () => {
+                  if (signingOut) return;
+                  setSigningOut(true);
+                  try {
+                    await signOutToGuest();
+                    window.location.assign("/");
+                  } finally {
+                    setSigningOut(false);
+                  }
                 }}
-                className="px-4 py-2 rounded-full bg-canvas-alabaster hover:bg-lime-tint text-on-surface text-xs font-bold border border-outline-variant transition-colors cursor-pointer"
+                className="px-4 py-2 rounded-full bg-canvas-alabaster hover:bg-lime-tint text-on-surface text-xs font-bold border border-outline-variant transition-colors cursor-pointer disabled:opacity-50"
               >
-                تسجيل الخروج
+                {signingOut ? "جاري الخروج..." : "تسجيل الخروج"}
               </button>
               {!confirmDeleteOpen && (
                 <button
@@ -591,6 +649,20 @@ export default function SettingsHubPage() {
           </div>
         </section>
       </div>
+
+      <BioEditorModal
+        open={bioModalOpen}
+        onClose={() => setBioModalOpen(false)}
+        initialBio={currentPersona.bioAr || ""}
+        onSave={(bio) => {
+          const res = updateCurrentPersonaProfile({ bioAr: bio });
+          if (res.ok) {
+            setBioSavedNotice(true);
+            setTimeout(() => setBioSavedNotice(false), 3000);
+          }
+          return res;
+        }}
+      />
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { GuestAccountGateScreen } from "@/components/auth/GuestAccountGateScreen
 import { RoleAccessDeniedScreen } from "@/components/auth/RoleAccessDeniedScreen";
 import { DynamicScheduleCardsBuilder } from "@/components/editorial/DynamicScheduleCardsBuilder";
 import { AuthorArticlesManager } from "@/components/editorial/AuthorArticlesManager";
+import { BioEditorModal } from "@/components/editorial/BioEditorModal";
 import { QrCameraScannerModal } from "@/components/qr/QrCameraScannerModal";
 import { CoachHostLinksPanel } from "@/components/coach-desk/CoachHostLinksPanel";
 import { CoachCvManager } from "@/components/coach/CoachCvManager";
@@ -78,6 +79,7 @@ export default function Phone12() {
   const [scannerOpen, setScannerOpen] = useState(false);
   const [syncingCloud, setSyncingCloud] = useState(false);
 
+  const [bioModalOpen, setBioModalOpen] = useState(false);
   const [bioDraft, setBioDraft] = useState(
     activeCoach?.bioAr || currentPersona.bioAr || ""
   );
@@ -222,6 +224,14 @@ export default function Phone12() {
               >
                 الإعدادات
               </Link>
+              <button
+                type="button"
+                onClick={() => setBioModalOpen(true)}
+                className="px-3 py-1.5 rounded-full bg-lime-tint text-primary border border-primary/20 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Icon name="edit" className="text-[12px]" />
+                <span>{activeCoach.bioAr ? "تعديل النبذة" : "أضف نبذة +"}</span>
+              </button>
               {!activeCoach.isVerifiedCoach && (
                 <Link
                   href="/claim?mode=coach"
@@ -256,6 +266,14 @@ export default function Phone12() {
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setBioModalOpen(true)}
+                className="px-3.5 py-2 rounded-full bg-lime-tint text-primary border border-primary/20 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Icon name="edit" className="text-[13px]" />
+                <span>{currentPersona.bioAr ? "تعديل النبذة المهنية" : "أضف نبذتك المهنية +"}</span>
+              </button>
               <Link
                 href="/claim?mode=coach"
                 className="px-4 py-2 rounded-full bg-primary text-on-primary text-xs font-black"
@@ -858,6 +876,35 @@ export default function Phone12() {
               athleteNameAr ? ` (${athleteNameAr})` : ""
             } — اضغط تفعيل لإصدار كود الاشتراك.`,
           });
+        }}
+      />
+      <BioEditorModal
+        open={bioModalOpen}
+        onClose={() => setBioModalOpen(false)}
+        initialBio={activeCoach?.bioAr || currentPersona.bioAr || ""}
+        titleAr="النبذة والسيرة المهنية للكابتن"
+        subtitleAr="تظهر نبذتك في بطاقة الكابتن وصفحتك العامة للمتدربين وأولياء الأمور"
+        placeholderAr="مدرب سباحة معتمد بخبرة 6 سنوات في تأسيس الأطفال وتصحيح التكنيك..."
+        suggestionsAr={[
+          "مدرب سباحة معتمد متخصص في تأسيس الأطفال وكسر حاجز الخوف بالماء",
+          "كابتن إعداد سباحي بطولات • تصحيح تكنيك الحرة والفراشة والصدر",
+          "مدرب سباحة وإنقاذ مائي معتمد • تدريب فردي وجماعي لجميع الأعمار",
+        ]}
+        onSave={(bio) => {
+          if (!bio) {
+            return { ok: false, messageAr: "يرجى كتابة النبذة المهنية أولاً." };
+          }
+          setBioDraft(bio);
+          if (activeCoach) {
+            const res = validateAndSaveCoachBio(activeCoach.id, bio);
+            setFeedback({ ok: res.ok, msg: res.messageAr });
+            return { ok: res.ok, messageAr: res.messageAr };
+          }
+          const res = updateCurrentPersonaProfile({ bioAr: bio });
+          if (res.ok) {
+            setFeedback({ ok: true, msg: "تم تحديث وحفظ النبذة في ملفك ✓" });
+          }
+          return res;
         }}
       />
     </div>
