@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { useCaptenly } from "@/context/CaptenlyContext";
@@ -10,13 +10,15 @@ import { DynamicScheduleCardsBuilder } from "@/components/editorial/DynamicSched
 import { AuthorArticlesManager } from "@/components/editorial/AuthorArticlesManager";
 import { QrCameraScannerModal } from "@/components/qr/QrCameraScannerModal";
 import { CoachHostLinksPanel } from "@/components/coach-desk/CoachHostLinksPanel";
+import { CoachCvManager } from "@/components/coach/CoachCvManager";
+import { CoachJobsTab } from "@/components/coach/CoachJobsTab";
 import { useCoachPoolsideData } from "@/components/coach-desk/useCoachPoolsideData";
 import {
   ScreenEmptyState,
   ScreenLoadingSkeleton,
 } from "@/components/editorial/ScreenStatePrimitives";
 
-type CoachDesktopTab = "overview" | "roster" | "hosts" | "skills" | "profile";
+type CoachDesktopTab = "overview" | "roster" | "hosts" | "skills" | "jobs" | "profile";
 
 export default function Desktop13() {
   const {
@@ -42,6 +44,21 @@ export default function Desktop13() {
   } = useCaptenly();
 
   const [activeTab, setActiveTab] = useState<CoachDesktopTab>("overview");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const qTab = new URLSearchParams(window.location.search).get("tab");
+    if (
+      qTab === "overview" ||
+      qTab === "roster" ||
+      qTab === "hosts" ||
+      qTab === "skills" ||
+      qTab === "jobs" ||
+      qTab === "profile"
+    ) {
+      setActiveTab(qTab);
+    }
+  }, []);
 
   const activeCoach = useMemo(
     () => coaches.find((c) => c.id === currentPersona.linkedCoachId) || null,
@@ -338,7 +355,8 @@ export default function Desktop13() {
               { id: "roster", label: `المشتركون والباقات (${coachLedgers.length})`, icon: "groups" },
               { id: "hosts", label: `الربط مع الأندية (${myApprovedLinks.length})`, icon: "hub" },
               { id: "skills", label: "الأرقام القياسية والمهارات", icon: "trophy" },
-              { id: "profile", label: "ملفي والمقالات", icon: "tune" },
+              { id: "jobs", label: "طلباتي للوظائف", icon: "work_outline" },
+              { id: "profile", label: "ملفي والسيرة والمقالات", icon: "tune" },
             ] as const
           ).map((t) => {
             const active = activeTab === t.id;
@@ -943,8 +961,11 @@ export default function Desktop13() {
           </section>
         )}
 
+        {activeTab === "jobs" && <CoachJobsTab onFeedback={setStatusMsg} />}
+
         {activeTab === "profile" && (
           <div className="flex flex-col gap-5">
+            <CoachCvManager onFeedback={setStatusMsg} />
             <section className="bg-surface-card rounded-3xl p-6 shadow-sm border border-outline-variant flex flex-col gap-3">
               <h2 className="font-black text-base text-on-surface">
                 تحديث النبذة والسيرة المهنية للكابتن

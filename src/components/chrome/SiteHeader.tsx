@@ -80,6 +80,11 @@ export function SiteHeader() {
       match: (p: string) => p.startsWith("/coaches") || p.startsWith("/c/"),
     },
     {
+      href: "/jobs",
+      label: "الوظائف",
+      match: (p: string) => p.startsWith("/jobs"),
+    },
+    {
       href: "/compare",
       label: "قارن",
       match: (p: string) => p.startsWith("/compare"),

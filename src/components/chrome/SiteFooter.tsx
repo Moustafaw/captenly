@@ -40,6 +40,7 @@ export function SiteFooter() {
     { href: "/explore?sport=swimming", label: "أكاديميات ومدارس السباحة التنافسية" },
     { href: "/explore?ladies=1", label: "حصص ومواعيد السيدات المستقلة" },
     { href: "/coaches", label: "الكباتن الموثقون والأندية" },
+    { href: "/jobs", label: "سوق وظائف السباحة والإنقاذ" },
     { href: "/compare", label: "مقارنة المنشآت والباقات" },
   ];
 

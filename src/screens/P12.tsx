@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import { useCaptenly } from "@/context/CaptenlyContext";
@@ -10,13 +10,15 @@ import { DynamicScheduleCardsBuilder } from "@/components/editorial/DynamicSched
 import { AuthorArticlesManager } from "@/components/editorial/AuthorArticlesManager";
 import { QrCameraScannerModal } from "@/components/qr/QrCameraScannerModal";
 import { CoachHostLinksPanel } from "@/components/coach-desk/CoachHostLinksPanel";
+import { CoachCvManager } from "@/components/coach/CoachCvManager";
+import { CoachJobsTab } from "@/components/coach/CoachJobsTab";
 import { useCoachPoolsideData } from "@/components/coach-desk/useCoachPoolsideData";
 import {
   ScreenEmptyState,
   ScreenLoadingSkeleton,
 } from "@/components/editorial/ScreenStatePrimitives";
 
-type CoachMobileSubTab = "overview" | "roster" | "hosts" | "skills" | "profile";
+type CoachMobileSubTab = "overview" | "roster" | "hosts" | "skills" | "jobs" | "profile";
 
 export default function Phone12() {
   const {
@@ -47,6 +49,21 @@ export default function Phone12() {
   );
 
   const [mobileTab, setMobileTab] = useState<CoachMobileSubTab>("overview");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const qTab = new URLSearchParams(window.location.search).get("tab");
+    if (
+      qTab === "overview" ||
+      qTab === "roster" ||
+      qTab === "hosts" ||
+      qTab === "skills" ||
+      qTab === "jobs" ||
+      qTab === "profile"
+    ) {
+      setMobileTab(qTab);
+    }
+  }, []);
   const [rosterGroupFilter, setRosterGroupFilter] = useState<string>("all");
 
   const [manualSubCode, setManualSubCode] = useState("");
@@ -256,13 +273,14 @@ export default function Phone12() {
         )}
       </section>
 
-      {/* Mobile 5-Tab Switcher (Do NOT alter SiteDock bottom navigation!) */}
-      <nav className="grid grid-cols-5 gap-1 bg-surface-card p-1.5 rounded-2xl border border-outline-variant shadow-sm">
+      {/* Mobile 6-Tab Switcher (Do NOT alter SiteDock bottom navigation!) */}
+      <nav className="grid grid-cols-6 gap-1 bg-surface-card p-1.5 rounded-2xl border border-outline-variant shadow-sm">
         {[
           { id: "overview" as const, label: "نظرة عامة", icon: "qr_code_scanner" },
           { id: "roster" as const, label: "المتدربون", icon: "groups" },
           { id: "hosts" as const, label: "الأندية", icon: "hub" },
           { id: "skills" as const, label: "الأرقام", icon: "trophy" },
+          { id: "jobs" as const, label: "الوظائف", icon: "work_outline" },
           { id: "profile" as const, label: "ملفي", icon: "tune" },
         ].map((t) => {
           const active = mobileTab === t.id;
@@ -765,9 +783,12 @@ export default function Phone12() {
         </form>
       )}
 
-      {/* TAB 5: Coach Schedule Offers, Bio & Articles */}
+      {mobileTab === "jobs" && <CoachJobsTab onFeedback={setFeedback} />}
+
+      {/* TAB 5: Coach Schedule Offers, CV, Bio & Articles */}
       {mobileTab === "profile" && (
         <div className="flex flex-col gap-4">
+          <CoachCvManager onFeedback={setFeedback} />
           <section className="bg-surface-card rounded-3xl p-4 shadow-sm border border-outline-variant flex flex-col gap-3">
             <DynamicScheduleCardsBuilder
               mode="coach"

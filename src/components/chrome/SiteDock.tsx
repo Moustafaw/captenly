@@ -31,10 +31,10 @@ export function SiteDock() {
       gated: false,
     },
     {
-      href: "/compare",
-      icon: "compare_arrows",
-      label: "قارن",
-      active: pathname.startsWith("/compare"),
+      href: "/jobs",
+      icon: "work_outline",
+      label: "الوظائف",
+      active: pathname.startsWith("/jobs"),
       gated: false,
     },
     {

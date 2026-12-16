@@ -18,6 +18,7 @@ import { FacilityGroupsTab } from "@/components/facility-desk/FacilityGroupsTab"
 import { FacilityReportsTab } from "@/components/facility-desk/FacilityReportsTab";
 import { FacilityPlanTab } from "@/components/facility-desk/FacilityPlanTab";
 import { FacilityComplaintsTab } from "@/components/facility-desk/FacilityComplaintsTab";
+import { FacilityJobsTab } from "@/components/facility-desk/FacilityJobsTab";
 import {
   ScreenEmptyState,
   ScreenLoadingSkeleton,
@@ -29,6 +30,7 @@ type FacilitySectionTab =
   | "subscribers"
   | "groups"
   | "join_requests"
+  | "jobs"
   | "desk_settings"
   | "schedules"
   | "coaches"
@@ -132,6 +134,7 @@ export default function FacilityDashboardPage() {
       { id: "subscribers", labelAr: "المشتركون والمية", icon: "groups" },
       { id: "groups", labelAr: "المجموعات والحارات", icon: "lan" },
       { id: "join_requests", labelAr: "طلبات الانضمام", icon: "inbox" },
+      { id: "jobs", labelAr: "التوظيف والوظائف", icon: "work_outline" },
       { id: "desk_settings", labelAr: "التسعير والأكاديميات والصلاحيات", icon: "tune" },
       { id: "schedules", labelAr: "بطاقات المواعيد والأسعار", icon: "schedule" },
       { id: "coaches", labelAr: "كباتن الأكاديمية والشهادات", icon: "sports" },
@@ -176,6 +179,7 @@ export default function FacilityDashboardPage() {
       qTab === "subscribers" ||
       qTab === "groups" ||
       qTab === "join_requests" ||
+      qTab === "jobs" ||
       qTab === "desk_settings" ||
       qTab === "schedules" ||
       qTab === "coaches" ||
@@ -1189,6 +1193,11 @@ export default function FacilityDashboardPage() {
             onSavePoolDeskConfig={(patch) => updateFacilityPoolDeskConfig(facility.id, patch)}
             onFeedback={setFeedback}
           />
+        )}
+
+        {/* F19 / F20: التوظيف والوظائف الواردة */}
+        {activeTab === "jobs" && (
+          <FacilityJobsTab facility={facility} onFeedback={setFeedback} />
         )}
 
         {/* F09: التقارير المالية وتصدير CSV */}
