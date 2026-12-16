@@ -14,6 +14,7 @@ export interface UserGeoContext {
   city?: string;
   isSpecified?: boolean;
   maxDistanceKm?: number;
+  ignoreLocationFilter?: boolean;
 }
 
 function rotateArray<T>(items: T[], seed: number): T[] {
@@ -93,7 +94,8 @@ export function partitionFacilities3Tier(
     return false;
   };
 
-  const scopedPool = hasSpecificLocation ? deduped.filter(isLocalMatch) : deduped;
+  const shouldFilterLocally = hasSpecificLocation && !userGeo?.ignoreLocationFilter;
+  const scopedPool = shouldFilterLocally ? deduped.filter(isLocalMatch) : deduped;
 
   const verificationRank = (f: Facility) => (f.supplyStatus === "verified_active" ? 0 : 1);
 
@@ -115,7 +117,7 @@ export function partitionFacilities3Tier(
   };
 
   const maybeRotateLocal = (list: Facility[]): Facility[] =>
-    hasSpecificLocation && rotationSeed > 0 ? rotateArray(list, rotationSeed) : list;
+    shouldFilterLocally && rotationSeed > 0 ? rotateArray(list, rotationSeed) : list;
 
   const featured = maybeRotateLocal(
     sortByProximity(

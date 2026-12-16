@@ -97,15 +97,21 @@ h1, h2, h3, h4 {
   animation: captenlyScaleIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-/* Q-3: Accessible keyboard focus ring and reduced-motion respect */
+/* Q-3: Accessible keyboard focus ring on navigation/buttons, zero ugly box on rounded text inputs */
 a:focus-visible,
 button:focus-visible,
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible,
 [tabindex]:focus-visible {
   outline: 2px solid var(--captenly-teal);
   outline-offset: 2px;
+}
+
+input:focus,
+input:focus-visible,
+textarea:focus,
+textarea:focus-visible,
+select:focus,
+select:focus-visible {
+  outline: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

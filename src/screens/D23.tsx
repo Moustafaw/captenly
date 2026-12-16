@@ -23,6 +23,8 @@ import {
 import { partitionFacilities3Tier } from "@/lib/hybridDiscovery";
 import { filterAndSortExploreCoaches } from "@/lib/coachSearch";
 import { getFacilityStartingPriceEgp } from "@/lib/facilityPricing";
+import { MatchedMembersGrid } from "@/components/explore/MatchedMembersGrid";
+import type { GlobalSearchMemberItem } from "@/app/api/supabase/global-search/route";
 import type { Facility } from "@/types/captenly";
 
 function Desktop23Inner() {
@@ -46,6 +48,7 @@ function Desktop23Inner() {
   const [placesLoading, setPlacesLoading] = useState(false);
   const [placesError, setPlacesError] = useState(false);
   const [placesRetryNonce, setPlacesRetryNonce] = useState(0);
+  const [matchingMembers, setMatchingMembers] = useState<GlobalSearchMemberItem[]>([]);
 
   // Sync URL query params cleanly once / on change
   useEffect(() => {
@@ -143,6 +146,32 @@ function Desktop23Inner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [smartFilters.searchQuery, smartFilters.city, smartFilters.maxDistanceKm, userLocation.isSpecified, userLocation.city, userLocation.lat, userLocation.lng, placesRetryNonce]);
 
+  const hasTypedQuery = smartFilters.searchQuery.trim().length > 0;
+
+  // Nationwide member account search when user types >= 2 chars
+  useEffect(() => {
+    const q = smartFilters.searchQuery.trim();
+    if (q.length < 2) {
+      setMatchingMembers([]);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      fetch(`/api/supabase/global-search?q=${encodeURIComponent(q)}`, { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (!cancelled && data?.ok && Array.isArray(data.members)) {
+            setMatchingMembers(data.members as GlobalSearchMemberItem[]);
+          }
+        })
+        .catch(() => undefined);
+    }, 260);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [smartFilters.searchQuery]);
+
   const filtered = useMemo(() => {
     const q = smartFilters.searchQuery.trim().toLowerCase();
     const list = facilities.filter((f) => {
@@ -158,6 +187,7 @@ function Desktop23Inner() {
       const basePrice = getFacilityStartingPriceEgp(f);
       if (basePrice > 0 && basePrice > smartFilters.maxPriceEgp) return false;
       if (
+        !hasTypedQuery &&
         userLocation.isSpecified &&
         smartFilters.maxDistanceKm > 0 &&
         getFacilityDistanceKm(f, userLocation) > smartFilters.maxDistanceKm
@@ -174,6 +204,7 @@ function Desktop23Inner() {
       for (const ext of googlePlacesResults) {
         if (seenIds.has(ext.id)) continue;
         if (
+          !hasTypedQuery &&
           userLocation.isSpecified &&
           smartFilters.maxDistanceKm > 0 &&
           getFacilityDistanceKm(ext, userLocation) > smartFilters.maxDistanceKm
@@ -198,15 +229,17 @@ function Desktop23Inner() {
       );
     }
     return [...mergedList].sort((a, b) => b.rating - a.rating);
-  }, [facilities, googlePlacesResults, smartFilters, userLocation]);
+  }, [facilities, googlePlacesResults, smartFilters, userLocation, hasTypedQuery]);
 
   const partitioned = useMemo(
     () =>
       partitionFacilities3Tier(filtered, 0, {
         ...userLocation,
-        maxDistanceKm: userLocation.isSpecified ? smartFilters.maxDistanceKm : undefined,
+        ignoreLocationFilter: hasTypedQuery,
+        maxDistanceKm:
+          !hasTypedQuery && userLocation.isSpecified ? smartFilters.maxDistanceKm : undefined,
       }),
-    [filtered, userLocation, smartFilters.maxDistanceKm]
+    [filtered, userLocation, smartFilters.maxDistanceKm, hasTypedQuery]
   );
 
   const matchingCoaches = useMemo(
@@ -263,6 +296,12 @@ function Desktop23Inner() {
                 <span className="px-3 py-0.5 rounded-full bg-lime-tint text-primary text-xs font-extrabold">
                   {filtered.length} منشأة
                 </span>
+                {hasTypedQuery && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface-container-low border border-primary/20 text-primary text-[11px] font-bold">
+                    <Icon name="public" className="text-[13px]" />
+                    <span>بحث شامل في كل مصر</span>
+                  </span>
+                )}
               </div>
               <p className="font-body-compact text-outline mt-0.5">
                 ابحث في مسابح وأكاديميات كابتنلي المسجلة بالإضافة إلى دليل الأماكن من خرائط Google
@@ -386,7 +425,7 @@ function Desktop23Inner() {
 
         {filtered.length === 0 && (placesLoading || placesHydrating) ? (
           <ScreenLoadingSkeleton cards={3} columnsClass="grid-cols-1 md:grid-cols-2 lg:grid-cols-3" />
-        ) : filtered.length === 0 && matchingCoaches.length === 0 ? (
+        ) : filtered.length === 0 && matchingCoaches.length === 0 && matchingMembers.length === 0 ? (
           <DemandRadarFallback
             queryText={smartFilters.searchQuery}
             onResetFilters={resetSmartFilters}
@@ -454,6 +493,8 @@ function Desktop23Inner() {
                   </div>
                 </div>
               )}
+
+              <MatchedMembersGrid members={matchingMembers} />
 
               {partitioned.unclaimedDirectory.length > 0 && (
                 <div className="flex flex-col gap-3 pt-1">

@@ -9,6 +9,7 @@ import { Icon } from "@/components/Icon";
 import { signOut } from "next-auth/react";
 import { GoogleMark } from "@/components/auth/GoogleSignInButton";
 import { CaptenlyImage } from "@/components/CaptenlyImage";
+import { GlobalSearchBar } from "./GlobalSearchBar";
 
 const ACTIVE_TAB =
   "relative z-10 px-2.5 xl:px-3 py-1.5 rounded-full text-primary font-extrabold text-[12px] xl:text-[12.5px] whitespace-nowrap transition-colors duration-300";
@@ -35,7 +36,6 @@ export function SiteHeader() {
     respondToStaffInvitation,
     storageHydrated,
   } = useCaptenly();
-  const [q, setQ] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLElement>(null);
@@ -192,11 +192,6 @@ export function SiteHeader() {
 
   if (isChromeless(pathname)) return null;
 
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    router.push(q.trim() ? `/explore?q=${encodeURIComponent(q.trim())}` : "/explore");
-  };
-
   return (
     <header className="hidden lg:block sticky top-0 w-full z-50 bg-surface-card/95 backdrop-blur-md border-b border-border-hairline shadow-sm">
       {effectiveOffline && (
@@ -241,28 +236,7 @@ export function SiteHeader() {
             <Icon name="arrow_drop_down" className="text-outline" />
           </button>
 
-          <form
-            onSubmit={submit}
-            className="flex-1 min-w-0 flex items-center bg-canvas-alabaster rounded-full px-3.5 py-1.5 border border-border-hairline focus-within:border-primary focus-within:bg-surface-card transition-colors"
-          >
-            <Icon name="search" className="text-outline ml-2 text-[17px] shrink-0" />
-            <input
-              aria-label="ابحث عن أكاديمية، مسبح، أو كابتن سباحة"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              className="w-full min-w-0 bg-transparent border-0 outline-none font-body-compact text-[13px] text-on-surface placeholder:text-on-surface-variant px-1"
-              placeholder="ابحث عن أكاديمية، مسبح، أو كابتن سباحة..."
-              type="text"
-            />
-            <Link
-              href="/explore?filters=1"
-              aria-label="فتح الفلاتر المتقدمة"
-              className="inline-flex items-center gap-1 px-2.5 py-1 bg-surface-card border border-border-hairline text-on-surface-variant rounded-full font-micro-caption text-[11px] font-bold shrink-0 hover:bg-lime-tint hover:text-primary transition-colors"
-            >
-              <Icon name="tune" className="text-[13px]" />
-              <span>الفلاتر</span>
-            </Link>
-          </form>
+          <GlobalSearchBar variant="desktop" />
         </div>
 
         <div className="flex items-center gap-2 shrink-0">

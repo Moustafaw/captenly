@@ -10,6 +10,7 @@ import { signOut } from "next-auth/react";
 import { GoogleMark, GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 import { CaptenlyImage } from "@/components/CaptenlyImage";
 import { useBackButtonDismiss } from "@/hooks/useBackButtonDismiss";
+import { GlobalSearchBar } from "./GlobalSearchBar";
 
 export function MobileHeader() {
   const pathname = usePathname() || "/";
@@ -30,11 +31,14 @@ export function MobileHeader() {
   } = useCaptenly();
 
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [searchSheetOpen, setSearchSheetOpen] = useState(false);
 
   useBackButtonDismiss(sheetOpen, () => setSheetOpen(false), "mobile-header-drawer");
+  useBackButtonDismiss(searchSheetOpen, () => setSearchSheetOpen(false), "mobile-search-sheet");
 
   useEffect(() => {
     setSheetOpen(false);
+    setSearchSheetOpen(false);
   }, [pathname]);
 
   useEffect(() => {
@@ -84,6 +88,14 @@ export function MobileHeader() {
           </button>
 
           <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => setSearchSheetOpen(true)}
+              aria-label="البحث الشامل في مصر"
+              className="w-8 h-8 rounded-full bg-canvas-alabaster border border-border-hairline text-on-surface hover:bg-lime-tint hover:text-primary flex items-center justify-center transition-colors"
+            >
+              <Icon name="search" className="text-[17px]" />
+            </button>
             {isAuthenticated ? (
               <>
                 {activeStaffAssignment && (
@@ -181,6 +193,38 @@ export function MobileHeader() {
           </div>
         </div>
       </header>
+
+      {/* Mobile Global Search Overlay (Dismissible via mobile Back button) */}
+      {searchSheetOpen && (
+        <div
+          className="lg:hidden fixed inset-0 z-50 bg-dark-slate/45 backdrop-blur-sm flex items-start justify-center p-4 pt-16"
+          onClick={() => setSearchSheetOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-3xl bg-surface-card p-4 shadow-2xl border border-border-hairline space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-extrabold text-primary">
+                بحث شامل في كل مصر (نوادي، كباتن، أعضاء)
+              </span>
+              <button
+                type="button"
+                onClick={() => setSearchSheetOpen(false)}
+                aria-label="إغلاق البحث"
+                className="w-7 h-7 rounded-full bg-canvas-alabaster flex items-center justify-center text-on-surface"
+              >
+                <Icon name="close" className="text-[16px]" />
+              </button>
+            </div>
+            <GlobalSearchBar
+              variant="mobile"
+              autoFocus
+              onNavigate={() => setSearchSheetOpen(false)}
+            />
+          </div>
+        </div>
+      )}
 
       {/* Mobile Full Drawer / Side Sheet (Zero duplication with Bottom Dock!) */}
       {sheetOpen && (

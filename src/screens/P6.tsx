@@ -23,6 +23,8 @@ import {
 import { partitionFacilities3Tier } from "@/lib/hybridDiscovery";
 import { filterAndSortExploreCoaches } from "@/lib/coachSearch";
 import { getFacilityStartingPriceEgp } from "@/lib/facilityPricing";
+import { MatchedMembersGrid } from "@/components/explore/MatchedMembersGrid";
+import type { GlobalSearchMemberItem } from "@/app/api/supabase/global-search/route";
 import type { Facility } from "@/types/captenly";
 
 function Phone6Inner() {
@@ -49,6 +51,7 @@ function Phone6Inner() {
   const [placesLoading, setPlacesLoading] = useState(false);
   const [placesError, setPlacesError] = useState(false);
   const [placesRetryNonce, setPlacesRetryNonce] = useState(0);
+  const [matchingMembers, setMatchingMembers] = useState<GlobalSearchMemberItem[]>([]);
 
   useEffect(() => {
     const q = searchParams?.get("q");
@@ -144,6 +147,31 @@ function Phone6Inner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [smartFilters.searchQuery, smartFilters.city, smartFilters.maxDistanceKm, userLocation.isSpecified, userLocation.city, userLocation.lat, userLocation.lng, placesRetryNonce]);
 
+  const hasTypedQuery = smartFilters.searchQuery.trim().length > 0;
+
+  useEffect(() => {
+    const q = smartFilters.searchQuery.trim();
+    if (q.length < 2) {
+      setMatchingMembers([]);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      fetch(`/api/supabase/global-search?q=${encodeURIComponent(q)}`, { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (!cancelled && data?.ok && Array.isArray(data.members)) {
+            setMatchingMembers(data.members as GlobalSearchMemberItem[]);
+          }
+        })
+        .catch(() => undefined);
+    }, 260);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [smartFilters.searchQuery]);
+
   const filtered = useMemo(() => {
     const q = smartFilters.searchQuery.trim().toLowerCase();
     const list = facilities.filter((f) => {
@@ -159,6 +187,7 @@ function Phone6Inner() {
       const basePrice = getFacilityStartingPriceEgp(f);
       if (basePrice > 0 && basePrice > smartFilters.maxPriceEgp) return false;
       if (
+        !hasTypedQuery &&
         userLocation.isSpecified &&
         smartFilters.maxDistanceKm > 0 &&
         getFacilityDistanceKm(f, userLocation) > smartFilters.maxDistanceKm
@@ -174,6 +203,7 @@ function Phone6Inner() {
       for (const ext of googlePlacesResults) {
         if (seenIds.has(ext.id)) continue;
         if (
+          !hasTypedQuery &&
           userLocation.isSpecified &&
           smartFilters.maxDistanceKm > 0 &&
           getFacilityDistanceKm(ext, userLocation) > smartFilters.maxDistanceKm
@@ -198,15 +228,17 @@ function Phone6Inner() {
       );
     }
     return [...mergedList].sort((a, b) => b.rating - a.rating);
-  }, [facilities, googlePlacesResults, smartFilters, userLocation]);
+  }, [facilities, googlePlacesResults, smartFilters, userLocation, hasTypedQuery]);
 
   const partitioned = useMemo(
     () =>
       partitionFacilities3Tier(filtered, 0, {
         ...userLocation,
-        maxDistanceKm: userLocation.isSpecified ? smartFilters.maxDistanceKm : undefined,
+        ignoreLocationFilter: hasTypedQuery,
+        maxDistanceKm:
+          !hasTypedQuery && userLocation.isSpecified ? smartFilters.maxDistanceKm : undefined,
       }),
-    [filtered, userLocation, smartFilters.maxDistanceKm]
+    [filtered, userLocation, smartFilters.maxDistanceKm, hasTypedQuery]
   );
 
   const matchingCoaches = useMemo(
@@ -249,25 +281,33 @@ function Phone6Inner() {
       </div>
 
       {/* Search + Smart Filters */}
-      <div className="flex items-center gap-2">
-        <div className="flex-1 flex items-center bg-surface-card rounded-full px-3.5 py-2 shadow-xs border border-border-hairline focus-within:border-primary">
-          <Icon name="search" className="text-outline ml-1.5 text-[16px]" />
-          <input
-            aria-label="ابحث بالاسم أو المنطقة"
-            value={smartFilters.searchQuery}
-            onChange={(e) => updateSmartFilters({ searchQuery: e.target.value })}
-            placeholder="ابحث بالاسم أو المنطقة..."
-            className="w-full bg-transparent outline-none text-xs text-dark-slate placeholder:text-on-surface-variant"
-          />
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center gap-2">
+          <div className="flex-1 flex items-center bg-surface-card rounded-full px-3.5 py-2 shadow-xs border border-border-hairline focus-within:border-primary">
+            <Icon name="search" className="text-outline ml-1.5 text-[16px]" />
+            <input
+              aria-label="ابحث بالاسم أو المنطقة"
+              value={smartFilters.searchQuery}
+              onChange={(e) => updateSmartFilters({ searchQuery: e.target.value })}
+              placeholder="ابحث بالاسم أو المنطقة في كل مصر..."
+              className="w-full bg-transparent outline-none text-xs text-dark-slate placeholder:text-on-surface-variant"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => setFilterModalOpen(true)}
+            className="px-3.5 py-2 rounded-full bg-primary hover:bg-tertiary text-on-primary text-xs font-bold flex items-center gap-1 shrink-0 shadow-xs transition-colors"
+          >
+            <Icon name="tune" className="text-[15px]" />
+            <span>فلاتر</span>
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => setFilterModalOpen(true)}
-          className="px-3.5 py-2 rounded-full bg-primary hover:bg-tertiary text-on-primary text-xs font-bold flex items-center gap-1 shrink-0 shadow-xs transition-colors"
-        >
-          <Icon name="tune" className="text-[15px]" />
-          <span>فلاتر</span>
-        </button>
+        {hasTypedQuery && (
+          <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-lime-tint text-primary text-[11px] font-bold w-fit">
+            <Icon name="public" className="text-[13px]" />
+            <span>بحث شامل في كل مصر</span>
+          </div>
+        )}
       </div>
 
       {compareFacilityIds.length > 0 && (
@@ -306,9 +346,9 @@ function Phone6Inner() {
         </div>
       )}
 
-      {filtered.length === 0 && matchingCoaches.length === 0 && (placesLoading || placesHydrating) ? (
+      {filtered.length === 0 && matchingCoaches.length === 0 && matchingMembers.length === 0 && (placesLoading || placesHydrating) ? (
         <ScreenLoadingSkeleton cards={2} columnsClass="grid-cols-1" />
-      ) : filtered.length === 0 && matchingCoaches.length === 0 ? (
+      ) : filtered.length === 0 && matchingCoaches.length === 0 && matchingMembers.length === 0 ? (
         <DemandRadarFallback queryText={smartFilters.searchQuery} onResetFilters={resetSmartFilters} />
       ) : viewMode === "map" && filtered.length > 0 ? (
         <div className="flex flex-col gap-4">
@@ -413,6 +453,8 @@ function Phone6Inner() {
               </div>
             </div>
           )}
+
+          <MatchedMembersGrid members={matchingMembers} compact />
 
           {partitioned.unclaimedDirectory.length > 0 && (
             <div className="flex flex-col gap-2.5">

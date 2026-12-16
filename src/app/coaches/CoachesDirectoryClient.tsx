@@ -67,129 +67,154 @@ export default function CoachesDirectoryPage() {
   return (
     <div className="min-h-screen bg-canvas-alabaster pt-6 pb-16">
       <div className="max-w-[1280px] mx-auto px-margin lg:px-margin-desktop py-space-lg flex flex-col gap-space-lg">
-        {/* Header Hero */}
-        <section className="rounded-[20px] bg-dark-slate text-surface-card p-8 md:p-10 shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="flex flex-col gap-2 max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-deep-carbon text-electric-volt font-badge-label text-badge-label w-fit">
-              <Icon name="verified" className="text-[16px]" />
-              <span>دليل الكباتن المعتمدين والأندية — صفر حسابات وهمية</span>
+        {/* Header Row — P04 Light Identity */}
+        <section className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-1.5 max-w-2xl">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-lime-tint text-primary font-badge-label text-[11px] border border-primary/20 w-fit">
+              <Icon name="verified" className="text-[15px]" />
+              <span>صفر حسابات وهمية • تواصل مباشر بـ 0% عمولة</span>
             </div>
-            <h1 className="font-hero-headline text-[30px] md:text-[34px] text-surface-card leading-tight">
+            <h1 className="font-hero-headline-mobile md:font-hero-headline text-2xl md:text-[30px] text-on-surface leading-tight">
               دليل الكباتن والأكاديميات الموثقة في مصر
             </h1>
-            <p className="font-body-default text-surface-container-high">
-              يظهر ملف الكابتن هنا فور إنشاء حسابه على المنصة دون قيود، بينما يحصل الكباتن الموثقون بالشارات الخضراء على أولوية الترتيب وثقة أعلى أمام السباحين.
+            <p className="font-body-default text-sm text-on-surface-variant">
+              يظهر ملف الكابتن فور تسجيله على المنصة، مع أولوية الترتيب للكباتن الموثقين بالشارات الخضراء.
             </p>
           </div>
 
-          <div className="flex flex-col gap-2 shrink-0">
+          <div className="w-full md:w-80 shrink-0">
+            <div className="flex items-center bg-surface-card rounded-full px-4 py-2.5 border border-outline-variant focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 transition-all shadow-xs">
+              <Icon name="search" className="text-on-surface-variant ml-2 text-[17px] shrink-0" />
+              <input
+                aria-label="ابحث في كل مصر بالاسم أو المدينة"
+                value={searchQ}
+                onChange={(e) => setSearchQ(e.target.value)}
+                placeholder="ابحث في كل مصر بالاسم أو المدينة..."
+                className="w-full bg-transparent border-0 outline-none text-xs md:text-sm text-on-surface placeholder:text-on-surface-variant"
+              />
+              {searchQ && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQ("")}
+                  aria-label="مسح البحث"
+                  className="text-on-surface-variant hover:text-primary px-1 cursor-pointer"
+                >
+                  <Icon name="close" className="text-[15px]" />
+                </button>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* Tabs + Role CTA (P04 Light Surface) */}
+        <section className="flex items-center justify-between gap-3 flex-wrap border-b border-outline-variant pb-3.5">
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setTab("coaches")}
+              className={`px-4 py-2 rounded-full font-badge-label text-xs font-extrabold transition-colors cursor-pointer ${
+                tab === "coaches"
+                  ? "bg-primary text-on-primary shadow-xs"
+                  : "bg-surface-card text-on-surface border border-outline-variant hover:border-primary/40"
+              }`}
+            >
+              الكباتن والمدربون ({matchingCoaches.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab("facilities")}
+              className={`px-4 py-2 rounded-full font-badge-label text-xs font-extrabold transition-colors cursor-pointer ${
+                tab === "facilities"
+                  ? "bg-primary text-on-primary shadow-xs"
+                  : "bg-surface-card text-on-surface border border-outline-variant hover:border-primary/40"
+              }`}
+            >
+              الأندية والأكاديميات ({filteredFacilities.length})
+            </button>
+          </div>
+
+          <div className="flex items-center gap-3 text-xs font-extrabold">
             {isFacilityManager ? (
               <Link
-                href="/dashboard/facility"
-                className="px-6 py-3 rounded-full bg-electric-volt text-dark-slate font-card-title-sm text-center hover:brightness-105 transition-all shadow-md"
+                href="/dashboard/facility?tab=coaches"
+                className="inline-flex items-center gap-1.5 text-primary hover:underline"
               >
-                أضف كباتن منشأتك من لوحة التحكم
+                <Icon name="add_circle" className="text-[17px]" />
+                <span>أضف كباتن منشأتك من لوحة التحكم</span>
               </Link>
             ) : isCoachRole ? (
               <Link
                 href="/dashboard/coach"
-                className="px-6 py-3 rounded-full bg-electric-volt text-dark-slate font-card-title-sm text-center hover:brightness-105 transition-all shadow-md"
+                className="inline-flex items-center gap-1.5 text-primary hover:underline"
               >
-                فتح لوحة الكابتن الخاصة بك
+                <Icon name="sports_score" className="text-[17px]" />
+                <span>فتح لوحة الكابتن الخاصة بك</span>
               </Link>
             ) : isAthleteOrParent ? (
               <Link
                 href="/explore"
-                className="px-6 py-3 rounded-full bg-electric-volt text-dark-slate font-card-title-sm text-center hover:brightness-105 transition-all shadow-md"
+                className="inline-flex items-center gap-1.5 text-primary hover:underline"
               >
-                استكشف المسابح والأندية القريبة
+                <Icon name="explore" className="text-[17px]" />
+                <span>استكشف المسابح والأندية القريبة</span>
               </Link>
             ) : (
               <>
                 <Link
                   href="/claim?mode=coach"
-                  className="px-6 py-3 rounded-full bg-electric-volt text-dark-slate font-card-title-sm text-center hover:brightness-105 transition-all shadow-md"
+                  className="inline-flex items-center gap-1.5 text-primary hover:underline"
                 >
-                  سجّل ككابتن ووثّق شهاداتك مجاناً
+                  <Icon name="add_circle" className="text-[17px]" />
+                  <span>سجّل ووثّق ملفك ككابتن</span>
                 </Link>
                 <Link
                   href="/claim"
-                  className="px-6 py-2.5 rounded-full bg-deep-carbon text-surface-card border border-border-hairline/25 font-badge-label text-center hover:bg-surface-card/10 transition-colors"
+                  className="px-3.5 py-1.5 rounded-full bg-surface-card border border-outline-variant text-on-surface hover:border-primary/40 transition-colors"
                 >
-                  مطالبة إدارة منشأة بصفحتها
+                  إدارة منشأة / نادي
                 </Link>
               </>
             )}
           </div>
         </section>
 
-        {/* Filters + Tabs */}
-        <div className="flex flex-col gap-3 bg-surface-card p-4 rounded-2xl shadow-card border border-border-hairline">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="flex items-center gap-2 flex-wrap">
+        {/* City Chips & Specialty Chips (P04) */}
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+            {searchQ.trim().length > 0 && (
+              <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-lime-tint text-primary border border-primary/20 text-[11px] font-extrabold whitespace-nowrap shrink-0">
+                <Icon name="public" className="text-[14px]" />
+                <span>بحث شامل في كل مصر</span>
+              </span>
+            )}
+            {["الكل", ...EGYPT_CITY_PRESETS.slice(0, 8).map((p) => p.city)].map((c) => (
               <button
+                key={c}
                 type="button"
-                onClick={() => setTab("coaches")}
-                className={`px-4 py-2 rounded-full font-badge-label text-badge-label transition-colors ${
-                  tab === "coaches"
-                    ? "bg-dark-slate text-electric-volt"
-                    : "bg-surface-snow text-text-muted hover:text-dark-slate border border-border-hairline"
+                onClick={() => setCityFilter(c)}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors border whitespace-nowrap shrink-0 cursor-pointer ${
+                  cityFilter === c
+                    ? "bg-primary text-on-primary border-primary shadow-xs"
+                    : "bg-surface-card text-on-surface-variant border-outline-variant hover:border-primary/40 hover:text-primary"
                 }`}
               >
-                الكباتن والمدربون ({matchingCoaches.length})
+                {c}
               </button>
-              <button
-                type="button"
-                onClick={() => setTab("facilities")}
-                className={`px-4 py-2 rounded-full font-badge-label text-badge-label transition-colors ${
-                  tab === "facilities"
-                    ? "bg-dark-slate text-electric-volt"
-                    : "bg-surface-snow text-text-muted hover:text-dark-slate border border-border-hairline"
-                }`}
-              >
-                الأندية والأكاديميات ({filteredFacilities.length})
-              </button>
-            </div>
-
-            <div className="flex items-center gap-2 flex-wrap">
-              <div className="flex items-center bg-surface-snow rounded-full px-3.5 py-1.5 border border-border-hairline">
-                <Icon name="search" className="text-text-muted ml-1.5 text-[15px]" />
-                <input
-                  value={searchQ}
-                  onChange={(e) => setSearchQ(e.target.value)}
-                  placeholder="ابحث في كل مصر بالاسم أو المدينة..."
-                  className="bg-transparent outline-none text-xs text-dark-slate w-44"
-                />
-              </div>
-              {["الكل", ...EGYPT_CITY_PRESETS.slice(0, 7).map((p) => p.city)].map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => setCityFilter(c)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors border ${
-                    cityFilter === c
-                      ? "bg-lime-tint text-deep-olive border-primary/25"
-                      : "bg-surface-snow text-text-muted border-border-hairline hover:text-dark-slate"
-                  }`}
-                >
-                  {c}
-                </button>
-              ))}
-            </div>
+            ))}
           </div>
 
           {tab === "coaches" && availableSpecialties.length > 0 && (
-            <div className="flex items-center gap-2 flex-wrap pt-2 border-t border-border-hairline">
-              <span className="text-micro-caption font-bold text-text-muted">التخصص:</span>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-micro-caption font-bold text-on-surface-variant">التخصص:</span>
               {["الكل", ...availableSpecialties].map((sp) => (
                 <button
                   key={sp}
                   type="button"
                   onClick={() => setSpecialtyFilter(sp)}
-                  className={`px-3 py-1 rounded-full text-micro-caption font-bold transition-colors border ${
+                  className={`px-3 py-1 rounded-full text-micro-caption font-bold transition-colors border cursor-pointer ${
                     specialtyFilter === sp
-                      ? "bg-dark-slate text-electric-volt border-dark-slate"
-                      : "bg-surface-snow text-text-muted border-border-hairline hover:text-dark-slate"
+                      ? "bg-lime-tint text-primary border-primary/30"
+                      : "bg-surface-card text-on-surface-variant border-outline-variant hover:text-primary"
                   }`}
                 >
                   {sp}
