@@ -94,7 +94,7 @@ export default function SettingsHubPage() {
           {
             href: "/dashboard/athlete/settings/family",
             titleAr: "إدارة العائلة والأبناء (اختياري)",
-            descAr: "بيانات الأبناء، موافقة ولي الأمر الرسمية، وحماية خصوصية القُصّر (قانون 151)",
+            descAr: "بيانات الأبناء وموافقات ولي الأمر ومتابعة سجلاتهم الرياضية",
             icon: "family_restroom",
             badgeAr: `${minorAthletes.length} مسجلين`,
             badgeColor: "bg-lime-tint text-primary border border-primary/20",
@@ -372,16 +372,16 @@ export default function SettingsHubPage() {
         <div className="bg-surface-card rounded-[24px] p-5 md:p-6 border border-outline-variant shadow-sm flex flex-col gap-3">
           <div>
             <h3 className="font-cairo font-bold text-card-title-sm text-on-surface">
-              الخصوصية، الشروط القانونية ومعايير التوثيق
+              الخصوصية والشروط ومعايير التوثيق
             </h3>
             <p className="text-micro-caption text-on-surface-variant mt-0.5">
-              مراجعة سياسة حماية القُصّر (قانون 151)، اللوائح المنظمة (قانون الرياضة 71 لسنة 2017 وقانون 3 لسنة 1985)، ومعايير شارات التوثيق.
+              يمكنك مراجعة سياسة الخصوصية والشروط والأحكام ومعايير شارات التوثيق في أي وقت.
             </p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             {[
               { href: "/privacy", icon: "shield", label: "الخصوصية وحماية القُصّر" },
-              { href: "/terms", icon: "gavel", label: "الشروط وقانون 3 لسنة 1985" },
+              { href: "/terms", icon: "gavel", label: "الشروط والأحكام" },
               { href: "/badges", icon: "verified", label: "معايير الشارات والتوثيق" },
             ].map((item) => (
               <Link
@@ -404,10 +404,10 @@ export default function SettingsHubPage() {
           <div className="p-5 rounded-[24px] bg-surface-card border border-outline-variant shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h3 className="font-cairo font-bold text-card-title-sm text-on-surface">
-                ترقية الحساب (كابتن معتمد أو إدارة منشأة)
+                ترقية الحساب (كابتن معتمد أو إدارة منشأة / نادي / مدرسة)
               </h3>
               <p className="text-micro-caption text-on-surface-variant mt-0.5">
-                إذا كنت مدرب سباحة أو مدير نادي/أكاديمية وترغب في توثيق حسابك وإدارة الحصص، يمكنك تقديم الطلب من هنا.
+                التوثيق مخصص فقط للكباتن والمنشآت والأندية والأكاديميات والمدارس — حساب السبّاح وولي الأمر يعمل مباشرة دون حاجة لتوثيق.
               </p>
             </div>
             <div className="flex flex-wrap gap-2 shrink-0">
@@ -421,7 +421,7 @@ export default function SettingsHubPage() {
                 href="/claim"
                 className="px-4 py-2 rounded-full bg-primary hover:bg-tertiary text-on-primary text-xs font-bold shadow-sm transition-colors"
               >
-                إدارة منشأة / أكاديمية
+                إدارة منشأة / نادي / مدرسة
               </Link>
             </div>
           </div>
@@ -555,7 +555,7 @@ export default function SettingsHubPage() {
                 اختار صح.. وثّق تطورك.. واحفظ حقك
               </h2>
               <p className="text-micro-caption text-on-surface-variant leading-relaxed">
-                عن كابتنلي والوثائق القانونية — 0% عمولة وساطة، ودفتر حصص QR أوفلاين عند المسبح.
+                عن كابتنلي — 0% عمولة وساطة، ودفتر حصص QR أوفلاين عند المسبح.
               </p>
             </div>
             <div className="flex flex-wrap gap-1.5 shrink-0">
@@ -565,7 +565,7 @@ export default function SettingsHubPage() {
               </span>
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container-low text-on-surface font-badge-label text-[11px] border border-outline-variant">
                 <Icon name="shield" className="text-[14px] text-primary" />
-                <span>القانون 151 لسنة 2020 ✓</span>
+                <span>خصوصية وحماية البيانات ✓</span>
               </span>
             </div>
           </div>

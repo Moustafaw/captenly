@@ -7,9 +7,30 @@ import { findExistingCoachById } from "@/lib/server/coachDb";
 import { enforceRateLimit, getClientIp, rateLimitExceededResponse } from "@/lib/server/rateLimit";
 import { findProhibitedMedicalKeyword } from "@/lib/medicalCompliance";
 import { validateImageInput } from "@/lib/server/imageValidation";
-import type { Coach, Facility, MemberRoleClaim, RoleClaimStatus } from "@/types/captenly";
+import type { Coach, Facility, MemberRoleClaim, RoleClaimStatus, VerificationEntityKind } from "@/types/captenly";
 
 export const dynamic = "force-dynamic";
+
+const ALLOWED_VERIFICATION_ENTITY_KINDS = new Set<VerificationEntityKind>([
+  "sports_club",
+  "private_facility",
+  "academy_in_host_club",
+  "educational_school",
+]);
+
+function normalizeVerificationEntityKind(raw: unknown): VerificationEntityKind | undefined {
+  if (typeof raw !== "string") return undefined;
+  const trimmed = raw.trim() as VerificationEntityKind;
+  return ALLOWED_VERIFICATION_ENTITY_KINDS.has(trimmed) ? trimmed : undefined;
+}
+
+function validateOptionalProofImage(raw: unknown): { ok: true; value: string | null } | { ok: false } {
+  const str = typeof raw === "string" ? raw.trim() : "";
+  if (!str) return { ok: true, value: null };
+  const check = validateImageInput(str, { maxBytes: 1_500_000 });
+  if (!check.ok) return { ok: false };
+  return { ok: true, value: check.value };
+}
 
 function containsProhibitedMedicalWording(text?: string): boolean {
   return findProhibitedMedicalKeyword(text) !== null;
@@ -155,27 +176,52 @@ export async function POST(request: Request) {
         : null;
     const cityAr = typeof body.cityAr === "string" ? body.cityAr.trim().slice(0, 80) : "";
     const governorateAr = typeof body.governorateAr === "string" ? body.governorateAr.trim().slice(0, 80) : "";
-    const rawDocUrl = typeof body.proofDocumentUrl === "string" ? body.proofDocumentUrl.trim() : "";
-    let proofDocumentUrl: string | null = null;
-    if (rawDocUrl) {
-      const docCheck = validateImageInput(rawDocUrl, { maxBytes: 1_500_000 });
-      if (!docCheck.ok) {
-        return NextResponse.json(
-          {
-            ok: false,
-            error: "invalid_proof_document",
-            messageAr: "صيغة أو حجم مستند التوثيق المرفق غير صالحة.",
-          },
-          { status: 400 }
-        );
-      }
-      proofDocumentUrl = docCheck.value;
+    const frontCheck = validateOptionalProofImage(body.proofDocumentUrl);
+    const backCheck = validateOptionalProofImage(body.proofBackDocumentUrl);
+    const certFrontCheck = validateOptionalProofImage(body.certFrontDocumentUrl);
+    const certBackCheck = validateOptionalProofImage(body.certBackDocumentUrl);
+    if (!frontCheck.ok || !backCheck.ok || !certFrontCheck.ok || !certBackCheck.ok) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "invalid_proof_document",
+          messageAr: "صيغة أو حجم مستند التوثيق المرفق غير صالحة.",
+        },
+        { status: 400 }
+      );
     }
+    const proofDocumentUrl = frontCheck.value;
+    const proofBackDocumentUrl = backCheck.value;
+    const certFrontDocumentUrl = certFrontCheck.value;
+    const certBackDocumentUrl = certBackCheck.value;
+
+    if (claimType === "coach" && (!proofDocumentUrl || !proofBackDocumentUrl)) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "missing_coach_id_photos",
+          messageAr: "يرجى تصوير أو رفع صورة بطاقة/كارنيه الاتحاد أو النقابة من الوجهين (أمامي وخلفي).",
+        },
+        { status: 400 }
+      );
+    }
+
     const proofNotesAr = typeof body.proofNotesAr === "string" ? body.proofNotesAr.trim().slice(0, 1200) : null;
-    const proposedPayload =
+    const rawProposed =
       body.proposedPayload && typeof body.proposedPayload === "object"
         ? (body.proposedPayload as Record<string, unknown>)
         : {};
+    const verificationEntityKind = normalizeVerificationEntityKind(
+      body.verificationEntityKind ?? rawProposed.verificationEntityKind
+    );
+    const proposedPayload: Record<string, unknown> = {
+      ...rawProposed,
+      ...(verificationEntityKind ? { verificationEntityKind } : {}),
+      ...(proofDocumentUrl ? { proofFrontUrl: proofDocumentUrl } : {}),
+      ...(proofBackDocumentUrl ? { proofBackUrl: proofBackDocumentUrl } : {}),
+      ...(certFrontDocumentUrl ? { certFrontUrl: certFrontDocumentUrl } : {}),
+      ...(certBackDocumentUrl ? { certBackUrl: certBackDocumentUrl } : {}),
+    };
 
     const proposedMedicalText = [
       typeof proposedPayload.bioAr === "string" ? proposedPayload.bioAr : "",
@@ -192,7 +238,7 @@ export async function POST(request: Request) {
           ok: false,
           error: "law_3_1985_prohibited_medical_claims",
           messageAr:
-            "مخالف لقانون 3 لسنة 1985: يُمنع إدراج مصطلحات العلاج الطبي أو التأهيل الطبي بدون ترخيص علاج طبيعي موثق.",
+            "يُمنع إدراج مصطلحات العلاج الطبي أو التأهيل الطبي ضمن بيانات التدريب الرياضي بدون ترخيص طبي موثق.",
         },
         { status: 400 }
       );
@@ -540,6 +586,16 @@ async function applyApprovedClaimSideEffects(claim: MemberRoleClaim): Promise<{
     existingFacRow?.payload && typeof existingFacRow.payload === "object"
       ? (existingFacRow.payload as Partial<Facility>)
       : {};
+  const approvedEntityKind = normalizeVerificationEntityKind(p.verificationEntityKind) || prevPayload.verificationEntityKind;
+  const approvedFacilityType: Facility["facilityType"] =
+    approvedEntityKind === "sports_club"
+      ? "club_pool"
+      : approvedEntityKind === "educational_school"
+      ? "educational_school"
+      : approvedEntityKind === "academy_in_host_club"
+      ? "swimming_academy"
+      : (p.facilityType as Facility["facilityType"]) || prevPayload.facilityType || "swimming_academy";
+
   const mergedFacility: Facility = {
     ...(prevPayload as Facility),
     id: facilityId,
@@ -547,7 +603,8 @@ async function applyApprovedClaimSideEffects(claim: MemberRoleClaim): Promise<{
     ownerMemberCode: prevPayload.ownerMemberCode || claim.applicantMemberCode,
     nameAr: facilityNameAr,
     nameEn: String(p.nameEn || prevPayload.nameEn || facilityNameAr),
-    facilityType: (p.facilityType as Facility["facilityType"]) || prevPayload.facilityType || "swimming_academy",
+    facilityType: approvedFacilityType,
+    ...(approvedEntityKind ? { verificationEntityKind: approvedEntityKind } : {}),
     isAcademyInHostClubs:
       typeof p.isAcademyInHostClubs === "boolean"
         ? p.isAcademyInHostClubs

@@ -242,13 +242,20 @@ export interface FacilityLocation {
   googlePlaceId?: string;
 }
 
+export type VerificationEntityKind =
+  | "sports_club"
+  | "private_facility"
+  | "academy_in_host_club"
+  | "educational_school";
+
 export interface Facility {
   id: string;
   slug: string;
   ownerMemberCode?: string;
   nameAr: string;
   nameEn: string;
-  facilityType: "swimming_academy" | "club_pool" | "gym_fitness" | "multi_sport";
+  facilityType: "swimming_academy" | "club_pool" | "gym_fitness" | "multi_sport" | "educational_school";
+  verificationEntityKind?: VerificationEntityKind;
   isAcademyInHostClubs?: boolean;
   sportSector: SportSector;
   governorate: string;

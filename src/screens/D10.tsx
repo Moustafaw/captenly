@@ -311,7 +311,7 @@ function Desktop10Inner() {
                   <div>
                     <p className="font-card-title-sm text-on-primary">ربط ولي الأمر اختياري تماماً</p>
                     <p className="font-micro-caption text-on-primary/80">
-                      يمكنك إدارة ملفك المستقل أو إضافة أبنائك وفق قانون 151 لسنة 2020.
+                      يمكنك إدارة ملفك المستقل أو إضافة أبنائك لمتابعة حصصهم بسهولة.
                     </p>
                   </div>
                 </li>
@@ -660,8 +660,8 @@ function Desktop10Inner() {
                     و
                     <Link href="/privacy" className="text-lime-tint lg:text-primary underline font-bold">
                       سياسة الخصوصية وحماية القُصّر
-                    </Link>{" "}
-                    (قانون 151 لسنة 2020).
+                    </Link>
+                    .
                   </span>
                 </label>
 

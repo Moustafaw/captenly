@@ -871,7 +871,7 @@ export async function POST(request: Request) {
             persisted: false,
             error: "law_3_1985_prohibited_medical_claims",
             messageAr:
-              "مخالف لقانون 3 لسنة 1985: لا يُسمح بعبارات العلاج أو التأهيل الطبي في بيانات المنشأة أو قائمة المدربين بدون ترخيص علاج طبيعي موثق.",
+              "لا يُسمح بعبارات العلاج أو التأهيل الطبي في بيانات المنشأة أو قائمة المدربين بدون ترخيص طبي موثق.",
           },
           { status: 400 }
         );
@@ -1140,7 +1140,7 @@ export async function POST(request: Request) {
             persisted: false,
             error: "law_3_1985_prohibited_medical_claims",
             messageAr:
-              "مخالف لقانون 3 لسنة 1985: لا يُسمح بعبارات العلاج أو التأهيل الطبي بدون شارة ترخيص علاج طبيعي موثقة.",
+              "لا يُسمح بعبارات العلاج أو التأهيل الطبي بدون شارة ترخيص طبي موثقة.",
           },
           { status: 400 }
         );

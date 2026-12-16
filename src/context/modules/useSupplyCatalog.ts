@@ -209,7 +209,7 @@ export function createSupplyCatalogActions(input: SupplyCatalogInput) {
     if (detectedMedical) {
       return {
         ok: false,
-        messageAr: `مخالف لقانون 3 لسنة 1985: يُمنع إدراج مصطلح "${detectedMedical}" ضمن بيانات أو شهادات المدربين بدون ترخيص علاج طبيعي موثق.`,
+        messageAr: `يُمنع إدراج مصطلح "${detectedMedical}" ضمن بيانات أو شهادات المدربين بدون ترخيص طبي موثق.`,
       };
     }
     const newEntry: FacilityCoachRosterEntry = {

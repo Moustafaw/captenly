@@ -13,6 +13,7 @@ import type {
   SkillEvaluation5Point,
   UserLocation,
   UserSocialLinks,
+  VerificationEntityKind,
 } from "@/types/captenly";
 
 export interface UserSettingsState {
@@ -84,12 +85,17 @@ export interface SubmitRoleClaimPayload {
   commercialRegRef?: string;
   updatedBasePriceEgp?: number;
   proofDocumentUrl?: string;
+  proofBackDocumentUrl?: string;
+  certFrontDocumentUrl?: string;
+  certBackDocumentUrl?: string;
+  verificationEntityKind?: VerificationEntityKind;
   proofNotesAr?: string;
 }
 
 export interface RegisterFacilityPayload {
   nameAr: string;
   publicDescriptionAr?: string;
+  verificationEntityKind?: VerificationEntityKind;
   isAcademyInHostClubs: boolean;
   locations: FacilityLocation[];
   managerName: string;
@@ -103,6 +109,7 @@ export interface RegisterFacilityPayload {
   updatedBasePriceEgp?: number;
   commercialRegRef?: string;
   proofDocumentUrl?: string;
+  proofBackDocumentUrl?: string;
   proofNotesAr?: string;
 }
 

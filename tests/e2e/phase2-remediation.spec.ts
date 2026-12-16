@@ -243,7 +243,7 @@ test.describe("Phase 2 Remediation Verification (F-010..F-014, F-016, F-017)", (
       await certsInput.fill("Medical Therapy Rehabilitation");
       const submitRosterBtn = page.getByRole("button", { name: /إضافة.*مدرب|حفظ الكابتن/i }).first();
       await submitRosterBtn.click();
-      await expect(page.getByText(/قانون 3 لسنة 1985/)).toBeVisible();
+      await expect(page.getByText(/يُمنع إدراج مصطلح|العلاج.*التأهيل الطبي|ترخيص طبي/)).toBeVisible();
 
       // Legitimate swimming training description must succeed without false positive
       await rosterNameInput.fill("كابتن أسامة سباحة");

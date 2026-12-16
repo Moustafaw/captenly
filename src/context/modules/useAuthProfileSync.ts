@@ -274,7 +274,7 @@ export function createAuthProfileMutators({
           return {
             ok: false,
             detectedKeyword: detected,
-            messageAr: `حظر قانوني تلقائي (قانون مزاولة مهنة العلاج الطبيعي رقم 3 لسنة 1985): يرجى إزالة مصطلح «${detected}» لغير الأطباء المرخصين.`,
+            messageAr: `يُمنع إدراج مصطلح «${detected}» في بيانات التدريب الرياضي لغير الأطباء المرخصين.`,
           };
         }
       }

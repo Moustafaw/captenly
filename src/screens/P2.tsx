@@ -745,7 +745,7 @@ export default function Phone2() {
                 onChange={(e) => setChildLaw151Accepted(e.target.checked)}
                 className="mt-0.5 accent-primary"
               />
-              <span>موافقة ولي الأمر حسب قانون حماية البيانات الشخصية 151 لسنة 2020.</span>
+              <span>موافقة ولي الأمر على إنشاء ملف الطفل ومتابعة حصصه.</span>
             </label>
             <button
               type="submit"

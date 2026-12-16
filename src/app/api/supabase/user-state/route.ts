@@ -411,7 +411,7 @@ export async function POST(request: Request) {
       const logMinorConsent = async () => {
         if (!child.parentConsentVerified) return;
         const consentText =
-          "موافقة ولي الأمر على إنشاء ملف الرياضي الناشئ وإدارة سجلاته وفق قانون حماية البيانات 151/2020.";
+          "موافقة ولي الأمر على إنشاء ملف الرياضي الناشئ وإدارة سجلاته عبر كابتنلي.";
         if (admin) {
           try {
             await admin.from("captenly_consent_logs").insert({

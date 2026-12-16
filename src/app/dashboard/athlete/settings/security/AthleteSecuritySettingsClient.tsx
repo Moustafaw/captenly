@@ -341,7 +341,7 @@ export default function SecuritySettingsPage() {
               </div>
               <div>
                 <h3 className="font-bold text-card-title-sm text-dark-slate">
-                  حق تصدير وتنزيل البيانات (قانون رقم 151)
+                  تصدير وتنزيل بياناتك
                 </h3>
                 <p className="text-micro-caption text-text-muted">
                   تنزيل سجل دفتر الحصص والأزمنة القياسية والإيصالات

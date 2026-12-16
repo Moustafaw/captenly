@@ -102,7 +102,7 @@ export function useRoleClaimsAndStaff({
         return {
           ok: false,
           detectedKeyword: detected,
-          messageAr: `حظر قانوني تلقائي (قانون مزاولة مهنة العلاج الطبيعي رقم 3 لسنة 1985): يرجى إزالة مصطلح «${detected}» لغير الأطباء المرخصين.`,
+          messageAr: `يُمنع إدراج مصطلح «${detected}» في بيانات التدريب الرياضي لغير الأطباء المرخصين.`,
         };
       }
     }
@@ -143,6 +143,7 @@ export function useRoleClaimsAndStaff({
       phone: payload.phone || currentPersona.phone,
       commercialRegRef: payload.commercialRegRef,
       updatedBasePriceEgp: payload.updatedBasePriceEgp,
+      verificationEntityKind: payload.verificationEntityKind,
     };
 
     try {
@@ -151,6 +152,7 @@ export function useRoleClaimsAndStaff({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           claimType: payload.claimType,
+          verificationEntityKind: payload.verificationEntityKind,
           applicantNameAr:
             payload.claimType === "facility"
               ? payload.managerName || payload.fullNameAr || currentPersona.fullNameAr
@@ -162,6 +164,9 @@ export function useRoleClaimsAndStaff({
           cityAr: payload.city || targetFacility?.city || currentPersona.city || "كل مصر",
           governorateAr: payload.governorate || targetFacility?.governorate || "مصر",
           proofDocumentUrl: payload.proofDocumentUrl,
+          proofBackDocumentUrl: payload.proofBackDocumentUrl,
+          certFrontDocumentUrl: payload.certFrontDocumentUrl,
+          certBackDocumentUrl: payload.certBackDocumentUrl,
           proofNotesAr: payload.proofNotesAr,
           proposedPayload,
         }),

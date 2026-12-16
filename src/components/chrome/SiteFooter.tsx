@@ -80,7 +80,7 @@ export function SiteFooter() {
               </span>
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-low text-on-surface font-badge-label text-[11px] border border-border-hairline">
                 <Icon name="shield" className="text-[14px] text-primary" />
-                <span>القانون 151 لسنة 2020 ✓</span>
+                <span>خصوصية وحماية البيانات ✓</span>
               </span>
             </div>
           </div>

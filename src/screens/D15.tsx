@@ -848,7 +848,7 @@ export default function Desktop15() {
                   <div>
                     <h2 className="font-card-title text-on-surface">متابعة الأبناء والأسرة (اختياري)</h2>
                     <p className="text-xs text-on-surface-variant mt-0.5">
-                      أضف ملفات أبنائك (3 إلى 17 سنة) لتوليد كود CAP-JR ومتابعة الحصص وفق قانون 151 لسنة 2020.
+                      أضف ملفات أبنائك (3 إلى 17 سنة) لتوليد كود CAP-JR ومتابعة الحصص بسهولة.
                     </p>
                   </div>
                   <Link
@@ -935,7 +935,7 @@ export default function Desktop15() {
                         className="mt-0.5 accent-primary"
                       />
                       <span>
-                        أقر بصفتي ولي الأمر بالموافقة على حفظ بيانات القاصر محلياً وسحابياً وفق قانون حماية البيانات الشخصية 151 لسنة 2020.
+                        أوافق بصفتي ولي الأمر على إنشاء وحفظ ملف الطفل لمتابعة حصصه ونتائجه عبر كابتنلي.
                       </span>
                     </label>
                     <div className="flex items-center gap-2">

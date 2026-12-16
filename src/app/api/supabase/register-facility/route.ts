@@ -8,9 +8,22 @@ import { cleanPublicAddressAr } from "@/lib/maps";
 import { findProhibitedMedicalKeyword } from "@/lib/medicalCompliance";
 import { enforceRateLimit, getClientIp, rateLimitExceededResponse } from "@/lib/server/rateLimit";
 import { validateImageInput } from "@/lib/server/imageValidation";
-import type { AccountRole, Facility, FacilityLocation, MemberRoleClaim } from "@/types/captenly";
+import type { AccountRole, Facility, FacilityLocation, MemberRoleClaim, VerificationEntityKind } from "@/types/captenly";
 
 export const dynamic = "force-dynamic";
+
+const ALLOWED_ENTITY_KINDS = new Set<VerificationEntityKind>([
+  "sports_club",
+  "private_facility",
+  "academy_in_host_club",
+  "educational_school",
+]);
+
+function normalizeEntityKind(raw: unknown): VerificationEntityKind | undefined {
+  if (typeof raw !== "string") return undefined;
+  const trimmed = raw.trim() as VerificationEntityKind;
+  return ALLOWED_ENTITY_KINDS.has(trimmed) ? trimmed : undefined;
+}
 
 function slugifyAscii(input: string, fallback = "facility"): string {
   const ascii = input
@@ -93,7 +106,9 @@ export async function POST(request: Request) {
 
     const body = (await request.json()) as Record<string, unknown>;
     const nameAr = String(body.nameAr || "").trim();
-    const isAcademyInHostClubs = Boolean(body.isAcademyInHostClubs);
+    const verificationEntityKind = normalizeEntityKind(body.verificationEntityKind);
+    const isAcademyInHostClubs =
+      verificationEntityKind === "academy_in_host_club" || Boolean(body.isAcademyInHostClubs);
     const locations = sanitizeLocations(body.locations);
 
     if (nameAr.length < 2) {
@@ -141,7 +156,7 @@ export async function POST(request: Request) {
           ok: false,
           error: "law_3_1985_prohibited_medical_claims",
           messageAr:
-            "مخالف لقانون 3 لسنة 1985: يُمنع إدراج مصطلحات العلاج الطبي أو التأهيل الطبي بدون ترخيص علاج طبيعي موثق.",
+            "يُمنع إدراج مصطلحات العلاج الطبي أو التأهيل الطبي في بيانات التدريب الرياضي بدون ترخيص طبي موثق.",
         },
         { status: 400 }
       );
@@ -159,6 +174,9 @@ export async function POST(request: Request) {
     const updatedBasePriceEgp = Number(body.updatedBasePriceEgp) || 0;
     const commercialRegRef = String(body.commercialRegRef || "").trim() || undefined;
     const rawProofDocUrl = String(body.proofDocumentUrl || "").trim() || undefined;
+    const rawProofBackDocUrl = String(body.proofBackDocumentUrl || "").trim() || undefined;
+    let proofDocumentUrl: string | undefined;
+    let proofBackDocumentUrl: string | undefined;
     if (rawProofDocUrl) {
       const proofCheck = validateImageInput(rawProofDocUrl, { maxBytes: 1_500_000 });
       if (!proofCheck.ok) {
@@ -167,8 +185,18 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
+      proofDocumentUrl = proofCheck.value || undefined;
     }
-    const proofDocumentUrl = rawProofDocUrl;
+    if (rawProofBackDocUrl) {
+      const proofBackCheck = validateImageInput(rawProofBackDocUrl, { maxBytes: 1_500_000 });
+      if (!proofBackCheck.ok) {
+        return NextResponse.json(
+          { ok: false, error: "invalid_proof_document", messageAr: "صيغة أو حجم مستند التوثيق الخلفي غير صالحة." },
+          { status: 400 }
+        );
+      }
+      proofBackDocumentUrl = proofBackCheck.value || undefined;
+    }
     const proofNotesAr = String(body.proofNotesAr || "").trim() || undefined;
 
     const admin = getSupabaseAdminClient();
@@ -320,6 +348,17 @@ export async function POST(request: Request) {
           ...existingStaff,
         ];
 
+    const derivedFacilityType: Facility["facilityType"] =
+      verificationEntityKind === "sports_club"
+        ? "club_pool"
+        : verificationEntityKind === "educational_school"
+        ? "educational_school"
+        : verificationEntityKind === "academy_in_host_club"
+        ? "swimming_academy"
+        : isAcademyInHostClubs
+        ? "swimming_academy"
+        : existingFacPayload?.facilityType || "club_pool";
+
     const isAlreadyVerified = existingFacPayload?.supplyStatus === "verified_active";
     const facility: Facility = {
       ...(existingFacPayload || {}),
@@ -328,7 +367,12 @@ export async function POST(request: Request) {
       ownerMemberCode: existingFacPayload?.ownerMemberCode || callerMemberCode,
       nameAr,
       nameEn: existingFacPayload?.nameEn || nameAr,
-      facilityType: isAcademyInHostClubs ? "swimming_academy" : "club_pool",
+      facilityType: derivedFacilityType,
+      ...(verificationEntityKind
+        ? { verificationEntityKind }
+        : existingFacPayload?.verificationEntityKind
+        ? { verificationEntityKind: existingFacPayload.verificationEntityKind }
+        : {}),
       isAcademyInHostClubs,
       sportSector: "swimming",
       governorate: primaryLoc.governorate,
@@ -529,6 +573,7 @@ export async function POST(request: Request) {
           nameAr: facility.nameAr,
           nameEn: facility.nameEn,
           facilityType: facility.facilityType,
+          ...(verificationEntityKind ? { verificationEntityKind } : {}),
           isAcademyInHostClubs,
           governorate: facility.governorate,
           city: facility.city,
@@ -542,6 +587,8 @@ export async function POST(request: Request) {
           instapayHandle: facility.instapayHandle,
           heroImage: facility.heroImage,
           commercialRegRef,
+          ...(proofDocumentUrl ? { proofFrontUrl: proofDocumentUrl } : {}),
+          ...(proofBackDocumentUrl ? { proofBackUrl: proofBackDocumentUrl } : {}),
         },
         status: "pending_review" as const,
         updated_at: new Date().toISOString(),

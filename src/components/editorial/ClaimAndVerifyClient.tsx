@@ -11,7 +11,125 @@ import { AvatarUploader } from "@/components/editorial/AvatarUploader";
 import { GuestAccountGateScreen } from "@/components/auth/GuestAccountGateScreen";
 import { FacilityLocationsField } from "@/components/maps/FacilityLocationsField";
 import { ScreenLoadingSkeleton } from "@/components/editorial/ScreenStatePrimitives";
-import type { FacilityLocation } from "@/types/captenly";
+import type { FacilityLocation, VerificationEntityKind } from "@/types/captenly";
+
+const ENTITY_KIND_OPTIONS: Array<{
+  id: VerificationEntityKind;
+  titleAr: string;
+  badgeAr: string;
+  requirementsAr: string;
+  refPlaceholderAr: string;
+  frontLabelAr: string;
+  backLabelAr: string;
+}> = [
+  {
+    id: "sports_club",
+    titleAr: "نادي رياضي",
+    badgeAr: "نادي رسمي",
+    requirementsAr: "المطلوب للتوثيق: خطاب تفويض/اعتماد رسمي من إدارة النادي وإثبات الصفة.",
+    refPlaceholderAr: "رقم خطاب التفويض أو اسم المسؤول بالنادي (اختياري)",
+    frontLabelAr: "صورة خطاب التفويض / كارنيه النادي (أمامي)",
+    backLabelAr: "صورة الوجه الخلفي أو إثبات الصفة (اختياري)",
+  },
+  {
+    id: "private_facility",
+    titleAr: "منشأة / مسبح خاص",
+    badgeAr: "سجل تجاري",
+    requirementsAr: "المطلوب للتوثيق: صورة السجل التجاري أو ترخيص التشغيل وصورة إثبات المدير.",
+    refPlaceholderAr: "رقم السجل التجاري أو ترخيص التشغيل (اختياري)",
+    frontLabelAr: "صورة السجل التجاري أو الترخيص (أمامي)",
+    backLabelAr: "صورة الوجه الخلفي / إثبات الإدارة (اختياري)",
+  },
+  {
+    id: "academy_in_host_club",
+    titleAr: "أكاديمية داخل نادي مضيف",
+    badgeAr: "فروع متعددة",
+    requirementsAr: "المطلوب للتوثيق: تصريح التشغيل داخل النادي المضيف أو أوراق اعتماد الأكاديمية.",
+    refPlaceholderAr: "اسم النادي المضيف أو مرجع التعاقد (اختياري)",
+    frontLabelAr: "صورة تصريح التشغيل / أوراق الأكاديمية (أمامي)",
+    backLabelAr: "صورة الوجه الخلفي / مستند إضافي (اختياري)",
+  },
+  {
+    id: "educational_school",
+    titleAr: "مدرسة تعليمية",
+    badgeAr: "شراكة مدارس",
+    requirementsAr: "المطلوب للتوثيق: خطاب اعتماد من إدارة المدرسة للنشاط الرياضي والمسبح الشريك.",
+    refPlaceholderAr: "اسم الإدارة التعليمية أو مرجع الخطاب (اختياري)",
+    frontLabelAr: "صورة خطاب اعتماد المدرسة للنشاط (أمامي)",
+    backLabelAr: "صورة الوجه الخلفي / تفويض المشرف (اختياري)",
+  },
+];
+
+function DocumentPhotoSlot({
+  labelAr,
+  hintAr,
+  required,
+  value,
+  onSelectFile,
+  onClear,
+}: {
+  labelAr: string;
+  hintAr?: string;
+  required?: boolean;
+  value: string;
+  onSelectFile: (file: File | null) => void;
+  onClear: () => void;
+}) {
+  return (
+    <div className="rounded-2xl bg-surface-card border border-surface-container p-3.5 flex flex-col gap-2.5">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <div className="text-xs font-extrabold text-dark-slate">
+            {labelAr} {required ? <span className="text-status-danger">*</span> : ""}
+          </div>
+          {hintAr && <p className="text-[11px] text-text-muted mt-0.5">{hintAr}</p>}
+        </div>
+        {value && (
+          <button
+            type="button"
+            onClick={onClear}
+            className="text-[11px] font-bold text-status-danger hover:underline shrink-0"
+          >
+            حذف الصورة
+          </button>
+        )}
+      </div>
+
+      {value ? (
+        <div className="flex items-center gap-3">
+          <img
+            src={value}
+            alt={labelAr}
+            className="h-24 w-32 object-cover rounded-xl border border-outline-variant bg-surface-snow shrink-0"
+          />
+          <label className="px-3.5 py-2 rounded-xl bg-lime-tint text-primary text-xs font-extrabold cursor-pointer hover:opacity-90 transition-opacity">
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={(e) => onSelectFile(e.target.files?.[0] || null)}
+            />
+            إعادة التصوير / التغيير ✓
+          </label>
+        </div>
+      ) : (
+        <label className="rounded-xl border border-dashed border-primary/40 bg-surface-snow hover:bg-lime-tint/40 px-4 py-4 flex flex-col items-center justify-center gap-1.5 text-center cursor-pointer transition-colors">
+          <input
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="hidden"
+            onChange={(e) => onSelectFile(e.target.files?.[0] || null)}
+          />
+          <Icon name="photo_camera" className="text-[22px] text-primary" />
+          <span className="text-xs font-bold text-dark-slate">تصوير بالكاميرا أو اختيار صورة</span>
+          <span className="text-[10px] text-text-muted">JPG / PNG / WebP — حتى 1.2 ميجابايت</span>
+        </label>
+      )}
+    </div>
+  );
+}
 
 interface ClaimAndVerifyClientProps {
   initialSlug?: string;
@@ -73,6 +191,15 @@ export function ClaimAndVerifyClient({
   const [facilityHeroImage, setFacilityHeroImage] = useState(
     linkedExistingFacility?.heroImage || ""
   );
+  const [verificationEntityKind, setVerificationEntityKind] = useState<VerificationEntityKind>(() => {
+    if (linkedExistingFacility?.verificationEntityKind) {
+      return linkedExistingFacility.verificationEntityKind;
+    }
+    if (linkedExistingFacility?.isAcademyInHostClubs) return "academy_in_host_club";
+    if (linkedExistingFacility?.facilityType === "educational_school") return "educational_school";
+    if (linkedExistingFacility?.facilityType === "club_pool") return "sports_club";
+    return "private_facility";
+  });
   const [isAcademyMode, setIsAcademyMode] = useState<boolean>(
     Boolean(linkedExistingFacility?.isAcademyInHostClubs)
   );
@@ -125,6 +252,7 @@ export function ClaimAndVerifyClient({
   );
   const [commercialRef, setCommercialRef] = useState("");
   const [facProofDocUrl, setFacProofDocUrl] = useState("");
+  const [facProofBackUrl, setFacProofBackUrl] = useState("");
   const [facProofNotes, setFacProofNotes] = useState("");
   const [publishedFacilitySlug, setPublishedFacilitySlug] = useState<string>(
     linkedExistingFacility?.slug || ""
@@ -132,7 +260,7 @@ export function ClaimAndVerifyClient({
   const [submitting, setSubmitting] = useState(false);
   const [statusFeedback, setStatusFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
 
-  // Coach verification state
+  // Coach verification state (front & back photos only — no manual ID text fields)
   const [coachAvatarUrl, setCoachAvatarUrl] = useState<string>(currentPersona.avatarUrl || "");
   const [coachName, setCoachName] = useState(() =>
     resolveAuthenticName(currentPersona.fullNameAr)
@@ -150,9 +278,10 @@ export function ClaimAndVerifyClient({
   const [coachBio, setCoachBio] = useState("");
   const [pkg8Egp, setPkg8Egp] = useState("");
   const [pkg12Egp, setPkg12Egp] = useState("");
-  const [syndicateRef, setSyndicateRef] = useState("");
-  const [edlfRef, setEdlfRef] = useState("");
-  const [coachProofDocUrl, setCoachProofDocUrl] = useState("");
+  const [coachIdFrontUrl, setCoachIdFrontUrl] = useState("");
+  const [coachIdBackUrl, setCoachIdBackUrl] = useState("");
+  const [coachCertFrontUrl, setCoachCertFrontUrl] = useState("");
+  const [coachCertBackUrl, setCoachCertBackUrl] = useState("");
   const claimedFacilityFallback = useMemo(
     () => facilities.find((f) => f.slug === initialSlug) || facilities[0],
     [facilities, initialSlug]
@@ -170,6 +299,16 @@ export function ClaimAndVerifyClient({
       setFacilityDescAr((prev) => prev || linkedExistingFacility.publicDescriptionAr || "");
       setFacilityHeroImage(linkedExistingFacility.heroImage || "");
       setIsAcademyMode(Boolean(linkedExistingFacility.isAcademyInHostClubs));
+      setVerificationEntityKind(
+        linkedExistingFacility.verificationEntityKind ||
+          (linkedExistingFacility.isAcademyInHostClubs
+            ? "academy_in_host_club"
+            : linkedExistingFacility.facilityType === "educational_school"
+            ? "educational_school"
+            : linkedExistingFacility.facilityType === "club_pool"
+            ? "sports_club"
+            : "private_facility")
+      );
       setFacilityLocations((prev) => {
         if (prev.length > 0) return prev;
         if (linkedExistingFacility.locations && linkedExistingFacility.locations.length > 0) {
@@ -271,10 +410,17 @@ export function ClaimAndVerifyClient({
     setter: (dataUrl: string) => void
   ) => {
     if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setStatusFeedback({
+        ok: false,
+        msg: "يرجى اختيار ملف صورة صالح (JPG أو PNG أو WebP).",
+      });
+      return;
+    }
     if (file.size > 1_200_000) {
       setStatusFeedback({
         ok: false,
-        msg: "حجم صورة المستند يتجاوز 1.2 ميجابايت — يرجى اختيار صورة أصغر أو إدخال رابط المستند.",
+        msg: "حجم صورة المستند يتجاوز 1.2 ميجابايت — يرجى اختيار صورة أصغر.",
       });
       return;
     }
@@ -284,6 +430,9 @@ export function ClaimAndVerifyClient({
     };
     reader.readAsDataURL(file);
   };
+
+  const selectedEntityOption =
+    ENTITY_KIND_OPTIONS.find((opt) => opt.id === verificationEntityKind) || ENTITY_KIND_OPTIONS[1];
 
   const toggleSpec = (spec: string) => {
     setSelectedSpecs((prev) =>
@@ -314,7 +463,9 @@ export function ClaimAndVerifyClient({
       const res = await registerAndPublishFacility({
         nameAr: facilityNameAr.trim(),
         publicDescriptionAr: facilityDescAr.trim() || undefined,
-        isAcademyInHostClubs: isAcademyMode,
+        verificationEntityKind,
+        isAcademyInHostClubs:
+          verificationEntityKind === "academy_in_host_club" || isAcademyMode,
         locations: facilityLocations,
         managerName:
           managerName.trim() ||
@@ -329,6 +480,7 @@ export function ClaimAndVerifyClient({
         updatedBasePriceEgp: Number(updatedPrice) || undefined,
         commercialRegRef: commercialRef.trim() || undefined,
         proofDocumentUrl: facProofDocUrl.trim() || undefined,
+        proofBackDocumentUrl: facProofBackUrl.trim() || undefined,
         proofNotesAr: facProofNotes.trim() || undefined,
       });
       setStatusFeedback({ ok: res.ok, msg: res.messageAr });
@@ -346,6 +498,13 @@ export function ClaimAndVerifyClient({
   const handleCoachVerifySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return;
+    if (!coachIdFrontUrl || !coachIdBackUrl) {
+      setStatusFeedback({
+        ok: false,
+        msg: "يرجى تصوير أو رفع صورة بطاقة/كارنيه الاتحاد أو النقابة من الوجهين (أمامي وخلفي).",
+      });
+      return;
+    }
     setSubmitting(true);
     setStatusFeedback(null);
     try {
@@ -369,10 +528,13 @@ export function ClaimAndVerifyClient({
         privatePackage8Egp: Number(pkg8Egp) || 0,
         privatePackage12Egp: Number(pkg12Egp) || 0,
         specialtiesAr: selectedSpecs,
-        syndicateCardRef: syndicateRef.trim(),
-        edlfCertRef: edlfRef.trim() || undefined,
-        proofDocumentUrl: coachProofDocUrl.trim() || undefined,
-        proofNotesAr: `كارنيه النقابة: ${syndicateRef.trim()}${edlfRef.trim() ? ` | شهادة إنقاذ: ${edlfRef.trim()}` : ""}`,
+        proofDocumentUrl: coachIdFrontUrl,
+        proofBackDocumentUrl: coachIdBackUrl,
+        certFrontDocumentUrl: coachCertFrontUrl || undefined,
+        certBackDocumentUrl: coachCertBackUrl || undefined,
+        proofNotesAr: coachCertFrontUrl
+          ? "مرفق صور كارنيه الاتحاد/النقابة وشهادة إضافية بالوجهين"
+          : "مرفق صور كارنيه الاتحاد/النقابة بالوجهين",
       });
       setStatusFeedback({ ok: res.ok, msg: res.messageAr });
       if (res.ok) {
@@ -403,7 +565,7 @@ export function ClaimAndVerifyClient({
                 : "سجّل منشأتك أو أكاديميتك مجاناً أو وثّق ملفك ككابتن"}
             </h1>
             <p className="font-body-default text-on-surface-variant">
-              تظهر المنشأة أو الأكاديمية للسبّاحين فوراً فور حفظ بياناتها وتحديد موقعها على الخريطة، بينما تبقى أوراق التوثيق بالشارة الخضراء خطوة اختيارية لتعزيز الثقة والأفضلية في الظهور.
+              توثيق الحساب مخصص فقط للمنشآت (النادي، المسبح الخاص، الأكاديمية، المدرسة) والكباتن؛ أما حساب السباح وولي الأمر فيعمل مباشرة دون حاجة لأي توثيق.
             </p>
           </div>
 
@@ -609,9 +771,51 @@ export function ClaimAndVerifyClient({
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="md:col-span-2 flex flex-col gap-2">
+                  <label className="font-badge-label text-dark-slate">
+                    نوع الجهة المطلوب توثيقها *
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {ENTITY_KIND_OPTIONS.map((opt) => {
+                      const active = verificationEntityKind === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            setVerificationEntityKind(opt.id);
+                            setIsAcademyMode(opt.id === "academy_in_host_club");
+                          }}
+                          className={`rounded-2xl p-3.5 text-right border transition-all flex flex-col gap-1 cursor-pointer ${
+                            active
+                              ? "bg-lime-tint/70 border-primary shadow-xs"
+                              : "bg-surface-snow border-surface-container hover:border-primary/40"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-card-title-sm text-dark-slate">{opt.titleAr}</span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                                active
+                                  ? "bg-primary text-on-primary"
+                                  : "bg-surface-card text-text-muted border border-surface-container"
+                              }`}
+                            >
+                              {opt.badgeAr}
+                            </span>
+                          </div>
+                          <span className="text-[11px] text-text-muted leading-snug">
+                            {opt.requirementsAr}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 <div className="md:col-span-2 flex flex-col gap-1.5">
                   <label className="font-badge-label text-dark-slate">
-                    اسم المنشأة أو الأكاديمية *
+                    اسم {selectedEntityOption.titleAr} *
                   </label>
                   <input
                     required
@@ -638,7 +842,13 @@ export function ClaimAndVerifyClient({
                 {/* Delivery-App Style Location Picker + Unlimited Academy Club Slots */}
                 <FacilityLocationsField
                   isAcademy={isAcademyMode}
-                  onToggleAcademy={setIsAcademyMode}
+                  onToggleAcademy={(val) => {
+                    setIsAcademyMode(val);
+                    if (val) setVerificationEntityKind("academy_in_host_club");
+                    else if (verificationEntityKind === "academy_in_host_club") {
+                      setVerificationEntityKind("private_facility");
+                    }
+                  }}
                   locations={facilityLocations}
                   onChangeLocations={setFacilityLocations}
                 />
@@ -736,55 +946,42 @@ export function ClaimAndVerifyClient({
                   />
                 </div>
 
-                {/* Optional Green Verification Docs */}
+                {/* Differentiated Entity Verification Docs (Front & Back Photo Capture) */}
                 <div className="md:col-span-2 rounded-2xl bg-surface-snow border border-surface-container p-4 flex flex-col gap-3 mt-1">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <span className="font-badge-label text-dark-slate flex items-center gap-1.5">
                       <Icon name="verified" className="text-[17px] text-deep-olive" />
-                      <span>أوراق التوثيق للشارة الخضراء (اختياري — ليس إجبارياً للنشر)</span>
+                      <span>أوراق توثيق ({selectedEntityOption.titleAr}) للشارة الخضراء</span>
                     </span>
                     <span className="text-[11px] font-bold text-deep-olive bg-lime-tint px-2.5 py-0.5 rounded-full">
-                      يرفع أولوية ظهورك
+                      {selectedEntityOption.badgeAr}
                     </span>
                   </div>
                   <p className="text-[11px] text-text-muted leading-relaxed">
-                    ستظهر صفحتك فوراً للسبّاحين حتى لو تركت هذا القسم فارغاً. وإذا أرفقت السجل أو خطاب التفويض الآن سنراجعه لمنحك الشارة الخضراء وأولوية الظهور.
+                    {selectedEntityOption.requirementsAr}
                   </p>
 
                   <input
                     value={commercialRef}
                     onChange={(e) => setCommercialRef(e.target.value)}
-                    placeholder="رقم السجل التجاري أو خطاب التفويض من النادي (اختياري)"
+                    placeholder={selectedEntityOption.refPlaceholderAr}
                     className="rounded-xl bg-surface-card px-4 py-2.5 text-xs text-dark-slate outline-none border border-surface-container focus:border-deep-olive"
                   />
 
-                  <div className="flex flex-wrap items-center gap-3">
-                    <label className="px-4 py-2 rounded-xl bg-surface-card border border-surface-container text-xs font-bold text-dark-slate cursor-pointer hover:border-deep-olive">
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) =>
-                          handleProofFileUpload(e.target.files?.[0] || null, setFacProofDocUrl)
-                        }
-                      />
-                      {facProofDocUrl ? "تغيير صورة المستند ✓" : "رفع صورة مستند (اختياري)"}
-                    </label>
-                    <input
-                      dir="ltr"
-                      value={facProofDocUrl.startsWith("data:") ? "" : facProofDocUrl}
-                      onChange={(e) => setFacProofDocUrl(e.target.value)}
-                      placeholder="أو رابط المستند https://..."
-                      className="flex-1 min-w-[200px] rounded-xl bg-surface-card px-3.5 py-2 text-xs text-dark-slate outline-none border border-surface-container text-left"
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <DocumentPhotoSlot
+                      labelAr={selectedEntityOption.frontLabelAr}
+                      value={facProofDocUrl}
+                      onSelectFile={(f) => handleProofFileUpload(f, setFacProofDocUrl)}
+                      onClear={() => setFacProofDocUrl("")}
+                    />
+                    <DocumentPhotoSlot
+                      labelAr={selectedEntityOption.backLabelAr}
+                      value={facProofBackUrl}
+                      onSelectFile={(f) => handleProofFileUpload(f, setFacProofBackUrl)}
+                      onClear={() => setFacProofBackUrl("")}
                     />
                   </div>
-                  {facProofDocUrl && facProofDocUrl.startsWith("data:") && (
-                    <img
-                      src={facProofDocUrl}
-                      alt="معاينة مستند المنشأة"
-                      className="h-24 w-auto object-contain rounded-xl border border-surface-container self-start bg-white p-1"
-                    />
-                  )}
                   <input
                     value={facProofNotes}
                     onChange={(e) => setFacProofNotes(e.target.value)}
@@ -970,29 +1167,6 @@ export function ClaimAndVerifyClient({
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <label className="font-badge-label text-dark-slate">
-                    رقم كارنيه النقابة / شهادة الاتحاد *
-                  </label>
-                  <input
-                    required
-                    value={syndicateRef}
-                    onChange={(e) => setSyndicateRef(e.target.value)}
-                    placeholder="مثال: SYN-2026-4418"
-                    className="rounded-xl bg-surface-snow px-4 py-3 text-dark-slate outline-none border border-surface-container focus:border-deep-olive"
-                  />
-                </div>
-
-                <div className="flex flex-col gap-1.5">
-                  <label className="font-badge-label text-dark-slate">شهادة الإنقاذ EDLF (اختياري)</label>
-                  <input
-                    value={edlfRef}
-                    onChange={(e) => setEdlfRef(e.target.value)}
-                    placeholder="EDLF-7782"
-                    className="rounded-xl bg-surface-snow px-4 py-3 text-dark-slate outline-none border border-surface-container focus:border-deep-olive"
-                  />
-                </div>
-
-                <div className="flex flex-col gap-1.5">
                   <label className="font-badge-label text-dark-slate">سعر باقة 8 حصص (ج.م)</label>
                   <input
                     type="number"
@@ -1042,37 +1216,47 @@ export function ClaimAndVerifyClient({
                   />
                 </div>
 
-                <div className="md:col-span-2 flex flex-col gap-2">
-                  <label className="font-badge-label text-dark-slate">
-                    صورة كارنيه النقابة / الشهادة المعتمدة للتحقق (اختياري)
-                  </label>
-                  <div className="flex flex-wrap items-center gap-3">
-                    <label className="px-4 py-2 rounded-xl bg-surface-snow border border-surface-container text-xs font-bold text-dark-slate cursor-pointer hover:border-deep-olive">
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) =>
-                          handleProofFileUpload(e.target.files?.[0] || null, setCoachProofDocUrl)
-                        }
-                      />
-                      {coachProofDocUrl ? "تغيير صورة الكارنيه ✓" : "رفع صورة الكارنيه / الشهادة"}
-                    </label>
-                    <input
-                      dir="ltr"
-                      value={coachProofDocUrl.startsWith("data:") ? "" : coachProofDocUrl}
-                      onChange={(e) => setCoachProofDocUrl(e.target.value)}
-                      placeholder="أو رابط الشهادة https://..."
-                      className="flex-1 min-w-[200px] rounded-xl bg-surface-snow px-3.5 py-2 text-xs text-dark-slate outline-none border border-surface-container text-left"
+                <div className="md:col-span-2 rounded-2xl bg-surface-snow border border-surface-container p-4 flex flex-col gap-3">
+                  <div className="flex flex-col gap-0.5">
+                    <span className="font-badge-label text-dark-slate">
+                      تصوير بطاقة الاتحاد / النقابة والشهادات (وش وضهر فقط)
+                    </span>
+                    <span className="text-[11px] text-text-muted">
+                      لا يلزم إدخال أرقام يدوياً — صوّر البطاقة أو الشهادة من الوجه الأمامي والخلفي مباشرة.
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <DocumentPhotoSlot
+                      required
+                      labelAr="بطاقة الاتحاد أو النقابة — الوجه الأمامي"
+                      hintAr="صورة واضحة للوجه الأمامي من الكارنيه أو الشهادة"
+                      value={coachIdFrontUrl}
+                      onSelectFile={(f) => handleProofFileUpload(f, setCoachIdFrontUrl)}
+                      onClear={() => setCoachIdFrontUrl("")}
+                    />
+                    <DocumentPhotoSlot
+                      required
+                      labelAr="بطاقة الاتحاد أو النقابة — الوجه الخلفي"
+                      hintAr="صورة واضحة للوجه الخلفي"
+                      value={coachIdBackUrl}
+                      onSelectFile={(f) => handleProofFileUpload(f, setCoachIdBackUrl)}
+                      onClear={() => setCoachIdBackUrl("")}
+                    />
+                    <DocumentPhotoSlot
+                      labelAr="شهادة الإنقاذ أو دورة إضافية — الوجه الأمامي"
+                      hintAr="اختياري — لرفع أولوية التوثيق"
+                      value={coachCertFrontUrl}
+                      onSelectFile={(f) => handleProofFileUpload(f, setCoachCertFrontUrl)}
+                      onClear={() => setCoachCertFrontUrl("")}
+                    />
+                    <DocumentPhotoSlot
+                      labelAr="شهادة الإنقاذ أو دورة إضافية — الوجه الخلفي"
+                      hintAr="اختياري"
+                      value={coachCertBackUrl}
+                      onSelectFile={(f) => handleProofFileUpload(f, setCoachCertBackUrl)}
+                      onClear={() => setCoachCertBackUrl("")}
                     />
                   </div>
-                  {coachProofDocUrl && coachProofDocUrl.startsWith("data:") && (
-                    <img
-                      src={coachProofDocUrl}
-                      alt="معاينة شهادة الكابتن"
-                      className="h-24 w-auto object-contain rounded-xl border border-surface-container self-start bg-white p-1"
-                    />
-                  )}
                 </div>
 
                 <div className="md:col-span-2 flex flex-col gap-2">
@@ -1112,7 +1296,7 @@ export function ClaimAndVerifyClient({
               <div className="bg-surface-card rounded-[20px] p-6 shadow-sm flex flex-col gap-3">
                 <h3 className="font-card-title text-dark-slate">ميثاق توثيق الكباتن</h3>
                 <p className="font-body-compact text-text-muted">
-                  تلتزم كابتنلي بعدم نشر أي مدرب دون فحص مستنداته المهنية ومخالفة قانون 3 لسنة 1985. بعد إرسال الطلب والموافقة عليه:
+                  تلتزم كابتنلي بمراجعة مستندات وشهادات المدربين قبل اعتماد الشارات الخضراء:
                 </p>
                 <ul className="flex flex-col gap-2 font-body-compact text-text-muted">
                   <li className="flex items-start gap-2">

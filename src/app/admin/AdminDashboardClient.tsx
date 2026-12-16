@@ -1617,7 +1617,7 @@ export default function FounderAdminPage() {
                       <span>طابور طلبات اعتماد الأدوار (كابتن / إدارة منشأة)</span>
                     </h2>
                     <p className="text-xs text-on-surface-variant mt-0.5">
-                      لا يحصل أي متقدم على صلاحية الكابتن أو إدارة المنشأة إلا بعد مراجعة المستندات وفحص قانون 3 لسنة 1985 من هنا.
+                      لا يحصل أي متقدم على صلاحية الكابتن أو إدارة المنشأة إلا بعد مراجعة المستندات والالتزام بمعايير التدريب الرياضي من هنا.
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -1673,6 +1673,46 @@ export default function FounderAdminPage() {
                         typeof payload.syndicateCardRef === "string" ? payload.syndicateCardRef : "";
                       const commercialRef =
                         typeof payload.commercialRegRef === "string" ? payload.commercialRegRef : "";
+                      const entityKind =
+                        typeof payload.verificationEntityKind === "string"
+                          ? payload.verificationEntityKind
+                          : "";
+                      const entityLabel =
+                        entityKind === "sports_club"
+                          ? "نادي رياضي"
+                          : entityKind === "private_facility"
+                          ? "منشأة خاصة"
+                          : entityKind === "academy_in_host_club"
+                          ? "أكاديمية داخل نادي"
+                          : entityKind === "educational_school"
+                          ? "مدرسة تعليمية"
+                          : claim.claimType === "facility"
+                          ? "إدارة منشأة"
+                          : "كابتن سباحة";
+                      const proofImages = [
+                        {
+                          label: "الوجه الأمامي",
+                          url:
+                            (typeof payload.proofFrontUrl === "string" && payload.proofFrontUrl) ||
+                            claim.proofDocumentUrl ||
+                            "",
+                        },
+                        {
+                          label: "الوجه الخلفي",
+                          url: typeof payload.proofBackUrl === "string" ? payload.proofBackUrl : "",
+                        },
+                        {
+                          label: "شهادة إضافية (أمامي)",
+                          url: typeof payload.certFrontUrl === "string" ? payload.certFrontUrl : "",
+                        },
+                        {
+                          label: "شهادة إضافية (خلفي)",
+                          url: typeof payload.certBackUrl === "string" ? payload.certBackUrl : "",
+                        },
+                      ].filter((item) => {
+                        const u = item.url.trim();
+                        return u.startsWith("data:image/") || u.startsWith("https://");
+                      });
                       const noteVal = reviewNotesById[claim.id] || "";
                       const isBusy = claimBusyId === claim.id;
 
@@ -1685,7 +1725,7 @@ export default function FounderAdminPage() {
                             <div className="space-y-1">
                               <div className="flex flex-wrap items-center gap-2">
                                 <span className="px-2.5 py-0.5 rounded-full bg-lime-tint text-primary border border-primary/20 font-extrabold">
-                                  {claim.claimType === "facility" ? "إدارة منشأة" : "كابتن سباحة"}
+                                  {entityLabel}
                                 </span>
                                 <span className="font-black text-base text-on-surface">
                                   {claim.applicantNameAr}
@@ -1738,31 +1778,45 @@ export default function FounderAdminPage() {
                           {bio && (
                             <div className="bg-surface-card rounded-xl p-3 border border-outline-variant text-on-surface">
                               <div className="font-bold text-primary mb-1">
-                                السيرة المهنية (مفحوصة بقانون 3 لسنة 1985 ✓):
+                                السيرة المهنية (مراجعة المعايير ✓):
                               </div>
                               <p className="leading-relaxed">{bio}</p>
                             </div>
                           )}
 
-                          {claim.proofDocumentUrl && (
-                            <div className="flex flex-col gap-1.5">
-                              <span className="font-bold text-on-surface">المستند المرفق:</span>
-                              {claim.proofDocumentUrl.startsWith("data:image/") ? (
-                                <img
-                                  src={claim.proofDocumentUrl}
-                                  alt={`مستند ${claim.applicantNameAr}`}
-                                  className="max-h-48 w-auto object-contain rounded-xl border border-outline-variant self-start bg-surface-card p-1"
-                                />
-                              ) : (
-                                <a
-                                  href={claim.proofDocumentUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="text-primary font-bold underline w-fit"
-                                >
-                                  فتح رابط المستند المرفق ↗
-                                </a>
-                              )}
+                          {proofImages.length > 0 && (
+                            <div className="flex flex-col gap-2">
+                              <span className="font-bold text-on-surface">
+                                المستندات المرفقة ({proofImages.length}):
+                              </span>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                                {proofImages.map((doc) => (
+                                  <div
+                                    key={doc.label}
+                                    className="rounded-xl border border-outline-variant bg-surface-card p-2 flex flex-col gap-1.5"
+                                  >
+                                    <span className="text-[11px] font-bold text-on-surface-variant">
+                                      {doc.label}
+                                    </span>
+                                    {doc.url.startsWith("data:image/") ? (
+                                      <img
+                                        src={doc.url}
+                                        alt={`${doc.label} - ${claim.applicantNameAr}`}
+                                        className="max-h-40 w-full object-contain rounded-lg bg-white p-1"
+                                      />
+                                    ) : (
+                                      <a
+                                        href={doc.url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="text-primary font-bold underline w-fit"
+                                      >
+                                        فتح رابط المستند ↗
+                                      </a>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
                             </div>
                           )}
 

@@ -146,7 +146,7 @@ export default function FamilySettingsPage() {
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <span className="font-bold text-card-title-sm text-dark-slate">
-              حماية خصوصية بيانات الأطفال (قانون رقم 151 لسنة 2020)
+              حماية خصوصية بيانات الأبناء
             </span>
             <span className="text-deep-olive text-[11px] font-extrabold">
               حماية مشددة ✓
@@ -414,7 +414,7 @@ export default function FamilySettingsPage() {
                   required
                 />
                 <label htmlFor="law151" className="text-micro-caption text-deep-olive font-medium leading-relaxed cursor-pointer">
-                  أقر بصفتي ولي أمر الطفل بالموافقة على إنشاء هذا السجل الرياضي وفقاً لأحكام قانون حماية البيانات الشخصية رقم 151 لسنة 2020، وقبول شروط دفتر الحصص والجواز الرياضي بكابتنلي.
+                  أقر بصفتي ولي أمر الطفل بالموافقة على إنشاء هذا السجل الرياضي ومتابعة حصصه عبر كابتنلي.
                 </label>
               </div>
 

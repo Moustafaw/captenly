@@ -123,9 +123,9 @@ export default function SupportPage() {
         {/* Policies & Navigation */}
         <section className="rounded-2xl bg-surface-card border border-border-hairline p-6 shadow-card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex flex-col gap-1">
-            <h2 className="font-card-title text-dark-slate">الوثائق القانونية والسياسات المعتمدة</h2>
+            <h2 className="font-card-title text-dark-slate">السياسات ومعايير المنصة</h2>
             <p className="text-xs text-text-muted">
-              راجع سياسة الخصوصية وحماية القُصّر (قانون 151 لسنة 2020) وميثاق التوثيق الرياضي.
+              راجع سياسة الخصوصية وشروط الاستخدام ومعايير التوثيق الرياضي في أي وقت.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
